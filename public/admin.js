@@ -14,6 +14,7 @@ function paid(o) {
   const state = w ? w.pay_state : (o.payment_status === 'paid' ? 'paid' : 'pay_at_pickup');
   const amt = w ? money(Math.abs(w.outstanding_cents)) : '';
   const label = {
+    on_hold: ['💳 Card on hold', 'hold', 'Card held at checkout — charge the final amount after weighing'],
     paid: ['💳 Paid', 'paid', 'Paid online'],
     paid_in_store: ['💵 Paid in store', 'paid', 'Paid at the counter'],
     pay_at_pickup: ['💵 Pay at pickup', 'due', 'Not paid yet — collect at pickup'],
@@ -1031,14 +1032,19 @@ function weighBar(o, { detail = false } = {}) {
   const weighed = w.items_weighed > 0;
   const state = w.pending_link ? 'link' : w.pay_state;
   // On tickets, stay quiet when there's nothing to do (paid & not weighed; pay-at-pickup until it's Ready).
-  if (!detail && !weighed && !w.adjustments.length && (state === 'paid' || (state === 'pay_at_pickup' && o.status !== 'ready'))) return '';
+  if (!detail && !weighed && !w.adjustments.length
+    && (state === 'paid' || ((state === 'pay_at_pickup' || state === 'on_hold') && o.status === 'new'))) return '';
 
   const rows = [];
   if (detail) {
     rows.push(['Order total', money(w.estimated_cents)]);
     if (weighed) rows.push([`Weighed total${w.items_to_weigh && !w.all_weighed ? ` (${w.items_weighed}/${w.items_to_weigh} weighed)` : ''}`, money(w.actual_cents)]);
     const sum = (k) => w.adjustments.filter((a) => a.status === 'done' && a.kind === k).reduce((t, a) => t + a.amount_cents, 0);
-    rows.push(w.paid_online ? ['💳 Paid online (card)', money(w.paid_online_cents)] : ['Paid online', '— (pay at pickup)']);
+    if (w.on_hold) rows.push(['💳 Card on hold (not charged yet)', money(w.hold_cents)]);
+    else if (w.paid_online && w.captured_cents != null) {
+      rows.push(['💳 Charged to card', money(w.captured_cents)]);
+      if (w.released_cents) rows.push(['Hold released to customer', money(w.released_cents)]);
+    } else rows.push(w.paid_online ? ['💳 Paid online (card)', money(w.paid_online_cents)] : ['Paid online', '— (pay at pickup)']);
     if (sum('charge')) rows.push(['💳 Paid by payment link', `+${money(sum('charge'))}`]);
     if (sum('collected')) rows.push(['💵 Paid at the counter', `+${money(sum('collected'))}`]);
     if (w.refunded_cents) rows.push(['Refunded', `−${money(w.refunded_cents)}`]);
@@ -1056,6 +1062,18 @@ function weighBar(o, { detail = false } = {}) {
       <button type="button" class="small secondary" data-settle="mark_paid" data-adj="${w.pending_link?.id}" data-order="${o.id}">✓ Paid</button></div>`,
     owes: `<div class="wb-line wb-owe">Customer owes <b>${amt}</b> more</div>
       <div class="wb-btns">${btn('charge_link', `💳 Payment link ${amt}`)}${btn('collected', 'Collected at pickup', 'small secondary')}${btn('waive', 'Waive', 'small link')}</div>`,
+    on_hold: (() => {
+      const charge = Math.min(w.actual_cents, w.hold_cents);
+      const by = w.hold_charge_by ? ` · charge by ${day(w.hold_charge_by)}` : '';
+      const note = !weighed ? 'Weigh the items, then charge the final amount. Nothing is charged until you do.'
+        : w.actual_cents <= w.hold_cents
+          ? `Final ${money(w.actual_cents)} — the other ${money(w.hold_cents - w.actual_cents)} is released to the customer automatically.`
+          : `Final ${money(w.actual_cents)} is ${money(w.actual_cents - w.hold_cents)} more than the hold. Charging takes the hold (more only if this card allows it); collect any rest at pickup or by payment link.`;
+      return `<div class="wb-line wb-hold">💳 Card on hold: <b>${money(w.hold_cents)}</b>${by}</div>
+        <div class="wb-note">${note}</div>
+        <div class="wb-btns"><button type="button" class="small" data-settle="capture" data-order="${o.id}" data-amt="${money(charge)}">✓ Charge final ${money(weighed ? charge : w.hold_cents)}</button>
+        <button type="button" class="small secondary" data-settle="captured_manually" data-order="${o.id}" data-amt="${money(charge)}">Charged in Stripe</button></div>`;
+    })(),
     pay_at_pickup: `<div class="wb-line wb-due">💵 Due at pickup: <b>${amt}</b>${weighed ? '' : ' <span class="muted">(estimate — weigh to get the final price)</span>'}</div>
       <div class="wb-btns">${btn('collected', `💵 Paid at pickup ${amt}`)}</div>`,
     refund_due: `<div class="wb-line wb-refund">Refund <b>${amt}</b> to the customer</div>
@@ -1290,6 +1308,8 @@ document.addEventListener('click', async (e) => {
     refund: `Refund ${b.dataset.amt} to the customer's card through Stripe?`,
     charge_link: `Create a Stripe payment link for ${b.dataset.amt}? You can then copy it and send it to the customer.`,
     collected: `Mark ${b.dataset.amt} as paid at the counter?`,
+    capture: `Charge ${b.dataset.amt} to the customer's card now? Anything left on the hold is released to them.`,
+    captured_manually: 'Did you already charge the final amount in Stripe or the shop dashboard?',
     waive: `Waive ${b.dataset.amt}? Nothing will be charged or refunded.`,
     refunded_manually: `Did you already refund ${b.dataset.amt} in Stripe or the shop dashboard?`,
     mark_paid: 'Has the customer paid the extra amount?',

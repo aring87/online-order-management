@@ -153,6 +153,8 @@ function openDb(file) {
   ensureColumn(db, 'orders', 'slot_number', 'INTEGER');
   // Weighing: the actual weight/quantity once cut, and the price at that weight.
   ensureColumn(db, 'order_items', 'actual_quantity', 'REAL');
+  // Card holds: payment_status 'authorized' = card held, not charged yet; captured_cents = amount finally charged.
+  ensureColumn(db, 'orders', 'captured_cents', 'INTEGER');
   ensureColumn(db, 'order_items', 'actual_line_total_cents', 'INTEGER');
   db.exec(`
     CREATE TABLE IF NOT EXISTS adjustments (

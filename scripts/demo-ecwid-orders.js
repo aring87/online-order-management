@@ -122,7 +122,8 @@ function fakeEcwidOrder(number) {
     internalId: between(100000000, 999999999),
     orderNumber: number,
     email,
-    paymentStatus: paid ? 'PAID' : 'AWAITING_PAYMENT',
+    // Card payments: some charged straight away (PAID), some held to charge after weighing (AUTHORIZED).
+    paymentStatus: paid ? (Math.random() < 0.5 ? 'AUTHORIZED' : 'PAID') : 'AWAITING_PAYMENT',
     paymentMethod: paid ? 'Credit or debit card' : 'Pay at pickup',
     paymentModule: paid ? 'Stripe' : 'CUSTOM_PAYMENT',
     externalTransactionId: paid ? `pi_demo${crypto.randomBytes(8).toString('hex')}` : '',
@@ -169,7 +170,7 @@ async function main() {
     list.push(o);
     writeAll(list);
     const items = o.items.map((it) => `${it.quantity} × ${it.name}${it.selectedOptions[0]?.name === 'Amount per package' ? ` (${it.selectedOptions[0].value})` : ''}`).join(', ');
-    console.log(`  ✓ Ecwid #${o.orderNumber}  ${o.paymentStatus === 'PAID' ? 'paid  ' : 'unpaid'}  $${o.total.toFixed(2).padStart(7)}  ${o.billingPerson.name.padEnd(14)} ${items}`);
+    console.log(`  ✓ Ecwid #${o.orderNumber}  ${{ PAID: 'paid  ', AUTHORIZED: 'hold  ' }[o.paymentStatus] || 'unpaid'}  $${o.total.toFixed(2).padStart(7)}  ${o.billingPerson.name.padEnd(14)} ${items}`);
   }
   console.log('\n  Done. They appear in the program within a few seconds. These are fake (marked "DEMO order").\n');
 }

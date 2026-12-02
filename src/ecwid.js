@@ -14,7 +14,7 @@ const fs = require('node:fs');
 const { transaction, getSetting, setSetting } = require('./db');
 const { findOrCreateCustomer, insertOrder } = require('./orders');
 
-const IMPORT = new Set(['PAID', 'AWAITING_PAYMENT']);          // pay-at-pickup orders are real orders too
+const IMPORT = new Set(['PAID', 'AUTHORIZED', 'AWAITING_PAYMENT']);   // card holds and pay-at-pickup orders too
 const CANCELLED = new Set(['CANCELLED', 'REFUNDED']);
 
 // Ecwid dates look like "2026-11-27 20:30:00 +0000".
@@ -96,7 +96,8 @@ function mapOrder(e) {
       // Stripe payment id (pi_…) lets the weighing screen refund through Stripe; otherwise the Ecwid number.
       orderRef: /^pi_/.test(tx) ? tx : `Ecwid ${number}`,
       importKey: `ecwid:${e.id}`,
-      paymentStatus: e.paymentStatus === 'PAID' ? 'paid' : null,
+      // PAID = charged; AUTHORIZED = card held, to be charged the final amount after weighing.
+      paymentStatus: e.paymentStatus === 'PAID' ? 'paid' : e.paymentStatus === 'AUTHORIZED' ? 'authorized' : null,
       // Keep Ecwid's order number as ours when it's free, so it matches the My e-Shop app.
       id: /^\d{1,9}$/.test(String(e.orderNumber ?? '')) ? Number(e.orderNumber) : null,
       items: (e.items || []).map(mapItem),
@@ -142,6 +143,10 @@ function createEcwid({ db, storeId, token, demoFile, apiBase = 'https://app.ecwi
     const key = `ecwid:${e.id}`;
     const existing = db.prepare('SELECT id, status, payment_status FROM orders WHERE import_key = ?').get(key);
     if (existing) {
+      if (e.paymentStatus === 'AUTHORIZED' && !existing.payment_status) {
+        db.prepare("UPDATE orders SET payment_status = 'authorized' WHERE id = ?").run(existing.id);
+        return 'updated';
+      }
       if (e.paymentStatus === 'PAID' && existing.payment_status !== 'paid') {
         db.prepare("UPDATE orders SET payment_status = 'paid' WHERE id = ?").run(existing.id);
         return 'updated';

@@ -176,6 +176,16 @@ function createStripe({ db, secretKey, webhookSecret, demo = false, apiBase = 'h
     return data;
   }
 
+  /** A payment, with its charge (to see if the card hold allows charging more than held). */
+  function getPaymentIntent(id) {
+    return api(`/v1/payment_intents/${encodeURIComponent(id)}`, { 'expand[]': 'latest_charge' });
+  }
+
+  /** Charge a held card (authorize-then-capture). Anything not captured is released to the customer. */
+  function capture(id, amountCents, idempotencyKey) {
+    return apiPost(`/v1/payment_intents/${encodeURIComponent(id)}/capture`, { amount_to_capture: amountCents }, idempotencyKey);
+  }
+
   /** Partial refund of a payment. idempotencyKey stops a double click refunding twice. */
   function refund(paymentIntent, amountCents, idempotencyKey) {
     return apiPost('/v1/refunds', { payment_intent: paymentIntent, amount: amountCents, reason: 'requested_by_customer',
@@ -211,7 +221,14 @@ function createStripe({ db, secretKey, webhookSecret, demo = false, apiBase = 'h
   /** Add one completed Checkout Session as an order. Returns the new order id, or null if skipped. */
   async function ingestSession(session) {
     if (session.object !== 'checkout.session' || session.status === 'expired') return null;
-    if (!PAID.has(session.payment_status)) return null;           // e.g. bank transfer still pending
+    // Card hold (capture later): Checkout reports "unpaid" until the shop charges the final amount.
+    let onHold = false;
+    if (!PAID.has(session.payment_status)) {
+      if (!enabled || typeof session.payment_intent !== 'string' || session.metadata?.kind === 'weight_adjustment') return null;
+      const pi = await getPaymentIntent(session.payment_intent).catch(() => null);
+      if (pi?.status !== 'requires_capture') return null;            // e.g. bank transfer still pending
+      onHold = true;
+    }
     // A paid weight-adjustment link is not a new order: mark that adjustment as paid.
     if (session.metadata?.kind === 'weight_adjustment') {
       const r = db.prepare("UPDATE adjustments SET status = 'done' WHERE stripe_id = ? AND status = 'pending'").run(session.id);
@@ -229,7 +246,7 @@ function createStripe({ db, secretKey, webhookSecret, demo = false, apiBase = 'h
     const id = transaction(db, () => {
       if (db.prepare('SELECT 1 FROM orders WHERE import_key = ?').get(key)) return null; // raced with the webhook
       const c = findOrCreateCustomer(db, customer, { refresh: true });
-      return insertOrder(db, { ...order, customerId: c.id });
+      return insertOrder(db, { ...order, paymentStatus: onHold ? 'authorized' : order.paymentStatus, customerId: c.id });
     });
     if (id) {
       status.imported++;
@@ -298,7 +315,7 @@ function createStripe({ db, secretKey, webhookSecret, demo = false, apiBase = 'h
     res.json({ received: true });
   }
 
-  return { status, sync, start, stop, webhook, ingestSession, refund, chargeLink };
+  return { status, sync, start, stop, webhook, ingestSession, refund, chargeLink, getPaymentIntent, capture };
 }
 
 module.exports = { createStripe, verifySignature, sessionToOrder, parseTime, pickupDate };

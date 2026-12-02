@@ -14,8 +14,10 @@ function weighSummary(db, order) {
   const difference = actual - estimated;          // weighed total vs. estimate
   const done = adjustments.filter((a) => a.status === 'done');
   const paidOnline = order.payment_status === 'paid';
-  // Money actually received: the online payment (the estimate), plus extra paid by link or at the counter, minus refunds.
-  const charged = paidOnline ? estimated : 0;
+  const onHold = order.payment_status === 'authorized';        // card held at checkout, not charged yet
+  // Money actually received: the online payment (the estimate, or the amount charged from a card hold),
+  // plus extra paid by link or at the counter, minus refunds.
+  const charged = paidOnline ? (order.captured_cents ?? estimated) : 0;
   const extra = done.filter((a) => a.kind === 'charge' || a.kind === 'collected').reduce((s, a) => s + a.amount_cents, 0);
   const refunded = done.filter((a) => a.kind === 'refund').reduce((s, a) => s + a.amount_cents, 0);
   const received = charged + extra - refunded;
@@ -32,6 +34,13 @@ function weighSummary(db, order) {
     items_weighed: weighed,
     all_weighed: toWeigh.length > 0 ? weighed === toWeigh.length : order.items.some((i) => i.actual_quantity != null),
     paid_online: paidOnline,
+    on_hold: onHold,
+    hold_cents: onHold ? estimated : 0,
+    // Stripe card holds last about 7 days from the order.
+    hold_charge_by: onHold && order.created_at ? new Date(Date.parse(`${order.created_at.replace(' ', 'T')}Z`) + 7 * 864e5).toISOString().slice(0, 10) : null,
+    captured_cents: order.captured_cents ?? null,
+    released_cents: order.captured_cents != null && order.captured_cents < estimated ? estimated - order.captured_cents : 0,
+    can_capture: onHold && /^pi_/.test(order.order_ref || ''),
     paid_online_cents: charged,
     extra_paid_cents: extra,
     refunded_cents: refunded,
@@ -39,6 +48,7 @@ function weighSummary(db, order) {
     waived,
     // One word for the payment situation, used for the labels on screen.
     pay_state: cancelled ? 'cancelled'
+      : onHold ? 'on_hold'
       : outstanding < 0 ? 'refund_due'
         : outstanding > 0 ? (paidOnline || received > 0 ? 'owes' : 'pay_at_pickup')
           : received > 0 && !paidOnline ? 'paid_in_store' : paidOnline ? 'paid' : 'settled',

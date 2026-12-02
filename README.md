@@ -188,6 +188,7 @@ Every order shows a payment label on tickets, order lists, slots and the custome
 
 | Label | Meaning |
 |---|---|
+| **💳 Card on hold** | Card held at checkout; charge the final amount after weighing |
 | **💳 Paid** | Paid online, nothing more to do |
 | **💵 Pay at pickup** | Not paid yet; collect at the counter. The Ready ticket shows "Due at pickup $X" (the weighed price) and a **💵 Paid at pickup** button |
 | **Owes $X** | Paid online, but the meat weighed more |
@@ -212,9 +213,15 @@ Customers pay for an **estimated weight**. Once each by-the-pound item is cut, t
 
 Every refund or charge needs a click and a confirmation. Nothing is charged or refunded automatically. Printed tickets have an **Actual ____ lb** column for writing weights by hand at the scale.
 
-**Stripe can't take extra money from a card after the payment is done**, so the customer must approve the extra amount through the link (or pay at pickup). Refunds go straight back to the card. Refunds from the program only work for payments made through the Stripe account the key belongs to. For payments taken by another shop system, refund there and click **Refunded in Stripe**.
+**Card holds (authorize now, charge after weighing).** If the store's Stripe checkout **holds** the card instead of charging it, the order shows **💳 Card on hold** with the amount held and a "charge by" date (Stripe holds last about 7 days). After weighing, click **✓ Charge final $X**. It charges the weighed amount, and Stripe releases the rest of the hold to the customer automatically, so no refund or customer approval is needed.
+- **Weighed less:** charges just the final amount.
+- **Weighed more:** charges up to the amount held. It only charges more than the hold if Stripe allows it on that card ("overcapture", which has to be enabled in the checkout). Any remainder shows as **Owes $X**, for a payment link or the counter.
+- **Charged in Stripe:** if the hold was charged in the Stripe or shop dashboard instead, click this to record it.
+- **Expired hold:** if the hold has expired, the program says so and the order switches to **Pay at pickup**.
 
-**The Stripe key** needs: **Checkout Sessions: Write**, **Refunds: Write**, **PaymentIntents: Read**, **Products: Read**. See `.env.example`. With no key set (demo mode), refunds and links are simulated and marked DEMO.
+**Already charged in full** (no hold): use **↩ Refund** for the difference, or a payment link if it weighed more.
+
+**The Stripe key** needs: **Checkout Sessions: Write**, **Refunds: Write**, **PaymentIntents: Write** (to charge card holds), **Products: Read**. See `.env.example`. With no key set (demo mode), refunds and links are simulated and marked DEMO.
 
 ## Backing up
 

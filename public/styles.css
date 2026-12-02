@@ -587,3 +587,7 @@ button.install.primary-h:hover { background: #f4efe9; }
 .pay-table td { padding: 3px 0; border: 0; font-size: .9rem; }
 .stat-owe .v { color: var(--accent); }
 .stat-refund .v { color: #8a5a00; }
+
+.badge.pay-hold { background: #e3eefc; color: #1d4f91; }
+.wb-hold { color: #1d4f91; }
+.wb-note { font-size: .85rem; color: var(--muted); margin: -2px 0 6px; }

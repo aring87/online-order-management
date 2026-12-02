@@ -162,3 +162,92 @@ test('Ecwid demo mode reads fake orders from the demo file through the same code
     assert.equal((await req('/api/admin/ecwid/sync', { method: 'POST' })).data.added, 0, 'not added twice');
   });
 });
+
+// ---------- Card holds (authorize now, charge the final amount after weighing) ----------
+async function mockStripeHolds(pis) {
+  const captures = [];
+  const server = http.createServer((req, res) => {
+    res.setHeader('Content-Type', 'application/json');
+    const u = new URL(req.url, 'http://x');
+    const m = u.pathname.match(/^\/v1\/payment_intents\/([^/]+)(\/capture)?$/);
+    if (!m || !pis[m[1]]) { res.statusCode = 404; return res.end('{"error":{"message":"No such payment_intent"}}'); }
+    const pi = pis[m[1]];
+    if (req.method === 'GET') return res.end(JSON.stringify(pi));
+    let body = '';
+    req.on('data', (c) => { body += c; });
+    req.on('end', () => {
+      const amount = Number(new URLSearchParams(body).get('amount_to_capture'));
+      captures.push({ id: m[1], amount, idem: req.headers['idempotency-key'] });
+      Object.assign(pi, { status: 'succeeded', amount_received: amount });
+      res.end(JSON.stringify(pi));
+    });
+  }).listen(0);
+  await new Promise((r) => server.once('listening', r));
+  return { base: `http://127.0.0.1:${server.address().port}`, captures, close: () => server.close() };
+}
+
+test('card holds: charge the final weighed amount, release the rest; cap at the hold unless overcapture is allowed', async () => {
+  const hold = (id, extra = {}) => ({ id, status: 'requires_capture', amount: 2997, amount_capturable: 2997, latest_charge: { payment_method_details: { card: {} } }, ...extra });
+  const pis = {
+    pi_less: hold('pi_less'), pi_more: hold('pi_more'),
+    pi_over: hold('pi_over', { latest_charge: { payment_method_details: { card: { overcapture: { status: 'available', maximum_amount_capturable: 3600 } } } } }),
+    pi_gone: hold('pi_gone', { status: 'canceled' }),
+  };
+  const stripe = await mockStripeHolds(pis);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'holds-'));
+  const file = path.join(dir, 'ecwid-demo-orders.json');
+  const mk = (id, pi) => ecwidOrder({ id, orderNumber: null, paymentStatus: 'AUTHORIZED', externalTransactionId: pi,
+    email: `${id}@example.com`, billingPerson: { name: `Cust ${id}`, phone: `555-010-0${id.length}${id.charCodeAt(0)}` },
+    items: [{ name: 'Brisket', quantity: 1, price: 29.97, selectedOptions: [{ name: 'Amount per package', type: 'CHOICE', value: '3lbs' }] }] });
+  fs.writeFileSync(file, JSON.stringify([mk('LESS', 'pi_less'), mk('MORE', 'pi_more'), mk('OVER', 'pi_over'), mk('GONE', 'pi_gone')]));
+
+  const db = openDb(':memory:');
+  const server = createApp(db, { adminPassword: null, ecwid: { demoFile: file }, stripe: { secretKey: 'rk_test', apiBase: stripe.base } })
+    .listen(0, '127.0.0.1');
+  await new Promise((r) => server.once('listening', r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const req = async (p, method = 'GET', body) => {
+    const res = await fetch(base + p, { method, headers: { 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) });
+    return { status: res.status, data: await res.json().catch(() => null) };
+  };
+  try {
+    await req('/api/admin/ecwid/sync', 'POST');
+    const { data: list } = await req('/api/admin/orders/browse?show=all');
+    const by = Object.fromEntries(list.map((o) => [o.customer_name.split(' ')[1], o]));
+    assert.equal(by.LESS.weigh.pay_state, 'on_hold');
+    assert.equal(by.LESS.weigh.hold_cents, 2997);
+    assert.ok(by.LESS.weigh.hold_charge_by);
+    const weigh = (o, lb) => req(`/api/admin/items/${o.items[0].id}/weight`, 'PATCH', { actual: lb });
+    const capture = (o) => req(`/api/admin/orders/${o.id}/settle`, 'POST', { action: 'capture' });
+
+    // Weighed less (2.8 lb): charge only the final amount; the rest of the hold is released — no refund.
+    await weigh(by.LESS, 2.8);
+    let r = await capture(by.LESS);
+    assert.equal(r.status, 200, JSON.stringify(r.data));
+    assert.equal(stripe.captures.find((c) => c.id === 'pi_less').amount, Math.round(2.8 * 999));
+    assert.ok(stripe.captures[0].idem);
+    assert.equal(r.data.weigh.pay_state, 'paid');
+    assert.equal(r.data.weigh.released_cents, 2997 - Math.round(2.8 * 999));
+    assert.equal(r.data.weigh.outstanding_cents, 0);
+
+    // Weighed more (3.3 lb), no overcapture: charge the full hold; the rest is still owed.
+    await weigh(by.MORE, 3.3);
+    r = await capture(by.MORE);
+    assert.equal(stripe.captures.find((c) => c.id === 'pi_more').amount, 2997);
+    assert.equal(r.data.weigh.pay_state, 'owes');
+    assert.equal(r.data.weigh.outstanding_cents, Math.round(3.3 * 999) - 2997);
+
+    // Weighed more, overcapture available on this card: charge the full final amount.
+    await weigh(by.OVER, 3.3);
+    r = await capture(by.OVER);
+    assert.equal(stripe.captures.find((c) => c.id === 'pi_over').amount, Math.round(3.3 * 999));
+    assert.equal(r.data.weigh.outstanding_cents, 0);
+
+    // Expired hold: clear message, order falls back to pay at pickup.
+    r = await capture(by.GONE);
+    assert.equal(r.status, 400);
+    assert.match(r.data.error, /expired/);
+    const { data: gone } = await req(`/api/admin/orders/${by.GONE.id}`);
+    assert.equal(gone.weigh.pay_state, 'pay_at_pickup');
+  } finally { server.closeAllConnections(); server.close(); stripe.close(); }
+});

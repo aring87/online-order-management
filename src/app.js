@@ -508,7 +508,36 @@ function createApp(db, {
     const fail = (msg) => res.status(400).json({ error: msg });
 
     try {
-      if (action === 'refund') {
+      if (action === 'capture' || action === 'captured_manually') {
+        // Charge the final (weighed) amount from a card hold; Stripe releases the rest to the customer.
+        if (!order.weigh.on_hold) return fail('This payment is not a card hold.');
+        const target = order.weigh.actual_cents;
+        const setCharged = (cents) => db.prepare("UPDATE orders SET payment_status = 'paid', captured_cents = ? WHERE id = ?").run(cents, id);
+        if (action === 'captured_manually') {
+          setCharged(Math.min(target, order.weigh.hold_cents));
+        } else if (stripe.status.enabled && order.weigh.can_capture) {
+          const pi = await stripe.getPaymentIntent(order.order_ref);
+          if (pi.status === 'succeeded') {
+            setCharged(pi.amount_received);             // already charged elsewhere: refund/charge the difference instead
+          } else if (pi.status === 'canceled') {
+            db.prepare('UPDATE orders SET payment_status = NULL WHERE id = ?').run(id);
+            changed('order', { id });
+            return fail('The card hold has expired or was cancelled, so nothing can be charged from it. Collect the payment at pickup or send a payment link.');
+          } else if (pi.status === 'requires_capture') {
+            let max = pi.amount_capturable;
+            const over = pi.latest_charge?.payment_method_details?.card?.overcapture;
+            if (over?.status === 'available' && over.maximum_amount_capturable > max) max = over.maximum_amount_capturable;
+            const r = await stripe.capture(pi.id, Math.min(target, max), `capture-${id}`);
+            setCharged(r.amount_received ?? Math.min(target, max));
+          } else {
+            return fail(`Stripe says this payment is "${pi.status}", so it can't be charged from here.`);
+          }
+        } else if (demo) {
+          setCharged(Math.min(target, order.weigh.hold_cents));
+        } else {
+          return fail('Stripe isn\'t connected. Charge the final amount in your Stripe or shop dashboard, then click "Charged in Stripe".');
+        }
+      } else if (action === 'refund') {
         if (owed >= 0) return fail('Nothing to refund.');
         if (!order.weigh.paid_online) return fail('This order was not paid online; give the customer the lower price at pickup.');
         if (stripe.status.enabled && order.weigh.can_refund_in_stripe) {
