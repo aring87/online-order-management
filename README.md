@@ -255,7 +255,6 @@ Customers pay for an **estimated weight**. Once each by-the-pound item is cut, t
 
 - **Weighed less, and paid online:** *"Refund $2.10"*.
   - **↩ Refund:** sends a partial refund to the customer's card through Stripe.
-  - **Refunded in Stripe:** use this if you refunded it yourself in the Stripe or shop dashboard.
   - **No refund:** closes the difference without refunding.
 - **Weighed more, and paid online:** *"Customer owes $1.25 more"*.
   - **💳 Charge card:** charges the difference straight to the same card the customer paid with, with no customer approval needed. This works when the card was saved at checkout. If it wasn't, the program says so.

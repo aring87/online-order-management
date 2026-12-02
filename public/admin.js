@@ -1220,7 +1220,7 @@ function weighBar(o, { detail = false } = {}) {
     pay_at_pickup: `<div class="wb-line wb-due">💵 Due at pickup: <b>${amt}</b>${weighed ? '' : ' <span class="muted">(estimate — weigh to get the final price)</span>'}</div>
       <div class="wb-btns">${btn('collected', `💵 Paid at pickup ${amt}`)}</div>`,
     refund_due: `<div class="wb-line wb-refund">Refund <b>${amt}</b> to the customer</div>
-      <div class="wb-btns">${btn('refund', `↩ Refund ${amt}`)}${btn('refunded_manually', 'Refunded in Stripe', 'small secondary')}${btn('waive', 'No refund', 'small link')}</div>`,
+      <div class="wb-btns">${btn('refund', `↩ Refund ${amt}`)}${btn('waive', 'No refund', 'small link')}</div>`,
     paid: `<div class="wb-line wb-ok">✓ Paid in full${w.adjustments.length ? ' — settled' : ''}</div>`,
     paid_in_store: '<div class="wb-line wb-ok">✓ Paid in store</div>',
     settled: '<div class="wb-line wb-ok">✓ Settled</div>',
