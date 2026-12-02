@@ -371,10 +371,12 @@ function createApp(db, {
     const from = /^\d{4}-\d{2}-\d{2}$/.test(req.query.from) ? req.query.from : null;
     if (!from) return res.status(400).json({ error: 'from=YYYY-MM-DD required' });
     const days = Math.min(Math.max(Number(req.query.days) || 7, 1), 31);
+    const src = req.query.source;
+    const srcSql = src === 'store' ? " AND source IN ('manual', 'import')" : ['online', 'manual', 'import'].includes(src) ? ' AND source = ?' : '';
     const counts = new Map(db.prepare(`
       SELECT pickup_date AS d, COUNT(*) AS n FROM orders
-      WHERE pickup_date >= ? AND pickup_date <= date(?, '+' || ? || ' days') AND status != 'cancelled'
-      GROUP BY pickup_date`).all(from, from, days - 1).map((r) => [r.d, r.n]));
+      WHERE pickup_date >= ? AND pickup_date <= date(?, '+' || ? || ' days') AND status != 'cancelled'${srcSql}
+      GROUP BY pickup_date`).all(from, from, days - 1, ...(srcSql.includes('?') ? [src] : [])).map((r) => [r.d, r.n]));
     const out = [];
     for (let i = 0; i < days; i++) {
       const d = new Date(Date.parse(`${from}T12:00:00Z`) + i * 864e5).toISOString().slice(0, 10);

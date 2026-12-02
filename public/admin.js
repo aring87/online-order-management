@@ -168,6 +168,7 @@ document.addEventListener('click', (e) => {
   if (go) location.hash = go.dataset.goto === 'board' ? '' : go.dataset.goto;
 });
 
+let stayInSales = false;   // set by More → Sales report, so the Prep list tab otherwise always opens as the prep list
 async function route({ quiet = false } = {}) {
   const h = location.hash.slice(1);
   const m = h.match(/^customer\/(\d+)$/);
@@ -175,13 +176,13 @@ async function route({ quiet = false } = {}) {
     if (h === '') { show('board'); await loadBoard(); }
     else if (h === 'online') { location.hash = ''; }                       // online orders now live on the Prep board
     else if (h === 'connections') { show('connections'); await loadConnections(); }
-    else if (h === 'totals-sales') { setMode('sales'); location.hash = 'totals'; }
+    else if (h === 'totals-sales') { setMode('sales'); stayInSales = true; location.hash = 'totals'; }
     else if (m || h === 'customers') {
       show('customers');
       await loadCustomers();
       if (m) await loadCustomer(m[1], { quiet }); else clearCustomer();
     } else if (h === 'orders') { show('orders'); await loadOrders(); }
-    else if (h === 'totals') { show('totals'); await loadTotals(); }
+    else if (h === 'totals') { if (!quiet && !stayInSales) setMode('prep'); stayInSales = false; show('totals'); await loadTotals(); }
     else if (h === 'slots') { show('slots'); await loadSlots(); }
     else if (h.startsWith('new')) { show('new'); if (!quiet) startNewOrder(new URLSearchParams(h.split('?')[1]).get('customer')); }
     else if (h === 'import') { show('import'); }
@@ -634,7 +635,10 @@ $('#sl-days').addEventListener('click', (e) => {
 const tPrefs = (() => { try { return JSON.parse(localStorage.getItem('totals-view') || '{}'); } catch { return {}; } })();
 const saveT = () => { try { localStorage.setItem('totals-view', JSON.stringify(tPrefs)); } catch { /* ignore */ } };
 tPrefs.mode ||= 'prep';
-tPrefs.source ??= 'online';
+tPrefs.source_prep ??= tPrefs.source ?? 'online';
+tPrefs.source_sales ??= '';
+delete tPrefs.source;
+let prepDay = null;   // a day picked with the day buttons (prep list)
 const RANGES = {
   prep: [['tomorrow', 'Pickup tomorrow'], ['today', 'Pickup today'], ['next2', 'Today + tomorrow'], ['week', 'Next 7 days'], ['custom', 'Pick dates…']],
   sales: [['today', 'Today'], ['yesterday', 'Yesterday'], ['last7', 'Last 7 days'], ['thismonth', 'This month'], ['lastmonth', 'Last month'],
@@ -671,18 +675,20 @@ function setMode(mode) {
   const saved = tPrefs[`range_${mode}`];
   $('#t-range').value = RANGES[mode].some(([k]) => k === saved) ? saved : RANGES[mode][0][0];
   $('#t-show').value = tPrefs[`show_${mode}`] || 'all';
+  $('#t-source').value = tPrefs[`source_${mode}`] ?? '';
+  $('#t-days').classList.toggle('hidden', mode !== 'prep');
+  prepDay = null;
   $('#t-slot').classList.toggle('hidden', mode !== 'prep');
   updateCustom();
 }
 function updateCustom() {
   const custom = $('#t-range').value === 'custom';
-  $('#t-custom').classList.toggle('hidden', !custom);
+  $('#t-custom').classList.toggle('hidden', !custom || !!prepDay);
   if (custom && !$('#t-from').value) {
     const [f, t] = tPrefs.mode === 'prep' ? [addDays(1), addDays(1)] : [addDays(-6), addDays(0)];
     $('#t-from').value = f; $('#t-to').value = t;
   }
 }
-$('#t-source').value = tPrefs.source;
 tPrefs.group ||= 'item';
 function setGroupBy(g) {
   tPrefs.group = g; saveT();
@@ -703,10 +709,32 @@ $('#t-mode').addEventListener('click', (e) => {
   const b = e.target.closest('[data-mode]');
   if (b) { setMode(b.dataset.mode); loadTotals().catch(() => {}); }
 });
-$('#t-range').addEventListener('change', () => { tPrefs[`range_${tPrefs.mode}`] = $('#t-range').value; saveT(); updateCustom(); loadTotals().catch(() => {}); });
+$('#t-range').addEventListener('change', () => { prepDay = null; tPrefs[`range_${tPrefs.mode}`] = $('#t-range').value; saveT(); updateCustom(); loadTotals().catch(() => {}); });
 $('#t-show').addEventListener('change', () => { tPrefs[`show_${tPrefs.mode}`] = $('#t-show').value; saveT(); loadTotals().catch(() => {}); });
 $('#t-slot').addEventListener('change', () => loadTotals().catch(() => {}));
-$('#t-source').addEventListener('change', () => { tPrefs.source = $('#t-source').value; saveT(); loadTotals().catch(() => {}); });
+$('#t-source').addEventListener('change', () => { tPrefs[`source_${tPrefs.mode}`] = $('#t-source').value; saveT(); loadTotals().catch(() => {}); });
+// Day buttons on the prep list: one tap shows everything to prep for that pickup day.
+$('#t-days').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-day]');
+  if (!b) return;
+  prepDay = b.dataset.day;
+  $('#t-range').value = 'custom'; $('#t-from').value = prepDay; $('#t-to').value = prepDay;
+  updateCustom(); loadTotals().catch(() => {});
+});
+async function loadPrepDays(from, to) {
+  if (tPrefs.mode !== 'prep') return;
+  const t = todayISO();
+  const p = new URLSearchParams({ from: t, days: 7 });
+  if ($('#t-source').value) p.set('source', $('#t-source').value);
+  const days = await api(`/api/admin/slots/days?${p}`);
+  const one = from && from === to ? from : null;
+  $('#t-days').innerHTML = days.map((d) => {
+    const label = d.date === t ? 'Today' : d.date === shiftDay(t, 1) ? 'Tomorrow'
+      : new Date(d.date + 'T00:00').toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+    return `<button type="button" class="day-chip ${d.date === one ? 'active' : ''} ${d.closed ? 'closed' : ''} ${d.count ? 'has' : ''}" data-day="${d.date}">
+      <span class="dc-label">${label}</span><span class="dc-count">${d.closed && !d.count ? 'Closed' : `${d.count} order${d.count === 1 ? '' : 's'}`}</span></button>`;
+  }).join('');
+}
 for (const id of ['#t-from', '#t-to']) $(id).addEventListener('change', () => loadTotals().catch(() => {}));
 
 // "N orders" → a link to the order (one) or a small list of them (several). Plain text when printing.
@@ -739,7 +767,7 @@ async function loadTotals() {
   const slot = tPrefs.mode === 'prep' ? $('#t-slot').value : '';
   if (slot === 'none') p.set('notime', '1');
   else if (slot) { p.set('time_from', slot); p.set('time_to', hhmm(toMin(slot) + pickupHours.slot_minutes)); }
-  totalsData = await api(`/api/admin/reports/items?${p}`);
+  [totalsData] = await Promise.all([api(`/api/admin/reports/items?${p}`), loadPrepDays(from, to).catch(() => {})]);
   renderTotals();
 }
 

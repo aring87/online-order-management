@@ -21,7 +21,7 @@
           <summary class="install">⋯ More</summary>
           <div class="menu" role="menu">
             <a href="#orders" role="menuitem">🔎 All orders &amp; search</a>
-            <a href="#totals-sales" role="menuitem">💵 Sales report</a>
+            <a href="#totals-sales" role="menuitem" data-sales-link>💵 Sales report</a>
             <a href="#import" role="menuitem">⬆ Import from Excel</a>
             <a id="export" href="/api/admin/export.csv" download role="menuitem">⬇ Export to Excel</a>
             <a href="#connections" role="menuitem">🛍 Store &amp; payment connections</a>
@@ -180,6 +180,7 @@
             <button type="button" role="radio" data-mode="sales">💵 Sales (by order date)</button>
           </div>
         </div>
+        <div id="t-days" class="day-strip"></div>
         <div class="toolbar">
           <select id="t-range" aria-label="Dates"></select>
           <span id="t-custom" class="t-custom hidden">
