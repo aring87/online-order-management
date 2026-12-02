@@ -165,6 +165,10 @@ test('item totals: per item and per cut, filtered by pickup/order date and sourc
   assert.equal(ribeye.orders, 3);
   assert.equal(ribeye.category, 'Beef');
   assert.deepEqual(ribeye.cuts.map((c) => [c.cut, c.lb, c.orders]), [['1.25" thick', 7.5, 3], ['', 3, 1]]);
+  // each count lists the orders behind it, so the screen can link to them
+  assert.equal(ribeye.order_refs.length, 3);
+  assert.ok(ribeye.order_refs.every((r) => r.id && r.customer_id && r.name && r.number));
+  assert.equal(ribeye.cuts[1].order_refs.length, 1);
   const chicken = day.items.find((i) => i.name === 'Whole Chicken');
   assert.equal(chicken.each, 2);
   assert.equal(chicken.category, 'Poultry');

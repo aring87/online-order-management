@@ -283,6 +283,14 @@ function renderOrder(o) {
   </div>`;
 }
 
+let focusOrder = null;   // set when a "1 order" link is clicked; the customer page scrolls to it
+document.addEventListener('click', (e) => {
+  const a = e.target.closest('[data-focus-order]');
+  if (a) focusOrder = Number(a.dataset.focusOrder);
+  // close any open order list when clicking elsewhere
+  document.querySelectorAll('details.orders-pop[open]').forEach((d) => { if (!d.contains(e.target) || a) d.open = false; });
+});
+
 async function loadCustomer(id, { quiet = false } = {}) {
   selectedId = id;
   $('#view-customers').classList.add('has-selection');
@@ -317,6 +325,11 @@ async function loadCustomer(id, { quiet = false } = {}) {
       <div class="stat"><div class="v">${when(c.orders.map((o) => o.created_at).sort()[0] || c.created_at)}</div><div class="l">Customer since</div></div>
     </div>`;
   $('#customer-orders').innerHTML = c.orders.length ? c.orders.map(renderOrder).join('') : '<p class="muted">No orders.</p>';
+  if (focusOrder) {
+    const el = document.getElementById(`order-${focusOrder}`);
+    focusOrder = null;
+    if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 2500); }
+  }
 }
 
 $('#back').addEventListener('click', () => { location.hash = 'customers'; });
@@ -696,6 +709,15 @@ $('#t-slot').addEventListener('change', () => loadTotals().catch(() => {}));
 $('#t-source').addEventListener('change', () => { tPrefs.source = $('#t-source').value; saveT(); loadTotals().catch(() => {}); });
 for (const id of ['#t-from', '#t-to']) $(id).addEventListener('change', () => loadTotals().catch(() => {}));
 
+// "N orders" → a link to the order (one) or a small list of them (several). Plain text when printing.
+function ordersLink(n, refs, print) {
+  const text = `${n} order${n === 1 ? '' : 's'}`;
+  if (print || !Array.isArray(refs) || !refs.length) return text;
+  const link = (r) => `<a href="#customer/${r.customer_id}" data-focus-order="${r.id}">#${r.number} ${esc(r.name)}${r.pickup_date ? ` <span class="muted">· ${esc(day(r.pickup_date))}</span>` : ''}</a>`;
+  if (refs.length === 1) return `<a class="ord-link" href="#customer/${refs[0].customer_id}" data-focus-order="${refs[0].id}" title="#${refs[0].number} ${esc(refs[0].name)}">${text}</a>`;
+  return `<details class="orders-pop"><summary class="ord-link">${text}</summary><div class="pop">${refs.map(link).join('')}</div></details>`;
+}
+
 const fmtQty = (lb, each) => [lb ? `${lb} lb` : '', each ? `${each}${lb ? ' each' : ''}` : ''].filter(Boolean).join(' + ') || '0';
 const dLong = (s) => new Date(s + 'T00:00').toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' });
 function totalsTitle() {
@@ -736,13 +758,13 @@ function totalsHtml(data, print) {
             <td class="t-check">${print ? '☐' : ''}</td>
             <td class="t-name">${c.cut ? `<span class="cut-inline">✂ ${esc(c.cut)}</span>` : '<span class="muted">no special cut</span>'}</td>
             <td class="t-qty">${esc(fmtQty(c.lb, c.each))}</td>
-            <td class="t-orders muted">${c.orders} order${c.orders === 1 ? '' : 's'}</td>
+            <td class="t-orders muted">${ordersLink(c.orders, c.order_refs, print)}</td>
             ${sales ? '<td></td>' : ''}</tr>`).join('') : '';
         return `<tr class="t-item">
             <td class="t-check">${print && !rows ? '☐' : ''}</td>
             <td class="t-name"><b>${esc(it.name)}</b>${!print && !sales && it.packed_lines ? ` <span class="muted t-packed">${it.packed_lines}/${it.lines} packed</span>` : ''}</td>
             <td class="t-qty"><b>${esc(fmtQty(it.lb, it.each))}</b></td>
-            <td class="t-orders">${it.orders} order${it.orders === 1 ? '' : 's'}</td>
+            <td class="t-orders">${ordersLink(it.orders, it.order_refs, print)}</td>
             ${sales ? `<td class="t-money">${money(it.revenue_cents)}</td>` : ''}</tr>${rows}`;
       }).join('')}</tbody></table></section>`;
   }).join('');
@@ -758,14 +780,14 @@ function byCutHtml(d, print) {
     const rows = c.kind === 'request'
       ? c.notes.map((n) => `<tr class="t-item">
           <td class="t-check">${print ? '☐' : ''}</td>
-          <td class="t-name"><b>${esc(n.item)}</b> <span class="muted">#${n.number}</span><div class="opt-note">✂ ${esc(n.note)}</div></td>
+          <td class="t-name"><b>${esc(n.item)}</b> ${print ? `<span class="muted">#${n.number}</span>` : `<a class="ord-link" href="#customer/${n.customer_id}" data-focus-order="${n.order_id}">#${n.number}</a>`}<div class="opt-note">✂ ${esc(n.note)}</div></td>
           <td class="t-qty"><b>${esc(fmtQty(n.unit === 'lb' ? n.qty : 0, n.unit === 'lb' ? 0 : n.qty))}</b></td>
-          <td class="t-orders">1 order</td></tr>`).join('')
+          <td class="t-orders">${print ? '1 order' : `<a class="ord-link" href="#customer/${n.customer_id}" data-focus-order="${n.order_id}">1 order</a>`}</td></tr>`).join('')
       : c.items.map((i) => `<tr class="t-item">
           <td class="t-check">${print ? '☐' : ''}</td>
           <td class="t-name"><b>${esc(i.name)}</b></td>
           <td class="t-qty"><b>${esc(fmtQty(i.lb, i.each))}</b></td>
-          <td class="t-orders">${i.orders} order${i.orders === 1 ? '' : 's'}</td></tr>`).join('');
+          <td class="t-orders">${ordersLink(i.orders, i.order_refs, print)}</td></tr>`).join('');
     const title = c.kind === 'cut' && !c.cut.startsWith('✓') ? `✂ ${esc(c.cut)}` : esc(c.cut);
     return `<section class="group t-cat cut-${c.kind}">
       <header class="group-head"><div class="g-title">${title} <span class="g-total">${esc(fmtQty(c.lb, c.each))}</span></div>

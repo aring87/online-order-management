@@ -43,12 +43,16 @@ function itemTotals(db, { basis = 'pickup', from, to, show = 'all', source = '',
 
   const rows = db.prepare(`
     SELECT i.product_name, i.unit, i.quantity, i.line_total_cents, i.cut_instructions, i.packed, i.order_id,
-           i.options, o.slot_number, o.id AS oid, p.category
-    FROM order_items i JOIN orders o ON o.id = i.order_id LEFT JOIN products p ON p.id = i.product_id
+           i.options, o.slot_number, o.id AS oid, o.customer_id, o.pickup_date, c.name AS customer_name, p.category
+    FROM order_items i JOIN orders o ON o.id = i.order_id JOIN customers c ON c.id = o.customer_id
+    LEFT JOIN products p ON p.id = i.product_id
     WHERE ${where.join(' AND ')}`).all(...params);
 
   const items = new Map();
   const orderIds = new Set();
+  // The orders behind each "N orders" count, so the screen can link to them.
+  const refs = new Map();
+  const refsOf = (set) => [...set].map((id) => refs.get(id)).sort((a, b) => (a.pickup_date || '').localeCompare(b.pickup_date || '') || a.number - b.number);
   // "By cut": each cut / option (Spatchcock, Crack & tie, Thickness: 1.5"…) with the items that need it.
   const cuts = new Map();
   const addCut = (key, label, kind, r, name, note) => {
@@ -61,11 +65,15 @@ function itemTotals(db, { basis = 'pickup', from, to, show = 'all', source = '',
     const ci = c.items.get(name.toLowerCase());
     ci[unitKey] += r.quantity;
     ci.orders.add(r.order_id);
-    if (note) c.notes.push({ item: name, note, order_id: r.oid, number: r.slot_number ?? r.oid, qty: r.quantity, unit: r.unit });
+    if (note) c.notes.push({ item: name, note, order_id: r.oid, number: r.slot_number ?? r.oid, qty: r.quantity, unit: r.unit, customer_id: r.customer_id });
   };
   const round = (n) => Math.round(n * 100) / 100;
   for (const r of rows) {
     orderIds.add(r.order_id);
+    if (!refs.has(r.order_id)) {
+      refs.set(r.order_id, { id: r.order_id, number: r.slot_number ?? r.order_id, customer_id: r.customer_id,
+        name: r.customer_name, pickup_date: r.pickup_date });
+    }
     const name = cleanName(r.product_name);
     const key = name.toLowerCase();
     if (!items.has(key)) {
@@ -96,11 +104,12 @@ function itemTotals(db, { basis = 'pickup', from, to, show = 'all', source = '',
     each: round(it.each),
     revenue_cents: it.revenue_cents,
     orders: it.orders.size,
+    order_refs: refsOf(it.orders),
     lines: it.lines,
     packed_lines: it.packed_lines,
     // Special cuts first (most needed first), "no special cut" last.
     cuts: [...it.cuts.values()]
-      .map((c) => ({ cut: c.cut, lb: round(c.lb), each: round(c.each), orders: c.orders.size }))
+      .map((c) => ({ cut: c.cut, lb: round(c.lb), each: round(c.each), orders: c.orders.size, order_refs: refsOf(c.orders) }))
       .sort((a, b) => (!a.cut - !b.cut) || (b.lb + b.each) - (a.lb + a.each)),
   })).sort((a, b) => (CATEGORY_ORDER.indexOf(a.category) - CATEGORY_ORDER.indexOf(b.category))
     || a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
@@ -108,8 +117,8 @@ function itemTotals(db, { basis = 'pickup', from, to, show = 'all', source = '',
   const order = { cut: 0, request: 1, none: 2 };
   const round2 = (n) => Math.round(n * 100) / 100;
   const byCut = [...cuts.values()].map((c) => ({
-    cut: c.cut, kind: c.kind, lb: round2(c.lb), each: round2(c.each), orders: c.orders.size,
-    items: [...c.items.values()].map((i) => ({ name: i.name, lb: round2(i.lb), each: round2(i.each), orders: i.orders.size }))
+    cut: c.cut, kind: c.kind, lb: round2(c.lb), each: round2(c.each), orders: c.orders.size, order_refs: refsOf(c.orders),
+    items: [...c.items.values()].map((i) => ({ name: i.name, lb: round2(i.lb), each: round2(i.each), orders: i.orders.size, order_refs: refsOf(i.orders) }))
       .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })),
     notes: c.notes,
   })).sort((a, b) => (order[a.kind] - order[b.kind]) || a.cut.localeCompare(b.cut, undefined, { sensitivity: 'base' }));

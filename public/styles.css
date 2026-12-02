@@ -629,3 +629,14 @@ button.install.primary-h:hover { background: #f4efe9; }
 .seg.seg-sm button { padding: 6px 10px; font-size: .9rem; }
 .t-cat.cut-request .g-title { color: #8a5a00; }
 .t-cat.cut-none .g-title { color: var(--muted); }
+
+/* "N orders" links on the prep list */
+.ord-link { color: var(--accent); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.orders-pop { position: relative; display: inline-block; }
+.orders-pop > summary { list-style: none; }
+.orders-pop > summary::-webkit-details-marker { display: none; }
+.orders-pop .pop { position: absolute; right: 0; top: calc(100% + 4px); z-index: 30; min-width: 240px; background: #fff; border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.15); padding: 6px; text-align: left; }
+.orders-pop .pop a { display: block; padding: 7px 10px; border-radius: 6px; color: var(--text); text-decoration: none; font-weight: 600; white-space: nowrap; }
+.orders-pop .pop a:hover { background: var(--bg); }
+.order.flash { animation: flash 2.5s ease-out; }
+@keyframes flash { 0%, 30% { box-shadow: 0 0 0 4px #ffd166; background: #fffbea; } 100% { box-shadow: none; } }
