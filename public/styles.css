@@ -640,3 +640,27 @@ button.install.primary-h:hover { background: #f4efe9; }
 .orders-pop .pop a:hover { background: var(--bg); }
 .order.flash { animation: flash 2.5s ease-out; }
 @keyframes flash { 0%, 30% { box-shadow: 0 0 0 4px #ffd166; background: #fffbea; } 100% { box-shadow: none; } }
+
+/* Holidays on the prep list */
+.holiday-strip { display: flex; gap: 8px; align-items: center; overflow-x: auto; padding: 0 0 10px; margin-bottom: 4px; }
+.hol-label { flex: 0 0 auto; font-size: .78rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin-right: 2px; }
+.hol-chip { flex: 0 0 auto; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; background: #fff7ea; color: var(--text); border: 1px solid #f0d9b5; border-radius: 10px; padding: 7px 12px; font-weight: 700; }
+.hol-chip:hover { background: #fdeccd; }
+.hol-chip .dc-count { font-size: .78rem; font-weight: 500; color: var(--muted); }
+.hol-chip.past { opacity: .7; }
+.hol-chip.active { background: var(--accent); border-color: var(--accent); color: #fff; opacity: 1; }
+.hol-chip.active .dc-count { color: rgba(255,255,255,.9); }
+#hol-edit { flex: 0 0 auto; white-space: nowrap; }
+.byday-strip { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0 12px; }
+.byday-chip { background: #fff; color: var(--text); border: 1px solid var(--border); border-radius: 999px; padding: 5px 12px; font-size: .88rem; font-weight: 500; }
+button.byday-chip:hover { background: #fbf3ef; }
+.hol-dialog { border: none; border-radius: 14px; padding: 22px; width: min(700px, calc(100vw - 32px)); box-shadow: 0 20px 60px rgba(0,0,0,.3); }
+.hol-dialog::backdrop { background: rgba(30,20,15,.45); }
+.hol-dialog h3 { margin: 0 0 4px; }
+.hol-dialog h3 { font-size: 1.15rem; text-transform: none; letter-spacing: 0; color: var(--text); }
+#hol-rows { max-height: 55vh; overflow-y: auto; margin: 12px 0; }
+.hol-row { display: grid; grid-template-columns: minmax(200px, 1fr) 150px auto 150px auto; gap: 8px; align-items: center; margin: 0 0 8px; }
+.hol-row input { width: auto; min-width: 0; margin: 0; }
+.hol-row .hol-name { width: 100%; }
+@media (max-width: 560px) { .hol-row { grid-template-columns: 1fr 1fr auto; } .hol-row .hol-name { grid-column: 1 / -1; } .hol-row .hol-to-label { display: none; } }
+.hol-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }

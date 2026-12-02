@@ -28,6 +28,7 @@ Every order has an **order number** (#47). It's shown big on screen, on the prin
   - **Always up to date:** the list is added up from the orders every time, so new website orders, cancellations and weight changes show up within seconds while it's open.
   - **⬇ Excel** downloads the totals as a spreadsheet.
   - **Matching:** the same item spelled differently ("Ribeye Steak", "ribeye steak", "Ribeye Steak (per lb)") is counted together.
+  - **Holidays (🦃 Thanksgiving, 🎄 Christmas):** tap a holiday button on the Prep list to total *everything* due for pickup over that holiday rush, so you know how much turkey, prime rib, etc. to order. A **Per day** row splits it by pickup day (tap a day to see just that day), and each holiday button shows its order count. Thanksgiving (the Sunday–Wednesday before) and Christmas (Dec 19–24) are filled in for last year, this year and next year; last year's are handy to see what sold. **✎ Edit holidays** changes the days, removes one, or adds others (Easter, New Year's…).
 - **New order:** enter phone or walk-in orders, with a pickup date and ready-by time. Start typing a name to pick an existing customer.
 - **Import from Excel:** load the existing spreadsheet (.xlsx or .csv). See below.
 - **Export to Excel:** download everything as a spreadsheet, one row per item.

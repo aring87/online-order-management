@@ -639,6 +639,8 @@ tPrefs.source_prep ??= tPrefs.source ?? 'online';
 tPrefs.source_sales ??= '';
 delete tPrefs.source;
 let prepDay = null;   // a day picked with the day buttons (prep list)
+let prepHoliday = null;   // a holiday picked with the holiday buttons (prep list)
+let holidays = [];
 const RANGES = {
   prep: [['tomorrow', 'Pickup tomorrow'], ['today', 'Pickup today'], ['next2', 'Today + tomorrow'], ['week', 'Next 7 days'], ['custom', 'Pick dates…']],
   sales: [['today', 'Today'], ['yesterday', 'Yesterday'], ['last7', 'Last 7 days'], ['thismonth', 'This month'], ['lastmonth', 'Last month'],
@@ -677,13 +679,14 @@ function setMode(mode) {
   $('#t-show').value = tPrefs[`show_${mode}`] || 'all';
   $('#t-source').value = tPrefs[`source_${mode}`] ?? '';
   $('#t-days').classList.toggle('hidden', mode !== 'prep');
-  prepDay = null;
+  $('#t-holidays').classList.toggle('hidden', mode !== 'prep');
+  prepDay = null; prepHoliday = null;
   $('#t-slot').classList.toggle('hidden', mode !== 'prep');
   updateCustom();
 }
 function updateCustom() {
   const custom = $('#t-range').value === 'custom';
-  $('#t-custom').classList.toggle('hidden', !custom || !!prepDay);
+  $('#t-custom').classList.toggle('hidden', !custom || !!prepDay || !!prepHoliday);
   if (custom && !$('#t-from').value) {
     const [f, t] = tPrefs.mode === 'prep' ? [addDays(1), addDays(1)] : [addDays(-6), addDays(0)];
     $('#t-from').value = f; $('#t-to').value = t;
@@ -709,7 +712,7 @@ $('#t-mode').addEventListener('click', (e) => {
   const b = e.target.closest('[data-mode]');
   if (b) { setMode(b.dataset.mode); loadTotals().catch(() => {}); }
 });
-$('#t-range').addEventListener('change', () => { prepDay = null; tPrefs[`range_${tPrefs.mode}`] = $('#t-range').value; saveT(); updateCustom(); loadTotals().catch(() => {}); });
+$('#t-range').addEventListener('change', () => { prepDay = null; prepHoliday = null; tPrefs[`range_${tPrefs.mode}`] = $('#t-range').value; saveT(); updateCustom(); loadTotals().catch(() => {}); });
 $('#t-show').addEventListener('change', () => { tPrefs[`show_${tPrefs.mode}`] = $('#t-show').value; saveT(); loadTotals().catch(() => {}); });
 $('#t-slot').addEventListener('change', () => loadTotals().catch(() => {}));
 $('#t-source').addEventListener('change', () => { tPrefs[`source_${tPrefs.mode}`] = $('#t-source').value; saveT(); loadTotals().catch(() => {}); });
@@ -717,10 +720,82 @@ $('#t-source').addEventListener('change', () => { tPrefs[`source_${tPrefs.mode}`
 $('#t-days').addEventListener('click', (e) => {
   const b = e.target.closest('[data-day]');
   if (!b) return;
-  prepDay = b.dataset.day;
+  prepDay = b.dataset.day; prepHoliday = null;
   $('#t-range').value = 'custom'; $('#t-from').value = prepDay; $('#t-to').value = prepDay;
   updateCustom(); loadTotals().catch(() => {});
 });
+// Holiday buttons: everything due over a whole holiday rush (e.g. Thanksgiving Sun–Wed).
+const shortDay = (s) => new Date(s + 'T00:00').toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+function renderHolidays() {
+  const t = todayISO();
+  // This year's and upcoming holidays first, then past ones (handy to see what sold last year).
+  const list = [...holidays.filter((h) => h.to >= shiftDay(t, -30)), ...holidays.filter((h) => h.to < shiftDay(t, -30)).reverse()];
+  $('#t-holidays').innerHTML = `<span class="hol-label">Holidays</span>${list.map((h) => `
+    <button type="button" class="hol-chip ${prepHoliday?.key === h.key ? 'active' : ''} ${h.to < t ? 'past' : ''}" data-hol="${esc(h.key)}">
+      <span class="dc-label">${esc(h.name)}</span>
+      <span class="dc-count">${esc(shortDay(h.from))} – ${esc(shortDay(h.to))} · ${h.orders} order${h.orders === 1 ? '' : 's'}</span></button>`).join('')}
+    <button type="button" class="link small" id="hol-edit">✎ Edit holidays</button>`;
+}
+async function loadHolidays() {
+  if (tPrefs.mode !== 'prep') return;
+  const p = new URLSearchParams();
+  if ($('#t-source').value) p.set('source', $('#t-source').value);
+  holidays = await api(`/api/admin/holidays?${p}`);
+  if (prepHoliday) prepHoliday = holidays.find((h) => h.key === prepHoliday.key) || null;
+  renderHolidays();
+}
+$('#t-holidays').addEventListener('click', (e) => {
+  if (e.target.closest('#hol-edit')) { openHolidayEditor(); return; }
+  const b = e.target.closest('[data-hol]');
+  if (!b) return;
+  prepHoliday = holidays.find((h) => h.key === b.dataset.hol);
+  prepDay = null;
+  $('#t-range').value = 'custom'; $('#t-from').value = prepHoliday.from; $('#t-to').value = prepHoliday.to;
+  updateCustom(); loadTotals().catch(() => {});
+});
+// Holiday editor
+const holRow = (h = {}) => `<div class="hol-row" data-key="${esc(h.key || '')}">
+  <input class="hol-name" placeholder="Name, e.g. 🐣 Easter" maxlength="40" value="${esc(h.name || '')}" aria-label="Holiday name">
+  <input type="date" class="hol-from" value="${esc(h.from || '')}" aria-label="First pickup day"><span class="hol-to-label muted">to</span>
+  <input type="date" class="hol-to" value="${esc(h.to || '')}" aria-label="Last pickup day">
+  <button type="button" class="link small hol-del" title="Remove">✕</button></div>`;
+function openHolidayEditor() {
+  $('#hol-rows').innerHTML = holidays.map(holRow).join('');
+  $('#hol-error').classList.add('hidden');
+  $('#hol-dialog').showModal();
+}
+$('#hol-add').addEventListener('click', () => { $('#hol-rows').insertAdjacentHTML('beforeend', holRow()); $('#hol-rows .hol-row:last-child .hol-name').focus(); });
+$('#hol-rows').addEventListener('click', (e) => { if (e.target.closest('.hol-del')) e.target.closest('.hol-row').remove(); });
+$('#hol-cancel').addEventListener('click', () => $('#hol-dialog').close());
+$('#hol-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const list = [...document.querySelectorAll('#hol-rows .hol-row')].map((r) => ({
+    key: r.dataset.key || undefined, name: r.querySelector('.hol-name').value, from: r.querySelector('.hol-from').value, to: r.querySelector('.hol-to').value,
+  })).filter((h) => h.name.trim() || h.from || h.to);
+  try {
+    const p = new URLSearchParams();
+    if ($('#t-source').value) p.set('source', $('#t-source').value);
+    holidays = await api(`/api/admin/holidays?${p}`, jsonOpts('PUT', { holidays: list }));
+    $('#hol-dialog').close();
+    if (prepHoliday) {
+      prepHoliday = holidays.find((h) => h.key === prepHoliday.key) || null;
+      if (prepHoliday) { $('#t-from').value = prepHoliday.from; $('#t-to').value = prepHoliday.to; }
+    }
+    renderHolidays(); loadTotals().catch(() => {});
+  } catch (err) {
+    if (err instanceof AuthError) return;
+    $('#hol-error').textContent = err.message; $('#hol-error').classList.remove('hidden');
+  }
+});
+// Orders per pickup day inside a multi-day list (e.g. a holiday); tap a day to see just that day.
+$('#t-byday').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-day]');
+  if (!b) return;
+  prepDay = b.dataset.day; prepHoliday = null;
+  $('#t-from').value = prepDay; $('#t-to').value = prepDay;
+  updateCustom(); loadTotals().catch(() => {});
+});
+
 async function loadPrepDays(from, to) {
   if (tPrefs.mode !== 'prep') return;
   const t = todayISO();
@@ -750,7 +825,7 @@ const fmtQty = (lb, each) => [lb ? `${lb} lb` : '', each ? `${each}${lb ? ' each
 const dLong = (s) => new Date(s + 'T00:00').toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' });
 function totalsTitle() {
   const [from, to] = rangeDates($('#t-range').value);
-  const what = tPrefs.mode === 'prep' ? 'Prep list' : 'Sales';
+  const what = tPrefs.mode === 'prep' ? `Prep list${prepHoliday ? ` · ${prepHoliday.name}` : ''}` : 'Sales';
   const when = !from && !to ? 'all time' : from === to ? (tPrefs.mode === 'prep' ? `pickup ${dLong(from)}` : dLong(from))
     : `${tPrefs.mode === 'prep' ? 'pickup ' : ''}${day(from)} – ${day(to)}`;
   const slot = tPrefs.mode === 'prep' && $('#t-slot').value ? ` · ${$('#t-slot').selectedOptions[0].text}` : '';
@@ -767,7 +842,7 @@ async function loadTotals() {
   const slot = tPrefs.mode === 'prep' ? $('#t-slot').value : '';
   if (slot === 'none') p.set('notime', '1');
   else if (slot) { p.set('time_from', slot); p.set('time_to', hhmm(toMin(slot) + pickupHours.slot_minutes)); }
-  [totalsData] = await Promise.all([api(`/api/admin/reports/items?${p}`), loadPrepDays(from, to).catch(() => {})]);
+  [totalsData] = await Promise.all([api(`/api/admin/reports/items?${p}`), loadPrepDays(from, to).catch(() => {}), loadHolidays().catch(() => {})]);
   renderTotals();
 }
 
@@ -833,6 +908,11 @@ function renderTotals() {
     + (d.by_cut.some((c) => c.kind === 'request') ? '<option value="Special requests">Special requests</option>' : '');
   if ([...$('#t-cut').options].some((o) => o.value === picked)) $('#t-cut').value = picked;
   $('#t-title').textContent = totalsTitle();
+  const multiDay = tPrefs.mode === 'prep' && (d.by_day || []).length > 1;
+  $('#t-byday').classList.toggle('hidden', !multiDay);
+  $('#t-byday').innerHTML = multiDay ? `<span class="hol-label">Per day</span>${d.by_day.map((x) => x.date
+    ? `<button type="button" class="byday-chip" data-day="${x.date}"><b>${esc(shortDay(x.date))}</b> ${x.orders} order${x.orders === 1 ? '' : 's'} · ${esc(fmtQty(x.lb, x.each))}</button>`
+    : `<span class="byday-chip">No date: ${x.orders} order${x.orders === 1 ? '' : 's'}</span>`).join('')}` : '';
   $('#t-empty').classList.toggle('hidden', d.items.length > 0);
   $('#t-stats').innerHTML = d.items.length ? `
     <div class="stat"><div class="v">${d.totals.lb} lb</div><div class="l">By the pound</div></div>

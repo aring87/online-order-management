@@ -181,6 +181,7 @@
           </div>
         </div>
         <div id="t-days" class="day-strip"></div>
+        <div id="t-holidays" class="holiday-strip"></div>
         <div class="toolbar">
           <select id="t-range" aria-label="Dates"></select>
           <span id="t-custom" class="t-custom hidden">
@@ -207,6 +208,7 @@
         </div>
         <p id="t-title" class="t-title"></p>
         <div id="t-stats" class="stats t-stats"></div>
+        <div id="t-byday" class="byday-strip hidden"></div>
         <div id="t-out"></div>
         <p id="t-empty" class="muted empty hidden">No items for these dates and filters.</p>
       </section>
@@ -305,6 +307,19 @@
   <!-- Filled in when printing an order ticket -->
   <div id="print-area" aria-hidden="true"></div>
 
+  <dialog id="hol-dialog" class="hol-dialog">
+    <form method="dialog" id="hol-form">
+      <h3>Holidays</h3>
+      <p class="muted">The pickup days for each holiday rush. The Prep list totals everything due in those days, so you know what to order.</p>
+      <div id="hol-rows"></div>
+      <button type="button" class="secondary small" id="hol-add">＋ Add a holiday</button>
+      <p id="hol-error" class="error hidden"></p>
+      <div class="hol-actions">
+        <button type="button" class="secondary" id="hol-cancel">Cancel</button>
+        <button type="submit" id="hol-save">Save</button>
+      </div>
+    </form>
+  </dialog>
 <script src="/admin.js"></script>
 </body>
 </html>

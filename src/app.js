@@ -10,6 +10,7 @@ const { readSpreadsheet, importRows, FIELDS, ImportError } = require('./importer
 const { createStripe } = require('./stripe');
 const { createEcwid } = require('./ecwid');
 const { itemTotals } = require('./reports');
+const { listHolidays, saveHolidays, HolidayError } = require('./holidays');
 const { setActualWeight } = require('./weigh');
 const { slotsFor, slotCount, configure: configureSlots, assignSlotNumber, backfillSlotNumbers, pickupProblem, hoursOn } = require('./slots');
 
@@ -389,6 +390,22 @@ function createApp(db, {
     const date = /^\d{4}-\d{2}-\d{2}$/.test(req.query.date) ? req.query.date : null;
     if (!date) return res.status(400).json({ error: 'date=YYYY-MM-DD required' });
     res.json(slotsFor(db, date, pickupHours));
+  });
+
+  // Holiday pickup windows (Thanksgiving, Christmas, custom), with how many orders are due in each.
+  const holidaysWithCounts = (source) => {
+    const srcSql = source === 'store' ? " AND source IN ('manual', 'import')" : ['online', 'manual', 'import'].includes(source) ? ' AND source = ?' : '';
+    const q = db.prepare(`SELECT COUNT(*) AS n FROM orders WHERE pickup_date >= ? AND pickup_date <= ? AND status != 'cancelled'${srcSql}`);
+    return listHolidays(db).map((h) => ({ ...h, orders: q.get(h.from, h.to, ...(srcSql.includes('?') ? [source] : [])).n }));
+  };
+  app.get('/api/admin/holidays', (req, res) => res.json(holidaysWithCounts(req.query.source)));
+  app.put('/api/admin/holidays', (req, res) => {
+    try { saveHolidays(db, req.body?.holidays); } catch (err) {
+      if (err instanceof HolidayError) return res.status(400).json({ error: err.message });
+      throw err;
+    }
+    changed('holidays');
+    res.json(holidaysWithCounts(req.query.source));
   });
 
   // Totals per item and per cut, for the prep list (by pickup date) and sales (by order date).

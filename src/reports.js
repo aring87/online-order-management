@@ -68,8 +68,16 @@ function itemTotals(db, { basis = 'pickup', from, to, show = 'all', source = '',
     if (note) c.notes.push({ item: name, note, order_id: r.oid, number: r.slot_number ?? r.oid, qty: r.quantity, unit: r.unit, customer_id: r.customer_id });
   };
   const round = (n) => Math.round(n * 100) / 100;
+  const days = new Map();
   for (const r of rows) {
     orderIds.add(r.order_id);
+    const dk = basis === 'order' ? null : r.pickup_date || '';
+    if (dk !== null) {
+      if (!days.has(dk)) days.set(dk, { date: dk || null, orders: new Set(), lb: 0, each: 0 });
+      const dd = days.get(dk);
+      dd.orders.add(r.order_id);
+      dd[r.unit === 'lb' ? 'lb' : 'each'] += r.quantity;
+    }
     if (!refs.has(r.order_id)) {
       refs.set(r.order_id, { id: r.order_id, number: r.slot_number ?? r.order_id, customer_id: r.customer_id,
         name: r.customer_name, pickup_date: r.pickup_date });
@@ -126,6 +134,8 @@ function itemTotals(db, { basis = 'pickup', from, to, show = 'all', source = '',
   return {
     items: list,
     by_cut: byCut,
+    by_day: [...days.values()].sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999'))
+      .map((d) => ({ date: d.date, orders: d.orders.size, lb: round(d.lb), each: round(d.each) })),
     totals: {
       lb: round(list.reduce((s, i) => s + i.lb, 0)),
       each: round(list.reduce((s, i) => s + i.each, 0)),

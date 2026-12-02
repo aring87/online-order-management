@@ -310,3 +310,37 @@ test('slot day buttons: order counts per day, closed days marked', () => withSer
   assert.equal(by['2026-11-30'].closed, true, 'Monday closed');
   assert.equal(by['2026-11-29'].closed, false);
 }));
+
+test('holidays: Thanksgiving & Christmas filled in, editable, with order counts and a per-day split', () => withServer(async (req) => {
+  const { thanksgivingDay } = require('../src/holidays');
+  assert.equal(thanksgivingDay(2025), 27);
+  assert.equal(thanksgivingDay(2026), 26);
+  const y = new Date().getFullYear();
+  let { data: hol } = await req('/api/admin/holidays');
+  const tg = hol.find((h) => h.key === `thanksgiving-${y}`);
+  assert.ok(tg && hol.find((h) => h.key === `christmas-${y}`) && hol.find((h) => h.key === `christmas-${y - 1}`));
+  assert.equal(hol.find((h) => h.key === `christmas-${y}`).from, `${y}-12-19`);
+
+  const mk = (pickup_date, quantity) => req('/api/admin/orders', { method: 'POST', body: { name: `P${pickup_date}${quantity}`, pickup_date,
+    items: [{ name: 'Fresh Turkey', quantity, unit: 'lb' }] } });
+  await mk(`${y}-12-20`, 14); await mk(`${y}-12-24`, 12); await mk(`${y}-12-24`, 16); await mk(`${y}-12-26`, 99);
+  ({ data: hol } = await req('/api/admin/holidays'));
+  assert.equal(hol.find((h) => h.key === `christmas-${y}`).orders, 3, 'only pickups inside the window');
+
+  const { data: r } = await req(`/api/admin/reports/items?basis=pickup&from=${y}-12-19&to=${y}-12-24`);
+  assert.equal(r.items[0].lb, 42);
+  assert.deepEqual(r.by_day.map((d) => [d.date, d.orders, d.lb]), [[`${y}-12-20`, 1, 14], [`${y}-12-24`, 2, 28]]);
+
+  // edit: change Christmas, delete Thanksgiving, add Easter
+  const list = hol.filter((h) => h.key !== tg.key).map((h) => (h.key === `christmas-${y}` ? { ...h, from: `${y}-12-22` } : h));
+  list.push({ name: '🐣 Easter', from: `${y}-04-01`, to: `${y}-04-04` });
+  const saved = await req('/api/admin/holidays', { method: 'PUT', body: { holidays: list } });
+  assert.equal(saved.status, 200, JSON.stringify(saved.data));
+  assert.equal(saved.data.find((h) => h.key === `christmas-${y}`).orders, 2);
+  assert.ok(saved.data.some((h) => h.name === '🐣 Easter' && h.key.startsWith('custom-')));
+  ({ data: hol } = await req('/api/admin/holidays'));
+  assert.ok(!hol.some((h) => h.key === tg.key), 'a deleted holiday stays deleted');
+
+  const bad = await req('/api/admin/holidays', { method: 'PUT', body: { holidays: [{ name: '', from: `${y}-01-01`, to: `${y}-01-02` }] } });
+  assert.equal(bad.status, 400);
+}));
