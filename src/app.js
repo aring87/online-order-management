@@ -185,8 +185,12 @@ const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 function createApp(db, {
   adminPassword, sessionSecret = crypto.randomBytes(32).toString('hex'), stripe: stripeOpts = {},
-  pickup = {}, ecwid: ecwidOpts = {}, chargeCheck = {},
+  pickup = {}, ecwid: ecwidOpts = {}, chargeCheck = {}, tax = {},
 }) {
+  // Sales tax added to orders taken in the program (phone/walk-in and the order page), e.g. VA Food Tax 1%.
+  // Website/Stripe orders keep the exact tax they were charged.
+  const taxRate = Number.isFinite(Number(tax.rate)) && tax.rate !== '' && tax.rate != null ? Number(tax.rate) / 100 : 0;
+  const taxLabel = tax.label || 'Tax';
   // Automatic charges stop for a check when the weighed total is more than this over the estimate
   // (whichever comes first): 10% or $5 by default.
   const setNum = (v, d) => (v === '' || v == null || !Number.isFinite(Number(v)) ? d : Number(v));
@@ -242,7 +246,7 @@ function createApp(db, {
   const cookieOpts = (req) => `Path=/; HttpOnly; SameSite=Lax${req.secure ? '; Secure' : ''}`;
 
   // ---------- Public ----------
-  app.get('/api/settings', (req, res) => res.json({ pickup: pickupHours }));
+  app.get('/api/settings', (req, res) => res.json({ pickup: pickupHours, tax: { label: taxLabel, rate_percent: taxRate * 100 } }));
 
   // How full each pickup slot is on a day. Customers see only counts; staff also get the orders.
   app.get('/api/slots', (req, res) => {
@@ -275,6 +279,7 @@ function createApp(db, {
         fulfillment: o.fulfillment,
         pickupDate: o.pickupDate,
         pickupTime: o.pickupTime,
+        taxRate,
         deliveryAddress: o.deliveryAddress,
         notes: o.notes,
         source: 'online',
@@ -425,7 +430,7 @@ function createApp(db, {
     const { customer, order } = validateManualOrder(req.body || {}, db);
     const created = transaction(db, () => {
       const c = findOrCreateCustomer(db, customer);
-      return getOrderWithItems(db, insertOrder(db, { ...order, customerId: c.id }));
+      return getOrderWithItems(db, insertOrder(db, { ...order, taxRate, customerId: c.id }));
     });
     changed('order', { id: created.id });
     res.status(201).json(created);

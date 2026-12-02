@@ -67,6 +67,8 @@ const app = createApp(db, {
     ...(process.env.STRIPE_API_BASE ? { apiBase: process.env.STRIPE_API_BASE } : {}),  // for testing only
   },
   chargeCheck: { percent: process.env.CHARGE_CHECK_PERCENT, dollars: process.env.CHARGE_CHECK_DOLLARS },
+  // VA Food Tax (1%) on orders taken in the program; website orders keep the tax they were charged.
+  tax: { rate: process.env.TAX_RATE ?? '1', label: process.env.TAX_LABEL || 'VA Food Tax' },
   ecwid: {
     storeId: process.env.ECWID_STORE_ID || '',
     token: process.env.ECWID_TOKEN || '',

@@ -78,6 +78,14 @@ function mapOrder(e) {
   const number = e.orderNumber ?? e.id;
   const notes = [e.orderComments, delivery && opt.shippingMethodName ? `Delivery: ${opt.shippingMethodName}` : ''].filter(Boolean).join('\n');
   const tx = String(e.externalTransactionId || '');
+  const cents = (n) => Math.round(Number(n || 0) * 100);
+  const itemsCents = (e.items || []).reduce((s, it) => s + cents(it.price) * (Number(it.quantity) || 1), 0);
+  const taxCents = cents(e.tax);
+  const deliveryCents = cents(opt.shippingRate);
+  // Payment fee / surcharges: Ecwid's handling fee and custom surcharges, or whatever else makes up the total.
+  const named = cents(e.handlingFee?.value) + (Array.isArray(e.customSurcharges) ? e.customSurcharges.reduce((s, x) => s + cents(x.total ?? x.value), 0) : 0);
+  const rest = e.total != null ? cents(e.total) - itemsCents - taxCents - deliveryCents : 0;
+  const feeCents = named || Math.max(0, rest);
   return {
     customer: {
       name: bill.name || ship.name || e.email || 'Online customer',
@@ -96,6 +104,7 @@ function mapOrder(e) {
       // Stripe payment id (pi_…) lets the weighing screen refund through Stripe; otherwise the Ecwid number.
       orderRef: /^pi_/.test(tx) ? tx : `Ecwid ${number}`,
       importKey: `ecwid:${e.id}`,
+      taxCents, feeCents, deliveryCents,
       // PAID = charged; AUTHORIZED = card held, to be charged the final amount after weighing.
       paymentStatus: e.paymentStatus === 'PAID' ? 'paid' : e.paymentStatus === 'AUTHORIZED' ? 'authorized' : null,
       // Keep Ecwid's order number as ours when it's free, so it matches the My e-Shop app.

@@ -182,6 +182,14 @@ To make a fresh copy with dates around today, run `npm run sample-data`.
 
 To start over with an empty program, close the program and delete the `data` folder. **Don't do this once real orders are in it.**
 
+## Receipt totals: items, tax, payment fee
+
+Each order keeps the same lines as the shop's receipt: **Items**, **VA Food Tax**, **Payment fee** and delivery (if any), adding up to the **Total** the card is charged.
+- **Website (Ecwid) orders:** bring their exact tax and fees across.
+- **Orders taken in the program** (phone, walk-in, order page): get VA Food Tax at 1%. Change it with `TAX_RATE` and `TAX_LABEL` in `.env`.
+- **After weighing:** tax and the payment fee are recalculated at the same rates, so the automatic charge, refunds and "due at pickup" amounts use the true final total.
+- **Where it shows:** the customer page shows each line (ordered → weighed). The printed ticket ends with the totals, *"Thank you for your order!"*, and the estimated-weight disclaimer.
+
 ## Payment status
 
 Every order shows a payment label on tickets, order lists, slots and the customer page:

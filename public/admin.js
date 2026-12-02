@@ -7,6 +7,10 @@ const STATUSES = { new: 'New', preparing: 'Preparing', ready: 'Ready', picked_up
 const when = (s) => s ? new Date(s.replace(' ', 'T') + 'Z').toLocaleDateString([], { dateStyle: 'medium' }) : '—';
 const day = (s) => s ? new Date(s + 'T00:00').toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) : '';
 const badge = (st) => `<span class="badge ${st}">${STATUSES[st] || st}</span>`;
+// What the customer pays in total: items + tax + payment fee + delivery (weighed, once weighed).
+const orderTotal = (o) => (o.weigh ? o.weigh.actual_cents : o.total_cents);
+let taxLabel = 'Tax';
+
 // Payment label for an order: 💳 Paid · 💵 Pay at pickup · Owes $x · ↩ Refund $x · 💵 Paid in store
 function paid(o) {
   if (o.status === 'cancelled') return '';
@@ -61,7 +65,10 @@ function fillSlotSelects() {
   $('#t-slot').innerHTML = `<option value="">All day</option>${opts}<option value="none">No pickup time set</option>`;
 }
 fillSlotSelects();
-fetch('/api/settings').then((r) => r.json()).then((s) => { if (s.pickup) { pickupHours = s.pickup; fillSlotSelects(); } }).catch(() => {});
+fetch('/api/settings').then((r) => r.json()).then((s) => {
+  if (s.pickup) { pickupHours = s.pickup; fillSlotSelects(); }
+  if (s.tax?.label) taxLabel = s.tax.label;
+}).catch(() => {});
 
 // "Today 3:30 PM", "Tomorrow", "Tue, Dec 1" — with overdue / today highlighting.
 function due(o) {
@@ -244,7 +251,7 @@ function renderOrder(o) {
         </tr>`).join('')}
       </tbody>
     </table>
-    <div class="order-total"><span>Order total</span><b>${money(o.total_cents)}</b></div>
+    <div class="order-total"><span>Order total</span><b>${money(orderTotal(o))}</b></div>
     ${weighBar(o, { detail: true })}
   </div>`;
 }
@@ -391,7 +398,7 @@ function renderByCustomer(orders, print) {
     .sort((a, b) => a[0].customer_name.localeCompare(b[0].customer_name, undefined, { sensitivity: 'base' }))
     .map((list) => {
       const c = list[0];
-      const total = list.reduce((s, o) => s + o.total_cents, 0);
+      const total = list.reduce((s, o) => s + orderTotal(o), 0);
       return groupHtml(
         `${custLink(c, print)}${c.customer_phone ? ` <span class="muted">${esc(c.customer_phone)}</span>` : ''}`,
         `${list.length} order${list.length === 1 ? '' : 's'} · ${money(total)}`,
@@ -399,7 +406,7 @@ function renderByCustomer(orders, print) {
           <td class="primary w-num">${num(o)}</td>
           <td data-label="Items" class="items-col">${itemsInline(o)}${o.notes ? `<div class="g-note">📝 ${esc(o.notes)}</div>` : ''}</td>
           <td data-label="Pickup" class="w-due">${dueCell(o)} ${paid(o)}</td>
-          <td data-label="Total" class="num w-money">${money(o.total_cents)}</td>
+          <td data-label="Total" class="num w-money">${money(orderTotal(o))}</td>
           <td data-label="Status" class="w-status">${statusCell(o, print)}</td></tr>`).join('')}</tbody></table>`);
     }).join('');
 }
@@ -477,7 +484,7 @@ function renderByDay(orders, print) {
       <td data-label="Time" class="w-time">${o.pickup_time ? clock(o.pickup_time) : '<span class="muted">—</span>'}${g.key === '0000' ? `<div class="muted">${new Date(o.pickup_date + 'T00:00').toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })}</div>` : ''}</td>
       <td data-label="Customer" class="w-cust">${custLink(o, print)}${o.customer_phone ? `<div class="muted">${esc(o.customer_phone)}</div>` : ''}</td>
       <td data-label="Items" class="items-col">${itemsInline(o)}</td>
-      <td data-label="Total" class="num w-money">${money(o.total_cents)} ${paid(o)}</td>
+      <td data-label="Total" class="num w-money">${money(orderTotal(o))} ${paid(o)}</td>
       <td data-label="Status" class="w-status">${statusCell(o, print)}</td></tr>`).join('')}</tbody></table>`, g.cls)).join('');
 }
 
@@ -490,7 +497,7 @@ function renderByOrder(orders, print) {
       <td data-label="Customer" class="w-cust hide-mobile">${custLink(o, print)}<div class="muted">${esc(o.customer_phone || o.customer_email || '')}</div></td>
       <td data-label="Items" class="items-col">${itemsInline(o)}</td>
       <td data-label="Pickup" class="w-due">${dueCell(o)}</td>
-      <td data-label="Total" class="num w-money">${money(o.total_cents)} ${paid(o)}</td>
+      <td data-label="Total" class="num w-money">${money(orderTotal(o))} ${paid(o)}</td>
       <td data-label="Status" class="w-status">${statusCell(o, print)}</td></tr>`).join('')}</tbody></table>`;
 }
 
@@ -505,7 +512,7 @@ function filtersText() {
 
 function renderBrowse() {
   const list = browseOrders;
-  const total = list.reduce((s, o) => s + o.total_cents, 0);
+  const total = list.reduce((s, o) => s + orderTotal(o), 0);
   const customers = new Set(list.map((o) => o.customer_id)).size;
   $('#orders-summary').textContent = list.length
     ? `${list.length} order${list.length === 1 ? '' : 's'} · ${customers} customer${customers === 1 ? '' : 's'} · ${money(total)} — ${filtersText()}`
@@ -1037,8 +1044,13 @@ function weighBar(o, { detail = false } = {}) {
 
   const rows = [];
   if (detail) {
-    rows.push(['Order total', money(w.estimated_cents)]);
-    if (weighed) rows.push([`Weighed total${w.items_to_weigh && !w.all_weighed ? ` (${w.items_weighed}/${w.items_to_weigh} weighed)` : ''}`, money(w.actual_cents)]);
+    // Receipt lines, like the shop's receipt: ordered amount, and the weighed amount once weighed.
+    const line = (label, est, act) => rows.push([label, weighed && act !== est ? `${money(est)} → <b>${money(act)}</b>` : money(est)]);
+    line('Items', w.items_estimated_cents, w.items_actual_cents);
+    if (w.tax_estimated_cents || w.tax_actual_cents) line(taxLabel, w.tax_estimated_cents, w.tax_actual_cents);
+    if (w.fee_estimated_cents || w.fee_actual_cents) line('Payment fee', w.fee_estimated_cents, w.fee_actual_cents);
+    if (w.delivery_cents) line('Delivery', w.delivery_cents, w.delivery_cents);
+    line(`<b>Total</b>${weighed && w.items_to_weigh && !w.all_weighed ? ` (${w.items_weighed}/${w.items_to_weigh} weighed)` : ''}`, w.estimated_cents, w.actual_cents);
     const sum = (k) => w.adjustments.filter((a) => a.status === 'done' && a.kind === k).reduce((t, a) => t + a.amount_cents, 0);
     if (w.on_hold) rows.push(['💳 Card on hold (not charged yet)', money(w.hold_cents)]);
     else if (w.paid_online && w.captured_cents != null) {
@@ -1119,7 +1131,7 @@ function ticketCard(o, { online = false } = {}) {
     ${online ? '' : weighBar(o)}
     <footer>
       ${online
-        ? `<span class="muted">${o.items.length} item${o.items.length === 1 ? '' : 's'} · ${money(o.total_cents)}</span>`
+        ? `<span class="muted">${o.items.length} item${o.items.length === 1 ? '' : 's'} · ${money(orderTotal(o))}</span>`
         : `<span class="progress" title="Items packed"><span style="width:${o.items.length ? (packed / o.items.length) * 100 : 0}%"></span></span><span class="muted">${packed}/${o.items.length} packed</span>`}
       <span class="spacer"></span>
       <button type="button" class="secondary small" data-print="${o.id}" title="Print ticket">🖨</button>
@@ -1370,8 +1382,22 @@ async function printTicket(id) {
       </table>
       ${o.notes ? `<p><b>Notes:</b> ${esc(o.notes)}</p>` : ''}
       ${o.delivery_address ? `<p><b>Deliver to:</b> ${esc(o.delivery_address)}</p>` : ''}
+      ${o.weigh ? (() => {
+        const w = o.weigh;
+        const weighed = w.items_weighed > 0;
+        const r = (label, est, act) => `<tr><td>${label}</td><td class="pt-amt">${money(weighed ? act : est)}</td></tr>`;
+        return `<table class="pt-totals">
+          ${r('Items', w.items_estimated_cents, w.items_actual_cents)}
+          ${w.tax_estimated_cents ? r(esc(taxLabel), w.tax_estimated_cents, w.tax_actual_cents) : ''}
+          ${w.fee_estimated_cents ? r('Payment fee', w.fee_estimated_cents, w.fee_actual_cents) : ''}
+          ${w.delivery_cents ? r('Delivery', w.delivery_cents, w.delivery_cents) : ''}
+          <tr class="pt-total"><td>${weighed ? 'Total' : 'Estimated total'}</td><td class="pt-amt">${money(weighed ? w.actual_cents : w.estimated_cents)}</td></tr>
+        </table>`;
+      })() : ''}
+      <p class="pt-thanks"><b>Thank you for your order!</b></p>
+      <p class="pt-disclaimer">Disclaimer: The initial payment is based on an estimated weight. The final total will be adjusted after the meat is weighed, and any difference will be charged accordingly.</p>
       <div class="pt-foot">
-        <span>${o.items.length} item${o.items.length === 1 ? '' : 's'} · ${o.payment_status === 'paid' ? 'paid' : 'est.'} ${money(o.total_cents)}${o.weigh?.items_weighed ? ` · weighed ${money(o.weigh.actual_cents)}` : ''}</span>
+        <span>${o.items.length} item${o.items.length === 1 ? '' : 's'} · ${o.weigh?.pay_state === 'paid' ? 'paid online' : o.weigh?.pay_state === 'on_hold' ? 'card on hold' : 'pay at pickup'}</span>
         <span>${o.slot_number != null ? `Order ${o.id} · ` : ''}Ordered ${when(o.created_at)}</span>
       </div>
     </div>`;

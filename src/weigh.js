@@ -7,8 +7,19 @@
 /** Weighing summary for an order (adds `weigh` to it). Needs order.items. */
 function weighSummary(db, order) {
   const adjustments = db.prepare('SELECT * FROM adjustments WHERE order_id = ? ORDER BY id').all(order.id);
-  const estimated = order.items.reduce((s, i) => s + i.line_total_cents, 0);
-  const actual = order.items.reduce((s, i) => s + (i.actual_line_total_cents ?? i.line_total_cents), 0);
+  const itemsEst = order.items.reduce((s, i) => s + i.line_total_cents, 0);
+  const itemsAct = order.items.reduce((s, i) => s + (i.actual_line_total_cents ?? i.line_total_cents), 0);
+  // Tax and the payment fee follow the weighed price at the same rates as the original order.
+  const taxEst = order.tax_cents || 0;
+  const feeEst = order.fee_cents || 0;
+  const delivery = order.delivery_cents || 0;
+  const taxRate = itemsEst ? taxEst / itemsEst : 0;
+  const feeRate = itemsEst + taxEst ? feeEst / (itemsEst + taxEst) : 0;
+  const taxAct = itemsAct === itemsEst ? taxEst : Math.round(itemsAct * taxRate);
+  const feeAct = itemsAct === itemsEst ? feeEst : Math.round((itemsAct + taxAct) * feeRate);
+  // "estimated" / "actual" are the full totals the customer pays (what the card is charged).
+  const estimated = itemsEst + taxEst + feeEst + delivery;
+  const actual = itemsAct + taxAct + feeAct + delivery;
   const toWeigh = order.items.filter((i) => i.unit === 'lb');
   const weighed = toWeigh.filter((i) => i.actual_quantity != null).length;
   const difference = actual - estimated;          // weighed total vs. estimate
@@ -27,6 +38,13 @@ function weighSummary(db, order) {
   const outstanding = waived || cancelled ? 0 : actual - received;
   order.weigh = {
     estimated_cents: estimated,
+    items_estimated_cents: itemsEst,
+    items_actual_cents: itemsAct,
+    tax_estimated_cents: taxEst,
+    tax_actual_cents: taxAct,
+    fee_estimated_cents: feeEst,
+    fee_actual_cents: feeAct,
+    delivery_cents: delivery,
     actual_cents: actual,
     difference_cents: difference,
     outstanding_cents: outstanding,

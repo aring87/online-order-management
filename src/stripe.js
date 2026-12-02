@@ -118,6 +118,8 @@ function sessionToOrder(session, lineItems) {
       source: 'online',
       orderRef: session.payment_intent && typeof session.payment_intent === 'string' ? session.payment_intent : session.id,
       importKey: `stripe:${session.id}`,
+      taxCents: session.total_details?.amount_tax || 0,
+      deliveryCents: session.total_details?.amount_shipping || 0,
       paymentStatus: 'paid',
       items,
     },

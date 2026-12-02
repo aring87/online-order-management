@@ -208,7 +208,7 @@ test('card holds: charge the final weighed amount, release the rest; cap at the 
   const file = path.join(dir, 'ecwid-demo-orders.json');
   const mk = (id, pi) => ecwidOrder({ id, orderNumber: null, paymentStatus: 'AUTHORIZED', externalTransactionId: pi,
     email: `${id}@example.com`, billingPerson: { name: `Cust ${id}`, phone: `555-010-0${id.length}${id.charCodeAt(0)}` },
-    items: [{ name: 'Brisket', quantity: 1, price: 29.97, selectedOptions: [{ name: 'Amount per package', type: 'CHOICE', value: '3lbs' }] }] });
+    total: 29.97, items: [{ name: 'Brisket', quantity: 1, price: 29.97, selectedOptions: [{ name: 'Amount per package', type: 'CHOICE', value: '3lbs' }] }] });
   fs.writeFileSync(file, JSON.stringify([mk('LESS', 'pi_less'), mk('MORE', 'pi_more'), mk('OVER', 'pi_over'), mk('GONE', 'pi_gone')]));
 
   const db = openDb(':memory:');
@@ -287,7 +287,7 @@ test('marking an order Ready charges the card automatically; refunds stay a butt
   const file = path.join(dir, 'ecwid-demo-orders.json');
   const mk = (id, pi, status = 'AUTHORIZED') => ecwidOrder({ id, orderNumber: null, paymentStatus: status, externalTransactionId: pi,
     email: `${id}@example.com`, billingPerson: { name: `Cust ${id}`, phone: `555-010-${String(id.charCodeAt(0)).padStart(4, '0')}` },
-    items: [{ name: 'Brisket', quantity: 1, price: 29.97, selectedOptions: [{ name: 'Amount per package', type: 'CHOICE', value: '3lbs' }] }] });
+    total: 29.97, items: [{ name: 'Brisket', quantity: 1, price: 29.97, selectedOptions: [{ name: 'Amount per package', type: 'CHOICE', value: '3lbs' }] }] });
   fs.writeFileSync(file, JSON.stringify([mk('A', 'pi_a'), mk('B', 'pi_b'), mk('T', 'pi_t'), mk('P', 'pi_paid', 'PAID')]));
   const db = openDb(':memory:');
   const server = createApp(db, { adminPassword: null, ecwid: { demoFile: file }, stripe: { secretKey: 'rk_test', apiBase: stripe.base } }).listen(0, '127.0.0.1');
@@ -369,4 +369,42 @@ test('the charge check uses 10% or $5 over the estimate, whichever comes first (
       assert.equal(r.weigh.outstanding_cents === 0, !stopped);
     } finally { server.closeAllConnections(); server.close(); }
   }
+});
+
+test('tax, payment fee and delivery: carried from Ecwid, recalculated after weighing, used for charges', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tax-'));
+  const file = path.join(dir, 'ecwid-demo-orders.json');
+  // Like his receipt: Items $297.00 + VA Food Tax $2.97 + Payment fee $11.70 = $311.67
+  fs.writeFileSync(file, JSON.stringify([ecwidOrder({ id: 'RCPT', orderNumber: null, paymentStatus: 'PAID', externalTransactionId: 'pi_r',
+    subtotal: 297, tax: 2.97, total: 311.67,
+    items: [{ name: 'Prime Rib Roast', quantity: 1, price: 297, selectedOptions: [{ name: 'Amount per package', type: 'CHOICE', value: '10lbs' }] }] })]));
+  const db = openDb(':memory:');
+  const server = createApp(db, { adminPassword: null, ecwid: { demoFile: file }, stripe: { webhookSecret: 'whsec_demo', demo: true },
+    tax: { rate: 1, label: 'VA Food Tax' } }).listen(0, '127.0.0.1');
+  await new Promise((r) => server.once('listening', r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const req = async (p, method = 'GET', body) => (await fetch(base + p, { method, headers: { 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) })).json();
+  try {
+    await req('/api/admin/ecwid/sync', 'POST');
+    let [o] = await req('/api/admin/orders/browse?show=all');
+    assert.deepEqual([o.weigh.items_estimated_cents, o.weigh.tax_estimated_cents, o.weigh.fee_estimated_cents, o.weigh.estimated_cents],
+      [29700, 297, 1170, 31167], 'receipt lines carried from Ecwid');
+    assert.equal(o.weigh.received_cents, 31167, 'the card was charged the full total');
+    assert.equal(o.weigh.outstanding_cents, 0);
+
+    // Weighed 10.5 lb: items $311.85, tax 1% $3.12, fee at the same rate (3.9%) $12.28 → $327.25
+    o = await req(`/api/admin/items/${o.items[0].id}/weight`, 'PATCH', { actual: 10.5 });
+    assert.equal(o.weigh.items_actual_cents, 31185);
+    assert.equal(o.weigh.tax_actual_cents, 312);
+    assert.equal(o.weigh.fee_actual_cents, Math.round((31185 + 312) * (1170 / 29997)));
+    assert.equal(o.weigh.outstanding_cents, o.weigh.actual_cents - 31167, 'difference includes tax and fee');
+
+    // Phone order: VA Food Tax 1% added; due at pickup includes it.
+    const s = await req('/api/admin/orders', 'POST', { name: 'Phone', items: [{ name: 'Brisket', quantity: 5, unit: 'lb', unit_price_cents: 899 }] });
+    assert.equal(s.tax_cents, 45);
+    assert.equal(s.weigh.estimated_cents, 4540);
+    assert.equal(s.weigh.outstanding_cents, 4540);
+    const st = await req('/api/settings');
+    assert.deepEqual(st.tax, { label: 'VA Food Tax', rate_percent: 1 });
+  } finally { server.closeAllConnections(); server.close(); }
 });

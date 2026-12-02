@@ -157,6 +157,10 @@ function openDb(file) {
   ensureColumn(db, 'orders', 'captured_cents', 'INTEGER');
   // Why an automatic charge at "Ready" didn't go through (shown on the ticket); NULL = fine.
   ensureColumn(db, 'orders', 'charge_error', 'TEXT');
+  // Receipt lines besides the items (as charged at order time): tax, payment/card fee, delivery fee.
+  ensureColumn(db, 'orders', 'tax_cents', 'INTEGER NOT NULL DEFAULT 0');
+  ensureColumn(db, 'orders', 'fee_cents', 'INTEGER NOT NULL DEFAULT 0');
+  ensureColumn(db, 'orders', 'delivery_cents', 'INTEGER NOT NULL DEFAULT 0');
   ensureColumn(db, 'order_items', 'actual_line_total_cents', 'INTEGER');
   db.exec(`
     CREATE TABLE IF NOT EXISTS adjustments (
