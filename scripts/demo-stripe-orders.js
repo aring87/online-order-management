@@ -60,7 +60,7 @@ const PEOPLE = [
   ['Jenny Liu', 'jenny.liu@example.com', '+1 555 010 0112'],           // also in the sample spreadsheet
   ['Dave Kowalski', 'dkowalski@example.com', '+1 555 010 0109'],       // also in the sample spreadsheet
 ];
-const TIMES = ['9:00 AM', '10:30 AM', '12:00 PM', '1:30 PM', '3:00 PM', '4:30 PM', '5:00 PM'];
+const TIMES = ['10:00 AM', '10:30 AM', '12:00 PM', '1:30 PM', '3:00 PM', '4:30 PM', '5:00 PM'];
 
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const between = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
@@ -68,8 +68,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const rid = (prefix) => `${prefix}_test_demo${crypto.randomBytes(8).toString('hex')}`;
 
 // Customers type dates in all sorts of ways on a Stripe text field.
+let lastPickup = null;   // remembered so the time picked matches the day (Sundays close at 3 PM)
 function typedDate() {
-  const d = new Date(Date.now() + between(1, 6) * 864e5);
+  let d;
+  do { d = new Date(Date.now() + between(1, 6) * 864e5); } while (d.getDay() === 1);   // closed Mondays
+  lastPickup = d;
   return pick([
     `${d.getMonth() + 1}/${d.getDate()}`,
     d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }),
@@ -113,7 +116,7 @@ function fakeCheckoutSession() {
     custom_fields: [
       text('pickupdate', 'Pickup date', typedDate()),
       { key: 'pickuptime', label: { type: 'custom', custom: 'Pickup time' }, type: 'dropdown', optional: true,
-        dropdown: { value: 't', options: [{ label: pick(TIMES), value: 't' }] } },
+        dropdown: { value: 't', options: [{ label: pick(lastPickup?.getDay() === 0 ? TIMES.filter((t) => /AM|12:|1:30 PM/.test(t)) : TIMES), value: 't' }] } },
       text('cuttinginstructions', 'Cutting instructions', cutText),
     ],
     metadata: { Note: 'DEMO - fake Stripe test payment' },

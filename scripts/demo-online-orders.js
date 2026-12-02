@@ -57,6 +57,17 @@ const NOTES = ['', '', '', 'Please call when ready', 'Picking up on my lunch bre
   'Can you vacuum seal?', 'First time ordering online!'];
 const TIMES = ['10:00', '10:30', '11:00', '12:00', '12:30', '14:00', '15:00', '15:30', '16:00', '17:00', '17:30'];
 
+// A pickup day and half-hour slot the shop actually offers: not Monday; Sundays until 3 PM.
+function openSlot() {
+  for (;;) {
+    const offset = between(0, 4);
+    const d = new Date(Date.now() + offset * 864e5);
+    const dow = d.getDay();
+    if (dow === 1) continue;
+    const times = TIMES.filter((t) => dow !== 0 || t < '14:30' || t === '14:30');
+    return { pickup_date: isoDay(offset), pickup_time: Math.random() < 0.8 ? pick(times) : '' };
+  }
+}
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const between = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 const isoDay = (offset) => {
@@ -87,8 +98,7 @@ function makeOrder(products) {
   return {
     name, email, phone,
     fulfillment: 'pickup',
-    pickup_date: isoDay(between(0, 4)),
-    pickup_time: Math.random() < 0.8 ? pick(TIMES) : '',
+    ...openSlot(),
     notes: pick(NOTES),
     items: [...chosen.values()],
   };

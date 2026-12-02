@@ -34,6 +34,24 @@ Every order has an **order number** (#47). It's shown big on screen, on the prin
 - **Stripe:** paid Stripe Checkout and Payment Link orders come in by themselves as online orders, marked **💳 Paid**. See "Connecting Stripe" below.
 - **Online order page** (`/`): customers pick cuts, add cutting instructions, and choose a pickup date and time. They're shown their order number when they're done.
 
+## Going live: checklist
+
+1. **Website orders:** get an **Ecwid API token** for store 113477012 (with `read_orders`) from WebnehTech. Put `ECWID_STORE_ID` and `ECWID_TOKEN` in `.env`. See "Connecting the website store".
+2. **Card charges and refunds:** create a restricted **Stripe key** (Checkout Sessions: Write, Refunds: Write, PaymentIntents: Write, Products: Read) and put it in `.env` as `STRIPE_SECRET_KEY`.
+3. **Check two Stripe/Ecwid checkout settings with WebnehTech:**
+   - Is the card **held** (authorize, charge later) or **charged** right away? Both work.
+   - Are cards **saved** at checkout? This is needed to charge extra weight to the same card automatically.
+4. **Clear the demo data:** close the program and delete the `data` folder once. After this, never delete it again.
+5. **Import his real order history:** ⋯ More → Import from Excel.
+6. **Check `.env`:**
+   - Pickup hours (`PICKUP_OPEN` / `PICKUP_CLOSE`, closed days)
+   - Orders per slot (`PICKUP_SLOT_MAX`)
+   - Tax (`TAX_RATE`)
+   - Weight check (`CHARGE_CHECK_PERCENT` / `CHARGE_CHECK_DOLLARS`)
+   - `ADMIN_PASSWORD`, if it will be used from other devices
+7. **Back up `data\orders.db`** regularly (e.g. copy it to a USB stick or cloud folder each week).
+8. **First real orders:** check the first few website orders against My e-Shop: items, package sizes, options, tax and fees, pickup times. Tell me about anything that looks off.
+
 ## Starting the program
 
 ### Windows: install once, then use the desktop icon (recommended)
