@@ -11,11 +11,18 @@ function weighSummary(db, order) {
   const actual = order.items.reduce((s, i) => s + (i.actual_line_total_cents ?? i.line_total_cents), 0);
   const toWeigh = order.items.filter((i) => i.unit === 'lb');
   const weighed = toWeigh.filter((i) => i.actual_quantity != null).length;
-  const difference = actual - estimated;          // + customer owes more, − customer is owed money back
+  const difference = actual - estimated;          // weighed total vs. estimate
   const done = adjustments.filter((a) => a.status === 'done');
-  const settled = done.reduce((s, a) => s + (a.kind === 'refund' ? -a.amount_cents : a.kind === 'waive' ? 0 : a.amount_cents), 0);
+  const paidOnline = order.payment_status === 'paid';
+  // Money actually received: the online payment (the estimate), plus extra paid by link or at the counter, minus refunds.
+  const charged = paidOnline ? estimated : 0;
+  const extra = done.filter((a) => a.kind === 'charge' || a.kind === 'collected').reduce((s, a) => s + a.amount_cents, 0);
+  const refunded = done.filter((a) => a.kind === 'refund').reduce((s, a) => s + a.amount_cents, 0);
+  const received = charged + extra - refunded;
   const waived = done.some((a) => a.kind === 'waive');
-  const outstanding = waived ? 0 : difference - settled;
+  const cancelled = order.status === 'cancelled';
+  // + customer still owes the shop (or pays at pickup), − the shop owes the customer a refund
+  const outstanding = waived || cancelled ? 0 : actual - received;
   order.weigh = {
     estimated_cents: estimated,
     actual_cents: actual,
@@ -24,7 +31,17 @@ function weighSummary(db, order) {
     items_to_weigh: toWeigh.length,
     items_weighed: weighed,
     all_weighed: toWeigh.length > 0 ? weighed === toWeigh.length : order.items.some((i) => i.actual_quantity != null),
-    paid_online: order.payment_status === 'paid',
+    paid_online: paidOnline,
+    paid_online_cents: charged,
+    extra_paid_cents: extra,
+    refunded_cents: refunded,
+    received_cents: received,
+    waived,
+    // One word for the payment situation, used for the labels on screen.
+    pay_state: cancelled ? 'cancelled'
+      : outstanding < 0 ? 'refund_due'
+        : outstanding > 0 ? (paidOnline || received > 0 ? 'owes' : 'pay_at_pickup')
+          : received > 0 && !paidOnline ? 'paid_in_store' : paidOnline ? 'paid' : 'settled',
     can_refund_in_stripe: order.payment_status === 'paid' && /^pi_/.test(order.order_ref || ''),
     pending_link: adjustments.find((a) => a.kind === 'charge' && a.status === 'pending') || null,
     adjustments,

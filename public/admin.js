@@ -7,7 +7,21 @@ const STATUSES = { new: 'New', preparing: 'Preparing', ready: 'Ready', picked_up
 const when = (s) => s ? new Date(s.replace(' ', 'T') + 'Z').toLocaleDateString([], { dateStyle: 'medium' }) : '—';
 const day = (s) => s ? new Date(s + 'T00:00').toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) : '';
 const badge = (st) => `<span class="badge ${st}">${STATUSES[st] || st}</span>`;
-const paid = (o) => (o.payment_status === 'paid' ? '<span class="badge paid" title="Paid online with Stripe">💳 Paid</span>' : '');
+// Payment label for an order: 💳 Paid · 💵 Pay at pickup · Owes $x · ↩ Refund $x · 💵 Paid in store
+function paid(o) {
+  if (o.status === 'cancelled') return '';
+  const w = o.weigh;
+  const state = w ? w.pay_state : (o.payment_status === 'paid' ? 'paid' : 'pay_at_pickup');
+  const amt = w ? money(Math.abs(w.outstanding_cents)) : '';
+  const label = {
+    paid: ['💳 Paid', 'paid', 'Paid online'],
+    paid_in_store: ['💵 Paid in store', 'paid', 'Paid at the counter'],
+    pay_at_pickup: ['💵 Pay at pickup', 'due', 'Not paid yet — collect at pickup'],
+    owes: [`Owes ${amt}`, 'owe', 'Customer still owes this after weighing'],
+    refund_due: [`↩ Refund ${amt}`, 'refund', 'Customer is owed this back after weighing'],
+  }[state];
+  return label ? `<span class="badge pay-${label[1]}" title="${label[2]}">${label[0]}</span>` : '';
+}
 const qty = (it) => it.unit === 'lb' ? `${it.quantity} lb` : `${it.quantity}`;
 const todayISO = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
 const SOURCES = { online: 'Online', manual: 'Entered by staff', import: 'Imported from Excel' };
@@ -230,7 +244,7 @@ function renderOrder(o) {
       </tbody>
     </table>
     <div class="order-total"><span>Order total</span><b>${money(o.total_cents)}</b></div>
-    ${weighBar(o)}
+    ${weighBar(o, { detail: true })}
   </div>`;
 }
 
@@ -245,7 +259,11 @@ async function loadCustomer(id, { quiet = false } = {}) {
   let c;
   try { c = await api(`/api/admin/customers/${id}`); }
   catch (err) { if (!(err instanceof AuthError)) $('#customer-head').textContent = err.message; return; }
-  const spent = c.orders.filter((o) => o.status !== 'cancelled').reduce((s, o) => s + o.total_cents, 0);
+  const live = c.orders.filter((o) => o.status !== 'cancelled');
+  const spent = live.reduce((s, o) => s + (o.weigh ? o.weigh.actual_cents : o.total_cents), 0);
+  const received = live.reduce((s, o) => s + (o.weigh?.received_cents || 0), 0);
+  const owes = live.reduce((s, o) => s + Math.max(0, o.weigh?.outstanding_cents || 0), 0);
+  const refundDue = live.reduce((s, o) => s + Math.max(0, -(o.weigh?.outstanding_cents || 0)), 0);
   const open = c.orders.filter((o) => ['new', 'preparing', 'ready'].includes(o.status)).length;
   $('#customer-head').innerHTML = `
     <h2>${esc(c.name)}</h2>
@@ -258,6 +276,9 @@ async function loadCustomer(id, { quiet = false } = {}) {
       <div class="stat"><div class="v">${c.orders.length}</div><div class="l">Orders</div></div>
       <div class="stat"><div class="v">${open}</div><div class="l">Open</div></div>
       <div class="stat"><div class="v">${money(spent)}</div><div class="l">Total spent</div></div>
+      <div class="stat"><div class="v">${money(received)}</div><div class="l">Paid so far</div></div>
+      ${owes ? `<div class="stat stat-owe"><div class="v">${money(owes)}</div><div class="l">Still to pay</div></div>` : ''}
+      ${refundDue ? `<div class="stat stat-refund"><div class="v">${money(refundDue)}</div><div class="l">Refund due</div></div>` : ''}
       <div class="stat"><div class="v">${when(c.orders.map((o) => o.created_at).sort()[0] || c.created_at)}</div><div class="l">Customer since</div></div>
     </div>`;
   $('#customer-orders').innerHTML = c.orders.length ? c.orders.map(renderOrder).join('') : '<p class="muted">No orders.</p>';
@@ -1001,36 +1022,53 @@ function weighInput(it) {
 }
 
 // What's left to settle after weighing, with the buttons to do it.
-function weighBar(o) {
+// Payment box: what's been paid, what's owed either way, and the buttons to settle it.
+// detail = the full breakdown (customer page); otherwise compact (prep board tickets).
+function weighBar(o, { detail = false } = {}) {
   const w = o.weigh;
-  if (!w || (!w.items_weighed && !w.adjustments.length)) return '';
+  if (!w || o.status === 'cancelled') return '';
   const amt = money(Math.abs(w.outstanding_cents));
-  const head = `<div class="wb-sum">Estimated ${money(w.estimated_cents)} → weighed <b>${money(w.actual_cents)}</b>
-    ${w.items_to_weigh && !w.all_weighed ? `<span class="muted">(${w.items_weighed}/${w.items_to_weigh} weighed)</span>` : ''}</div>`;
-  let body = '';
-  if (!w.paid_online) {
-    body = `<div class="wb-line">💵 Charge <b>${money(w.actual_cents)}</b> at pickup</div>`;
-  } else if (w.pending_link) {
-    body = `<div class="wb-line wb-owe">Waiting for the customer to pay <b>${money(w.pending_link.amount_cents)}</b>${w.pending_link.demo ? ' (DEMO)' : ''}</div>
-      <div class="wb-btns"><button type="button" class="small secondary" data-copy="${esc(w.pending_link.url)}">📋 Copy payment link</button>
-      <button type="button" class="small secondary" data-settle="mark_paid" data-adj="${w.pending_link.id}" data-order="${o.id}">✓ Paid</button></div>`;
-  } else if (w.outstanding_cents > 0) {
-    body = `<div class="wb-line wb-owe">Customer owes <b>${amt}</b> more</div>
-      <div class="wb-btns"><button type="button" class="small" data-settle="charge_link" data-order="${o.id}" data-amt="${amt}">💳 Payment link ${amt}</button>
-      <button type="button" class="small secondary" data-settle="collected" data-order="${o.id}" data-amt="${amt}">Collected at pickup</button>
-      <button type="button" class="small link" data-settle="waive" data-order="${o.id}" data-amt="${amt}">Waive</button></div>`;
-  } else if (w.outstanding_cents < 0) {
-    body = `<div class="wb-line wb-refund">Refund <b>${amt}</b> to the customer</div>
-      <div class="wb-btns"><button type="button" class="small" data-settle="refund" data-order="${o.id}" data-amt="${amt}">↩ Refund ${amt}${w.can_refund_in_stripe ? '' : ''}</button>
-      <button type="button" class="small secondary" data-settle="refunded_manually" data-order="${o.id}" data-amt="${amt}">Refunded in Stripe</button>
-      <button type="button" class="small link" data-settle="waive" data-order="${o.id}" data-amt="${amt}">No refund</button></div>`;
-  } else if (w.all_weighed || w.adjustments.length) {
-    body = '<div class="wb-line wb-ok">✓ Settled</div>';
+  const weighed = w.items_weighed > 0;
+  const state = w.pending_link ? 'link' : w.pay_state;
+  // On tickets, stay quiet when there's nothing to do (paid & not weighed; pay-at-pickup until it's Ready).
+  if (!detail && !weighed && !w.adjustments.length && (state === 'paid' || (state === 'pay_at_pickup' && o.status !== 'ready'))) return '';
+
+  const rows = [];
+  if (detail) {
+    rows.push(['Order total', money(w.estimated_cents)]);
+    if (weighed) rows.push([`Weighed total${w.items_to_weigh && !w.all_weighed ? ` (${w.items_weighed}/${w.items_to_weigh} weighed)` : ''}`, money(w.actual_cents)]);
+    const sum = (k) => w.adjustments.filter((a) => a.status === 'done' && a.kind === k).reduce((t, a) => t + a.amount_cents, 0);
+    rows.push(w.paid_online ? ['💳 Paid online (card)', money(w.paid_online_cents)] : ['Paid online', '— (pay at pickup)']);
+    if (sum('charge')) rows.push(['💳 Paid by payment link', `+${money(sum('charge'))}`]);
+    if (sum('collected')) rows.push(['💵 Paid at the counter', `+${money(sum('collected'))}`]);
+    if (w.refunded_cents) rows.push(['Refunded', `−${money(w.refunded_cents)}`]);
+    rows.push(['Received so far', `<b>${money(w.received_cents)}</b>`]);
   }
+  const head = detail
+    ? `<table class="pay-table">${rows.map(([k, v]) => `<tr><td>${k}</td><td class="num">${v}</td></tr>`).join('')}</table>`
+    : weighed ? `<div class="wb-sum">Estimated ${money(w.estimated_cents)} → weighed <b>${money(w.actual_cents)}</b>
+        ${w.items_to_weigh && !w.all_weighed ? `<span class="muted">(${w.items_weighed}/${w.items_to_weigh} weighed)</span>` : ''}</div>` : '';
+
+  const btn = (action, label, cls = 'small') => `<button type="button" class="${cls}" data-settle="${action}" data-order="${o.id}" data-amt="${amt}">${label}</button>`;
+  const body = {
+    link: `<div class="wb-line wb-owe">Waiting for the customer to pay <b>${w.pending_link && money(w.pending_link.amount_cents)}</b>${w.pending_link?.demo ? ' (DEMO)' : ''}</div>
+      <div class="wb-btns"><button type="button" class="small secondary" data-copy="${esc(w.pending_link?.url || '')}">📋 Copy payment link</button>
+      <button type="button" class="small secondary" data-settle="mark_paid" data-adj="${w.pending_link?.id}" data-order="${o.id}">✓ Paid</button></div>`,
+    owes: `<div class="wb-line wb-owe">Customer owes <b>${amt}</b> more</div>
+      <div class="wb-btns">${btn('charge_link', `💳 Payment link ${amt}`)}${btn('collected', 'Collected at pickup', 'small secondary')}${btn('waive', 'Waive', 'small link')}</div>`,
+    pay_at_pickup: `<div class="wb-line wb-due">💵 Due at pickup: <b>${amt}</b>${weighed ? '' : ' <span class="muted">(estimate — weigh to get the final price)</span>'}</div>
+      <div class="wb-btns">${btn('collected', `💵 Paid at pickup ${amt}`)}</div>`,
+    refund_due: `<div class="wb-line wb-refund">Refund <b>${amt}</b> to the customer</div>
+      <div class="wb-btns">${btn('refund', `↩ Refund ${amt}`)}${btn('refunded_manually', 'Refunded in Stripe', 'small secondary')}${btn('waive', 'No refund', 'small link')}</div>`,
+    paid: `<div class="wb-line wb-ok">✓ Paid in full${w.adjustments.length ? ' — settled' : ''}</div>`,
+    paid_in_store: '<div class="wb-line wb-ok">✓ Paid in store</div>',
+    settled: '<div class="wb-line wb-ok">✓ Settled</div>',
+  }[state] || '';
   const hist = w.adjustments.filter((a) => a.status === 'done').map((a) => `<li>${{
     refund: `↩ Refunded ${money(a.amount_cents)}`, charge: `💳 Paid ${money(a.amount_cents)} by link`,
-    collected: `💵 Collected ${money(a.amount_cents)}`, waive: `Waived ${money(a.amount_cents)}` }[a.kind]}${a.demo ? ' (DEMO)' : ''}</li>`).join('');
-  return `<div class="weigh-bar">${head}${body}${hist ? `<ul class="wb-hist">${hist}</ul>` : ''}</div>`;
+    collected: `💵 Collected ${money(a.amount_cents)} at the counter`, waive: `Waived ${money(a.amount_cents)}` }[a.kind]}${a.demo ? ' (DEMO)' : ''}
+    <span class="muted">${when(a.created_at)}</span></li>`).join('');
+  return `<div class="weigh-bar ${detail ? 'pay-detail' : ''}">${detail ? '<div class="pay-title">Payment</div>' : ''}${head}${body}${hist ? `<ul class="wb-hist">${hist}</ul>` : ''}</div>`;
 }
 
 function ticketCard(o, { online = false } = {}) {
@@ -1251,7 +1289,7 @@ document.addEventListener('click', async (e) => {
   const ask = {
     refund: `Refund ${b.dataset.amt} to the customer's card through Stripe?`,
     charge_link: `Create a Stripe payment link for ${b.dataset.amt}? You can then copy it and send it to the customer.`,
-    collected: `Mark ${b.dataset.amt} as collected at pickup?`,
+    collected: `Mark ${b.dataset.amt} as paid at the counter?`,
     waive: `Waive ${b.dataset.amt}? Nothing will be charged or refunded.`,
     refunded_manually: `Did you already refund ${b.dataset.amt} in Stripe or the shop dashboard?`,
     mark_paid: 'Has the customer paid the extra amount?',

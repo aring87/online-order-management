@@ -574,3 +574,16 @@ button.install.primary-h:hover { background: #f4efe9; }
 .day-chip.closed { opacity: .55; }
 .day-chip.active { background: var(--accent); border-color: var(--accent); color: #fff; }
 .day-chip.active .dc-count { color: rgba(255,255,255,.9); }
+
+/* ---------- Payment labels & boxes ---------- */
+.badge.pay-paid { background: #e2f4e6; color: #22663a; }
+.badge.pay-due { background: #f1ebe5; color: #5c4a3f; }
+.badge.pay-owe { background: #fdecec; color: var(--accent-dark); }
+.badge.pay-refund { background: #fff1d6; color: #8a5a00; }
+.wb-due { color: var(--text); }
+.pay-detail { background: #fbf8f5; border: 1px solid var(--border); margin-top: 10px; }
+.pay-title { font-weight: 800; font-size: .8rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin-bottom: 4px; }
+.pay-table { width: 100%; max-width: 420px; border-collapse: collapse; margin-bottom: 6px; }
+.pay-table td { padding: 3px 0; border: 0; font-size: .9rem; }
+.stat-owe .v { color: var(--accent); }
+.stat-refund .v { color: #8a5a00; }

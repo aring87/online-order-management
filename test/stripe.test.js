@@ -299,3 +299,32 @@ test('weighing in demo mode, and for orders paid at pickup', () =>
     assert.equal((await req(`/api/admin/items/999999/weight`, { method: 'PATCH', body: JSON.stringify({ actual: 1 }) })).status, 404);
     assert.equal((await req(`/api/admin/items/${lb.id}/weight`, { method: 'PATCH', body: JSON.stringify({ actual: -3 }) })).status, 400);
   }));
+
+test('payment status: paid online, owes, refund due, pay at pickup, paid in store', () =>
+  withServer({ webhookSecret: 'whsec_demo_x', demo: true }, async (req) => {
+    const session = paidSession('cs_pay_1', { line_items: { object: 'list', data: LINE_ITEMS, has_more: false } });
+    const body = JSON.stringify({ type: 'checkout.session.completed', data: { object: session } });
+    await fetch(req.base + '/api/stripe/webhook', { method: 'POST', headers: { 'Stripe-Signature': sign(body, 'whsec_demo_x') }, body });
+    let { data: [o] } = await req('/api/admin/online');
+    assert.equal(o.weigh.pay_state, 'paid');
+    assert.equal(o.weigh.received_cents, 7497 + 2998);
+    const lb = o.items.find((i) => i.unit === 'lb');
+    ({ data: o } = await req(`/api/admin/items/${lb.id}/weight`, { method: 'PATCH', body: JSON.stringify({ actual: 3.5 }) }));
+    assert.equal(o.weigh.pay_state, 'owes');
+    ({ data: o } = await req(`/api/admin/items/${lb.id}/weight`, { method: 'PATCH', body: JSON.stringify({ actual: 2.5 }) }));
+    assert.equal(o.weigh.pay_state, 'refund_due');
+    ({ data: o } = await req(`/api/admin/orders/${o.id}/settle`, { method: 'POST', body: JSON.stringify({ action: 'refund' }) }));
+    assert.equal(o.weigh.pay_state, 'paid');
+    assert.equal(o.weigh.refunded_cents, 7497 - Math.round(2.5 * 2499));
+
+    // Pay at pickup: owes the full (weighed) amount until it's marked paid in store.
+    let { data: s } = await req('/api/admin/orders', { method: 'POST', body: JSON.stringify({
+      name: 'Counter', items: [{ name: 'Brisket', quantity: 5, unit: 'lb', unit_price_cents: 899 }] }) });
+    assert.equal(s.weigh.pay_state, 'pay_at_pickup');
+    assert.equal(s.weigh.outstanding_cents, 4495);
+    ({ data: s } = await req(`/api/admin/items/${s.items[0].id}/weight`, { method: 'PATCH', body: JSON.stringify({ actual: 5.2 }) }));
+    assert.equal(s.weigh.outstanding_cents, Math.round(5.2 * 899), 'due at pickup is the weighed price');
+    ({ data: s } = await req(`/api/admin/orders/${s.id}/settle`, { method: 'POST', body: JSON.stringify({ action: 'collected' }) }));
+    assert.equal(s.weigh.pay_state, 'paid_in_store');
+    assert.equal(s.weigh.received_cents, Math.round(5.2 * 899));
+  }));

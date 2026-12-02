@@ -182,6 +182,20 @@ To make a fresh copy with dates around today, run `npm run sample-data`.
 
 To start over with an empty program, close the program and delete the `data` folder. **Don't do this once real orders are in it.**
 
+## Payment status
+
+Every order shows a payment label on tickets, order lists, slots and the customer page:
+
+| Label | Meaning |
+|---|---|
+| **💳 Paid** | Paid online, nothing more to do |
+| **💵 Pay at pickup** | Not paid yet; collect at the counter. The Ready ticket shows "Due at pickup $X" (the weighed price) and a **💵 Paid at pickup** button |
+| **Owes $X** | Paid online, but the meat weighed more |
+| **↩ Refund $X** | Paid online, but the meat weighed less |
+| **💵 Paid in store** | Paid at the counter |
+
+On the **customer page**, each order has a **Payment** box: order total, weighed total, paid online, paid by payment link, paid at the counter, refunded, and **received so far**, with the date of each refund or payment. The customer's totals at the top show **Total spent**, **Paid so far**, and anything **Still to pay** or **Refund due**.
+
 ## Weighed pricing: refunds and extra charges
 
 Customers pay for an **estimated weight**. Once each by-the-pound item is cut, type its **actual weight** into the ⚖ box under the item on the **prep board** ticket. The program reprices it at the same price per lb (4.25 lb of ribeye at $24.99/lb = $106.21) and shows the difference for the whole order:
