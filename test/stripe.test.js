@@ -111,6 +111,9 @@ test('paid Stripe checkouts are pulled in as unread online orders', async () => 
       assert.deepEqual(o.items.map((i) => [i.product_name, i.quantity, i.unit]), [['Ribeye Steak (per lb)', 3, 'lb'], ['Whole Chicken', 2, 'each']]);
       assert.equal(o.items[1].cut_instructions, 'spatchcock');
 
+      const started = await req(`/api/admin/orders/${o.id}`, { method: 'PATCH', body: JSON.stringify({ status: 'preparing' }) });
+      assert.ok(started.data.seen_at, 'pressing Start clears the NEW mark');
+
       const again = await req('/api/admin/stripe/sync', { method: 'POST' });
       assert.equal(again.data.added, 0, 'never added twice');
       const { data: status } = await req('/api/admin/stripe');

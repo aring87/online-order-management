@@ -749,7 +749,9 @@ function createApp(db, {
   app.patch('/api/admin/orders/:id', async (req, res) => {
     const { status } = req.body || {};
     if (!STATUSES.includes(status)) return res.status(400).json({ error: 'Invalid status' });
-    const result = db.prepare('UPDATE orders SET status = ? WHERE id = ?').run(status, Number(req.params.id));
+    const result = db.prepare(`UPDATE orders SET status = ?,
+      seen_at = CASE WHEN ? != 'new' THEN COALESCE(seen_at, datetime('now')) ELSE seen_at END WHERE id = ?`)   // Start = seen
+      .run(status, status, Number(req.params.id));
     if (result.changes === 0) return res.status(404).json({ error: 'Order not found' });
     // Cancelling frees the pickup number; un-cancelling gives it one again.
     const cur = db.prepare('SELECT slot_number FROM orders WHERE id = ?').get(Number(req.params.id));

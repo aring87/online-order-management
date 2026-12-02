@@ -1242,7 +1242,7 @@ function ticketCard(o, { online = false } = {}) {
   const d = due(o);
   const packed = o.items.filter((i) => i.packed).length;
   const next = NEXT[o.status];
-  const unseen = o.source === 'online' && !o.seen_at;   // new online order: NEW ribbon + "Got it" 
+  const unseen = o.source === 'online' && !o.seen_at;   // new online order: NEW ribbon until it's started
   return `
   <article class="ticket st-${o.status} ${unseen ? 'unseen' : ''}" id="ticket-${o.id}">
     ${unseen ? '<div class="ribbon">NEW</div>' : ''}
@@ -1265,7 +1265,6 @@ function ticketCard(o, { online = false } = {}) {
         : `<span class="progress" title="Items packed"><span style="width:${o.items.length ? (packed / o.items.length) * 100 : 0}%"></span></span><span class="muted">${packed}/${o.items.length} packed</span>`}
       <span class="spacer"></span>
       <button type="button" class="secondary small" data-print="${o.id}" title="Print ticket">🖨</button>
-      ${unseen ? `<button type="button" class="small" data-seen="${o.id}">Got it</button>` : ''}
       ${!online && next ? `<button type="button" class="small" data-advance="${o.id}" data-to="${next.status}">${next.label}</button>` : ''}
     </footer>
   </article>`;
@@ -1278,8 +1277,7 @@ async function loadBoard() {
 function renderBoard() {
   const fresh = boardOrders.filter((o) => o.source === 'online' && !o.seen_at).length;
   $('#board-new').classList.toggle('hidden', !fresh);
-  $('#board-new').innerHTML = fresh ? `🛒 <b>${fresh} new online order${fresh === 1 ? '' : 's'}</b> — marked <span class="mini-ribbon">NEW</span> below.
-    <button type="button" class="small secondary" id="seen-all">✓ Got them all</button>` : '';
+  $('#board-new').innerHTML = fresh ? `🛒 <b>${fresh} new online order${fresh === 1 ? '' : 's'}</b> — marked <span class="mini-ribbon">NEW</span> below. Press <b>Start ▶</b> on each to begin.` : '';
   const q = $('#board-search').value.trim().toLowerCase();
   const shown = boardOrders.filter((o) => !q || [String(o.id), String(o.slot_number)].includes(q.replace('#', ''))
     || o.customer_name.toLowerCase().includes(q));

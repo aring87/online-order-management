@@ -11,7 +11,7 @@ Every order has an **order number** (#47). It's shown big on screen, on the prin
   - Helpers tick each item as it's cut and packed. Ticking the first item moves the order to Preparing.
   - **🖨 Print** gives a ticket with a big number and a checklist to go with the meat or onto the bag.
   - **⛶ Full screen** suits a screen or tablet in the back.
-- **New online orders** (website store, Stripe, or the program's own order page) appear **on the Prep board straight away**, marked **NEW**. You also get a pop-up, a count on the Prep board tab, and (after **🔔 Turn on alerts**) a chime and desktop notification. Click **Got it** on each, or **Got them all**.
+- **New online orders** (website store, Stripe, or the program's own order page) appear **on the Prep board straight away**, marked **NEW**. You also get a pop-up, a count on the Prep board tab, and (after **🔔 Turn on alerts**) a chime and desktop notification. Press **Start ▶** on an order to begin it; that also clears its NEW mark.
 - **Customers:** the customer list is on the left. Click a name to see their full order history. The search box finds customers by name, phone, email **or item** (type "brisket" to see everyone who has ordered brisket).
 - **Orders:** every order, organized the way he chooses with the **Organize by** switch. The program remembers his choice.
   - **👤 Customer:** each customer with all of their orders and items underneath.
