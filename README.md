@@ -24,7 +24,7 @@ Every order has an **order number** (#47). It's shown big on screen, on the prin
   - **🔪 Prep list (by pickup day):** everything due for pickup on a day (tomorrow by default; tap a day button — Today, Tomorrow, Fri… with its order count — to switch days), totalled so it can be cut and prepped the day before. For example: *Ribeye Steak 26 lb — 1.25" thick 4 lb (2 orders), 1" thick 5 lb (1 order), no special cut 12.5 lb*. Click **1 order** to jump to that order on the customer's page (it's highlighted); **2 orders** or more opens a list of them (#number, name, day) to pick from. **🖨 Print** gives a checklist. The Prep list tab always opens as the prep list; the sales report (⋯ More → 💵 Sales report) keeps its own settings, so it can't leave the prep list showing the wrong thing. Items that haven't been ticked off as packed on the prep board are noted.
   - **💵 Sales (by order date):** totals for today, yesterday, the last 7 or 30 days, this month, last month, this year, all time or chosen dates, with pounds, pieces, number of orders and dollars per item.
   - **Filters:** online orders only (the default), in-store and phone only, or all orders. Every order except cancelled, only orders not yet picked up, or only picked-up orders.
-  - **🥩 By item / ✂ By cut:** *By item* groups by meat and item. *By cut* groups by **type of cut**, using the website's option answers and typed cut instructions, for example *Spatchcock: Whole Chicken 8*, *✓ Crack & tie: Prime Rib 42 lb*, *Thickness: 1.5": Ribeye 4 lb, NY Strip 4 lb*. Special requests are listed with their order numbers, and items with no special cut come last. The **Cut** dropdown shows just one cut, e.g. only Spatchcock. "No thanks" answers aren't counted as jobs.
+  - **🥩 By item / ✂ By cut:** *By item* groups by meat and item. *By cut* groups by **type of cut**, using the website's option answers and typed cut instructions, for example *Spatchcock × 8: Whole Chicken × 8*, *✓ Crack & tie × 3: Prime Rib × 3 (42 lb)*, *Thickness: 1.5" × 4: Ribeye × 2, NY Strip × 2*. **"× N" is how many pieces to cut** (chickens by the piece; for by-the-pound items, the number of packages, e.g. *3 × 1.5 lb packs* = 3, otherwise one per order line), with the pounds beside it. Pick a day with the day buttons to see the counts for just that day. Special requests are listed with their order numbers, and items with no special cut come last. The **Cut** dropdown shows just one cut (with its count), e.g. only Spatchcock. "No thanks" answers aren't counted as jobs.
   - **Always up to date:** the list is added up from the orders every time, so new website orders, cancellations and weight changes show up within seconds while it's open.
   - **⬇ Excel** downloads the totals as a spreadsheet.
   - **Matching:** the same item spelled differently ("Ribeye Steak", "ribeye steak", "Ribeye Steak (per lb)") is counted together.
@@ -239,20 +239,20 @@ On the **customer page**, each order has a **Payment** box: order total, weighed
 
 ## Automatic card charges when an order is Ready
 
-Typing a weight never charges anything. When staff mark an order **Ready ✓** (weighed and packed), the program charges the card automatically:
+Typing a scale price never charges anything. When staff mark an order **Ready ✓** (weighed and packed), the program charges the card automatically:
 - **💳 Card on hold:** charges the final weighed amount, and the rest of the hold is released to the customer.
 - **Weighed more than was paid:** charges the extra to the same card the customer paid with.
 - **Weighed less:** never automatic. The ticket shows **↩ Refund $X**, the only payment button.
 - **Pay at pickup:** charged at the counter as usual (**💵 Paid at pickup**).
 
 **Safety checks:**
-- **Unweighed items:** if no weight was typed for an item, the estimate is taken as correct and charged, with no question asked.
-- **Weight check:** if the weighed total is **more than 10% or more than $5 over the estimate** (whichever comes first), nothing is charged yet. This catches typos like "30" instead of "3.0". The ticket shows the difference and asks to check the weights, then click **💳 Charge now**. To change the limits, set `CHARGE_CHECK_PERCENT` and `CHARGE_CHECK_DOLLARS` in `.env`.
+- **Unweighed items:** if no scale price was typed for an item, the estimate is taken as correct and charged, with no question asked.
+- **Weight check:** if the weighed total is **more than 10% or more than $5 over the estimate** (whichever comes first), nothing is charged yet. This catches typos like "$300" instead of "$30.00". The ticket shows the difference and asks to check the prices, then click **💳 Charge now**. To change the limits, set `CHARGE_CHECK_PERCENT` and `CHARGE_CHECK_DOLLARS` in `.env`.
 - **Failed charges:** if a charge fails (card not saved at checkout, the bank wants the customer's approval, or the hold expired), the ticket shows why, with **Charge now**, **Charged in Stripe**, **Collected at pickup** and **Waive**.
 
 ## Weighed pricing: refunds and extra charges
 
-Customers pay for an **estimated weight**. Once each by-the-pound item is cut, type its **actual weight** into the ⚖ box under the item on the **prep board** ticket. The program reprices it at the same price per lb (4.25 lb of ribeye at $24.99/lb = $106.21) and shows the difference for the whole order:
+Customers pay for an **estimated weight**. Once each by-the-pound item is cut and weighed, the scale prints its price. Type that **price** into the ⚖ **$** box under the item on the **prep board** ticket (no need to type the weight). The box shows the estimate beside it, and the difference (*+$4.54* or *−$4.96*) appears as you type. The order's difference is worked out from the prices you typed:
 
 - **Weighed less, and paid online:** *"Refund $2.10"*.
   - **↩ Refund:** sends a partial refund to the customer's card through Stripe.
@@ -264,7 +264,7 @@ Customers pay for an **estimated weight**. Once each by-the-pound item is cut, t
   - **Waive:** for small amounts you don't want to chase.
 - **Paid at pickup** (not online): shows the weighed total to charge at the counter.
 
-Every refund or charge needs a click and a confirmation. Nothing is charged or refunded automatically. Printed tickets have an **Actual ____ lb** column for writing weights by hand at the scale.
+Every refund or charge needs a click and a confirmation. Nothing is charged or refunded automatically. Printed tickets have a **Scale price $ ____** column for writing the scale's price by hand.
 
 **Card holds (authorize now, charge after weighing).** If the store's Stripe checkout **holds** the card instead of charging it, the order shows **💳 Card on hold** with the amount held and a "charge by" date (Stripe holds last about 7 days). After weighing, click **✓ Charge final $X**. It charges the weighed amount, and Stripe releases the rest of the hold to the customer automatically, so no refund or customer approval is needed.
 - **Weighed less:** charges just the final amount.

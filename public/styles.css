@@ -534,7 +534,9 @@ tr.slot-row td { background: #f1ebe5; font-weight: 700; font-size: .88rem; paddi
 
 /* ---------- Weighing ---------- */
 .weigh-row { display: flex; align-items: center; gap: 6px; padding: 0 2px 8px 32px; font-size: .88rem; color: var(--muted); flex-wrap: wrap; }
-.weigh-row .w-in { width: 84px; padding: 5px 8px; font-weight: 700; color: var(--text); }
+.weigh-row .w-in { width: 112px; padding: 5px 8px; font-weight: 700; color: var(--text); }
+.t-weight { color: var(--muted); font-size: .85rem; font-weight: 500; margin-left: 4px; }
+.g-total small { font-size: .75rem; font-weight: 500; opacity: .85; margin-left: 4px; }
 .w-price { color: var(--text); font-weight: 600; }
 .w-up { color: var(--accent); }
 .w-down { color: #22663a; }

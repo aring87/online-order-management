@@ -275,7 +275,7 @@ function renderOrder(o) {
           <td data-label="Qty" class="num">${qty(it)}${it.actual_quantity != null ? `<div class="w-actual">⚖ ${it.actual_quantity}${it.unit === 'lb' ? ' lb' : ''}</div>` : ''}</td>
           <td data-label="Price" class="num">${money(it.unit_price_cents)}${it.unit === 'lb' ? '/lb' : ''}</td>
           <td data-label="Cut" class="${it.cut_instructions || it.options?.length ? 'cut-cell' : 'hide-mobile'}">${cutOrOptions(it) || '<span class="muted">—</span>'}</td>
-          <td data-label="Total" class="num">${money(it.line_total_cents)}</td>
+          <td data-label="Total" class="num">${money(it.line_total_cents)}${it.actual_line_total_cents != null && it.actual_line_total_cents !== it.line_total_cents ? `<div class="w-actual">⚖ ${money(it.actual_line_total_cents)}</div>` : ''}</td>
         </tr>`).join('')}
       </tbody>
     </table>
@@ -874,6 +874,7 @@ function totalsHtml(data, print) {
 }
 
 // ✂ By cut: each cut / option (Spatchcock, ✓ Crack & tie, Thickness: 1.5"…) with the items that need it.
+const cutCount = (n) => `× ${n}`;   // "× 5" = five pieces / packages to cut
 function cutsShown(d) {
   const pick = $('#t-cut').value;
   return pick ? d.by_cut.filter((c) => c.cut === pick) : d.by_cut;
@@ -889,11 +890,13 @@ function byCutHtml(d, print) {
       : c.items.map((i) => `<tr class="t-item">
           <td class="t-check">${print ? '☐' : ''}</td>
           <td class="t-name"><b>${esc(i.name)}</b></td>
-          <td class="t-qty"><b>${esc(fmtQty(i.lb, i.each))}</b></td>
+          <td class="t-qty"><b>${cutCount(i.count)}</b>${i.lb ? ` <span class="t-weight">${esc(i.lb)} lb</span>` : ''}</td>
           <td class="t-orders">${ordersLink(i.orders, i.order_refs, print)}</td></tr>`).join('');
     const title = c.kind === 'cut' && !c.cut.startsWith('✓') ? `✂ ${esc(c.cut)}` : esc(c.cut);
+    // How many to cut for this cut (and the pounds they add up to). Special requests are just listed.
+    const total = c.kind === 'request' ? esc(fmtQty(c.lb, c.each)) : `${cutCount(c.count)}${c.lb ? ` <small>${esc(c.lb)} lb</small>` : ''}`;
     return `<section class="group t-cat cut-${c.kind}">
-      <header class="group-head"><div class="g-title">${title} <span class="g-total">${esc(fmtQty(c.lb, c.each))}</span></div>
+      <header class="group-head"><div class="g-title">${title} <span class="g-total">${total}</span></div>
         <div class="g-sub">${c.orders} order${c.orders === 1 ? '' : 's'}</div></header>
       <table class="t-table"><tbody>${rows}</tbody></table></section>`;
   }).join('');
@@ -904,7 +907,7 @@ function renderTotals() {
   // Fill the cut picker with the cuts in this list (keep the choice if it's still there).
   const picked = $('#t-cut').value;
   $('#t-cut').innerHTML = '<option value="">All cuts</option>' + d.by_cut.filter((c) => c.kind === 'cut')
-    .map((c) => `<option value="${esc(c.cut)}">${esc(c.cut)} (${esc(fmtQty(c.lb, c.each))})</option>`).join('')
+    .map((c) => `<option value="${esc(c.cut)}">${esc(c.cut)} (${c.count}${c.lb ? ` · ${c.lb} lb` : ''})</option>`).join('')
     + (d.by_cut.some((c) => c.kind === 'request') ? '<option value="Special requests">Special requests</option>' : '');
   if ([...$('#t-cut').options].some((o) => o.value === picked)) $('#t-cut').value = picked;
   $('#t-title').textContent = totalsTitle();
@@ -937,10 +940,10 @@ $('#t-csv').addEventListener('click', () => {
   const cell = (v) => { const s = String(v ?? ''); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
   const lines = [['Meat', 'Item', 'Cut', 'Pounds', 'Pieces', 'Orders', 'Sales ($)']];
   if (tPrefs.group === 'cut') {
-    lines.splice(0, 1, ['Cut', 'Item', 'Pounds', 'Pieces', 'Orders', 'Request']);
+    lines.splice(0, 1, ['Cut', 'Item', 'How many', 'Pounds', 'Pieces', 'Orders', 'Request']);
     for (const c of cutsShown(totalsData)) {
-      if (c.kind === 'request') for (const n of c.notes) lines.push([c.cut, n.item, n.unit === 'lb' ? n.qty : '', n.unit === 'lb' ? '' : n.qty, 1, n.note]);
-      else for (const i of c.items) lines.push([c.cut, i.name, i.lb, i.each, i.orders, '']);
+      if (c.kind === 'request') for (const n of c.notes) lines.push([c.cut, n.item, '', n.unit === 'lb' ? n.qty : '', n.unit === 'lb' ? '' : n.qty, 1, n.note]);
+      else for (const i of c.items) lines.push([c.cut, i.name, i.count, i.lb, i.each, i.orders, '']);
     }
   } else for (const it of totalsData.items) {
     lines.push([it.category, it.name, 'ALL', it.lb, it.each, it.orders, (it.revenue_cents / 100).toFixed(2)]);
@@ -1230,12 +1233,20 @@ function itemLine(it, { checkable = false, weigh = checkable } = {}) {
   </label>${weigh && it.unit === 'lb' ? weighInput(it) : ''}</li>`;
 }
 
-// ⚖ Actual weight box for a by-the-pound item, with the repriced line.
+// "(+$1.25)" / "(−$2.10)": how far the scale price is from the estimate.
+function diffChip(diff) {
+  return `<span class="${diff > 0 ? 'w-up' : diff < 0 ? 'w-down' : ''}">(${diff === 0 ? 'no change' : `${diff > 0 ? '+' : '−'}${money(Math.abs(diff))}`})</span>`;
+}
+
+// ⚖ Scale price box for a by-the-pound item: type the price the scale printed, and the
+// difference from the estimate is worked out from it.
 function weighInput(it) {
-  const diff = it.actual_line_total_cents != null ? it.actual_line_total_cents - it.line_total_cents : null;
-  return `<div class="weigh-row">⚖ <input type="number" class="w-in" data-weigh="${it.id}" min="0" step="0.01" inputmode="decimal"
-      value="${it.actual_quantity ?? ''}" placeholder="actual" aria-label="Actual weight of ${esc(it.product_name)} in lb"> lb
-    ${diff != null ? `<span class="w-price">${money(it.actual_line_total_cents)} <span class="${diff > 0 ? 'w-up' : diff < 0 ? 'w-down' : ''}">(${diff >= 0 ? '+' : '−'}${money(Math.abs(diff))})</span></span>` : ''}
+  const act = it.actual_line_total_cents;
+  return `<div class="weigh-row">⚖ $<input type="number" class="w-in" data-weigh="${it.id}" data-est="${it.line_total_cents}" min="0" step="0.01" inputmode="decimal"
+      value="${act != null ? (act / 100).toFixed(2) : ''}" placeholder="scale price" aria-label="Price from the scale for ${esc(it.product_name)}">
+    <span class="w-price"><span class="muted">est. ${money(it.line_total_cents)}</span>
+      <span class="w-diff">${act != null ? diffChip(act - it.line_total_cents) : ''}</span></span>
+    ${it.actual_quantity != null ? `<span class="muted">(weighed ${it.actual_quantity} lb)</span>` : ''}
   </div>`;
 }
 
@@ -1290,7 +1301,7 @@ function weighBar(o, { detail = false } = {}) {
     on_hold: (() => {
       const charge = Math.min(w.actual_cents, w.hold_cents);
       const by = w.hold_charge_by ? ` · charge by ${day(w.hold_charge_by)}` : '';
-      const note = !weighed ? 'Weigh the items first. Nothing is charged until the order is Ready.'
+      const note = !weighed ? 'Enter the scale prices first. Nothing is charged until the order is Ready.'
         : w.actual_cents <= w.hold_cents
           ? `Final ${money(w.actual_cents)} — the other ${money(w.hold_cents - w.actual_cents)} is released to the customer automatically.`
           : `Final ${money(w.actual_cents)} is ${money(w.actual_cents - w.hold_cents)} more than the hold — the hold is charged, then the extra to the same card.`;
@@ -1335,7 +1346,7 @@ function ticketCard(o, { online = false } = {}) {
       <div class="due ${d.cls}">${esc(d.text)} ${paid(o)}${orderRefTxt(o) ? ` <span class="order-ref">${orderRefTxt(o)}</span>` : ''}</div>
     </header>
     ${online ? `<div class="muted small-meta">Ordered ${new Date(o.created_at.replace(' ', 'T') + 'Z').toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })} · ${badge(o.status)}</div>` : ''}
-    <ul class="checklist">${o.items.map((it) => itemLine(it, { checkable: !online, weigh: !online && (o.status !== 'new' || it.actual_quantity != null) })).join('')}</ul>
+    <ul class="checklist">${o.items.map((it) => itemLine(it, { checkable: !online, weigh: !online && (o.status !== 'new' || it.actual_line_total_cents != null) })).join('')}</ul>
     ${o.notes ? `<p class="t-notes">📝 ${esc(o.notes)}</p>` : ''}
     ${o.delivery_address ? `<p class="t-notes">🚚 ${esc(o.delivery_address)}</p>` : ''}
     ${online ? '' : weighBar(o)}
@@ -1513,14 +1524,22 @@ function updateOrderEverywhere(o) {
   if (j >= 0) { browseOrders[j] = o; renderBrowse(); }
   if (location.hash.startsWith('#customer/')) route({ quiet: true });
 }
+// Show the difference from the estimate while the price is still being typed.
+document.addEventListener('input', (e) => {
+  const input = e.target.closest('input[data-weigh]');
+  if (!input) return;
+  const diff = input.closest('.weigh-row')?.querySelector('.w-diff');
+  const price = Number(input.value);
+  if (diff) diff.innerHTML = input.value === '' || !Number.isFinite(price) ? '' : diffChip(Math.round(price * 100) - Number(input.dataset.est));
+});
 document.addEventListener('change', async (e) => {
   const input = e.target.closest('input[data-weigh]');
   if (!input) return;
   input.disabled = true;
   try {
-    const o = await api(`/api/admin/items/${input.dataset.weigh}/weight`, jsonOpts('PATCH', { actual: input.value === '' ? null : Number(input.value) }));
+    const o = await api(`/api/admin/items/${input.dataset.weigh}/weight`, jsonOpts('PATCH', { actual_price: input.value === '' ? null : Number(input.value) }));
     updateOrderEverywhere(o);
-  } catch (err) { if (!(err instanceof AuthError)) alert(`Could not save the weight: ${err.message}`); input.disabled = false; }
+  } catch (err) { if (!(err instanceof AuthError)) alert(`Could not save the price: ${err.message}`); input.disabled = false; }
 });
 document.addEventListener('click', async (e) => {
   const copy = e.target.closest('[data-copy]');
@@ -1581,9 +1600,9 @@ async function printTicket(id) {
         </div>
       </div>
       <table class="pt-items">
-        <thead><tr><th></th><th>Qty</th><th>Item</th><th>Cut / instructions</th><th>Actual</th></tr></thead>
+        <thead><tr><th></th><th>Qty</th><th>Item</th><th>Cut / instructions</th><th>Scale price</th></tr></thead>
         <tbody>${o.items.map((it) => `<tr><td class="pt-box">☐</td><td class="pt-q">${esc(qty(it))}</td><td>${esc(it.product_name)}${it.sku ? ` <span class="pt-sku">SKU ${esc(it.sku)}</span>` : ''}</td><td>${it.options?.length ? optionChips(it, { print: true }) : esc(it.cut_instructions || '')}</td>
-          <td class="pt-actual">${it.unit === 'lb' ? (it.actual_quantity != null ? `<b>${it.actual_quantity} lb</b>` : '______ lb') : ''}</td></tr>`).join('')}</tbody>
+          <td class="pt-actual">${it.unit === 'lb' ? (it.actual_line_total_cents != null ? `<b>${money(it.actual_line_total_cents)}</b>` : '$ ______') : ''}</td></tr>`).join('')}</tbody>
       </table>
       ${o.notes ? `<p><b>Notes:</b> ${esc(o.notes)}</p>` : ''}
       ${o.delivery_address ? `<p><b>Deliver to:</b> ${esc(o.delivery_address)}</p>` : ''}

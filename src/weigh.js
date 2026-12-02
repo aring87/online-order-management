@@ -1,8 +1,9 @@
 'use strict';
 
 // Weighed pricing: customers pay for an estimated weight; once each item is cut and weighed the
-// price is worked out again at the same price per lb, and the difference is settled
+// scale prints the real price, staff type it in, and the difference from the estimate is settled
 // (Stripe refund, a Stripe payment link for the extra, collected at the counter, or waived).
+// (A weight can still be typed instead; the price is then worked out at the same price per lb.)
 
 /** Weighing summary for an order (adds `weigh` to it). Needs order.items. */
 function weighSummary(db, order) {
@@ -21,7 +22,9 @@ function weighSummary(db, order) {
   const estimated = itemsEst + taxEst + feeEst + delivery;
   const actual = itemsAct + taxAct + feeAct + delivery;
   const toWeigh = order.items.filter((i) => i.unit === 'lb');
-  const weighed = toWeigh.filter((i) => i.actual_quantity != null).length;
+  // "Weighed" = the final price is known: typed from the scale's printed price (or worked out from a typed weight).
+  const isWeighed = (i) => i.actual_line_total_cents != null || i.actual_quantity != null;
+  const weighed = toWeigh.filter(isWeighed).length;
   const difference = actual - estimated;          // weighed total vs. estimate
   const done = adjustments.filter((a) => a.status === 'done');
   const paidOnline = order.payment_status === 'paid';
@@ -50,7 +53,7 @@ function weighSummary(db, order) {
     outstanding_cents: outstanding,
     items_to_weigh: toWeigh.length,
     items_weighed: weighed,
-    all_weighed: toWeigh.length > 0 ? weighed === toWeigh.length : order.items.some((i) => i.actual_quantity != null),
+    all_weighed: toWeigh.length > 0 ? weighed === toWeigh.length : order.items.some(isWeighed),
     paid_online: paidOnline,
     on_hold: onHold,
     hold_cents: onHold ? estimated : 0,
@@ -92,4 +95,23 @@ function setActualWeight(db, itemId, value) {
   return item.order_id;
 }
 
-module.exports = { weighSummary, setActualWeight };
+/**
+ * Record the price the scale printed for one item (dollars, e.g. 106.21) as its final price.
+ * No weight is needed: the difference from the estimate is worked out from the price. null clears it.
+ */
+function setActualPrice(db, itemId, value) {
+  const item = db.prepare('SELECT * FROM order_items WHERE id = ?').get(itemId);
+  if (!item) return null;
+  if (value == null || value === '') {
+    db.prepare('UPDATE order_items SET actual_quantity = NULL, actual_line_total_cents = NULL WHERE id = ?').run(itemId);
+  } else {
+    const dollars = typeof value === 'string' ? Number(value.replace(/^\$/, '').trim()) : value;
+    if (typeof dollars !== 'number' || !Number.isFinite(dollars) || dollars < 0 || dollars > 100000) throw new Error('Invalid price');
+    // A typed price replaces any weight typed earlier (it would no longer match).
+    db.prepare('UPDATE order_items SET actual_quantity = NULL, actual_line_total_cents = ? WHERE id = ?')
+      .run(Math.round(dollars * 100), itemId);
+  }
+  return item.order_id;
+}
+
+module.exports = { weighSummary, setActualWeight, setActualPrice };

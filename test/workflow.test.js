@@ -344,3 +344,83 @@ test('holidays: Thanksgiving & Christmas filled in, editable, with order counts 
   const bad = await req('/api/admin/holidays', { method: 'PUT', body: { holidays: [{ name: '', from: `${y}-01-01`, to: `${y}-01-02` }] } });
   assert.equal(bad.status, 400);
 }));
+
+test('weighing by the scale price: type the price, the difference from the estimate is worked out', () => withServer(async (req) => {
+  const { data: order } = await req('/api/admin/orders', { method: 'POST', body: {
+    name: 'Scale Sam', pickup_date: '2026-12-01', items: [
+      { name: 'Ribeye Steak', quantity: 3, unit: 'lb', unit_price_cents: 2499 },       // estimate $74.97
+      { name: 'New York Strip', quantity: 2, unit: 'lb', unit_price_cents: 2199 },     // estimate $43.98
+      { name: 'Whole Chicken', quantity: 1, unit: 'each', unit_price_cents: 1499 }] } });
+  const [ribeye, strip] = order.items;
+  assert.equal(order.weigh.items_to_weigh, 2);
+  assert.equal(order.weigh.items_weighed, 0);
+  const weigh = (id, body) => req(`/api/admin/items/${id}/weight`, { method: 'PATCH', body });
+
+  // The scale printed $80.25 for the ribeye (estimate was $74.97): +$5.28, no weight needed.
+  let { status, data: o } = await weigh(ribeye.id, { actual_price: 80.25 });
+  assert.equal(status, 200);
+  const r = o.items.find((i) => i.id === ribeye.id);
+  assert.equal(r.actual_line_total_cents, 8025);
+  assert.equal(r.actual_quantity, null, 'no weight is stored or needed');
+  assert.equal(o.weigh.items_weighed, 1);
+  assert.equal(o.weigh.all_weighed, false, 'the strip is still to weigh');
+  assert.equal(o.weigh.items_actual_cents, 8025 + 4398 + 1499, 'unweighed items keep their estimate');
+  assert.equal(o.weigh.items_actual_cents - o.weigh.items_estimated_cents, 8025 - 7497);
+
+  // Came in cheaper than estimated: −$1.50, typed with a dollar sign; the order is now fully weighed.
+  ({ data: o } = await weigh(strip.id, { actual_price: '$42.48' }));
+  assert.equal(o.items.find((i) => i.id === strip.id).actual_line_total_cents, 4248);
+  assert.equal(o.weigh.all_weighed, true);
+  assert.equal(o.weigh.items_actual_cents - o.weigh.items_estimated_cents, (8025 - 7497) + (4248 - 4398));
+  assert.equal(o.weigh.difference_cents, (8025 - 7497) + (4248 - 4398), 'the order is +$5.28 and −$1.50 = +$3.78 (no tax in this test)');
+  assert.equal(o.weigh.outstanding_cents, 8025 + 4248 + 1499, 'pay-at-pickup order: the customer owes the weighed total');
+
+  // Retyping replaces it; a price typed over an earlier weight drops that weight.
+  await weigh(ribeye.id, { actual: 3.1 });
+  ({ data: o } = await weigh(ribeye.id, { actual_price: 76 }));
+  assert.equal(o.items.find((i) => i.id === ribeye.id).actual_quantity, null);
+  assert.equal(o.items.find((i) => i.id === ribeye.id).actual_line_total_cents, 7600);
+
+  // Bad prices are refused and change nothing.
+  for (const bad of [-1, 'abc', 1e9, true, {}]) {
+    assert.equal((await weigh(ribeye.id, { actual_price: bad })).status, 400, `rejects ${JSON.stringify(bad)}`);
+  }
+  assert.equal((await req('/api/admin/board')).data[0].items[0].actual_line_total_cents, 7600);
+
+  // Empty clears it back to the estimate.
+  ({ data: o } = await weigh(ribeye.id, { actual_price: null }));
+  assert.equal(o.items.find((i) => i.id === ribeye.id).actual_line_total_cents, null);
+  assert.equal(o.weigh.items_weighed, 1);
+  assert.equal((await weigh(99999, { actual_price: 5 })).status, 404);
+}));
+
+test('prep list by cut: how many of each cut are needed', () => withServer(async (req) => {
+  const mk = (body) => req('/api/admin/orders', { method: 'POST', body: { pickup_date: '2026-12-01', ...body } });
+  await mk({ name: 'A', items: [
+    { name: 'Whole Chicken', quantity: 3, unit: 'each', unit_price_cents: 1499, cut_instructions: 'Spatchcock' },
+    { name: 'Ribeye Steak', quantity: 4, unit: 'lb', unit_price_cents: 2499, cut_instructions: '1.5" thick' }] });
+  await mk({ name: 'B', items: [
+    { name: 'whole chicken', quantity: 2, unit: 'each', unit_price_cents: 1499, cut_instructions: 'spatchcock' },
+    { name: 'Ribeye Steak', quantity: 2.5, unit: 'lb', unit_price_cents: 2499, cut_instructions: '1.5" thick' },
+    { name: 'New York Strip', quantity: 3, unit: 'lb', unit_price_cents: 2199, cut_instructions: '1.5" thick' }] });
+  // Sold as packs: 3 packages of 1.5 lb to crack & tie = 3 to do (4.5 lb), not 1.
+  await mk({ name: 'C', items: [
+    { name: 'Prime Rib', quantity: 4.5, unit: 'lb', unit_price_cents: 2999, cut_instructions: '3 × 1.5 lb packs; Crack & tie' },
+    { name: 'Ground Chuck', quantity: 2, unit: 'lb', unit_price_cents: 749 }] });
+  await mk({ name: 'D', pickup_date: '2026-12-02', items: [{ name: 'Whole Chicken', quantity: 7, unit: 'each', cut_instructions: 'Spatchcock' }] });
+
+  const { data: day } = await req('/api/admin/reports/items?basis=pickup&from=2026-12-01&to=2026-12-01');
+  const by = Object.fromEntries(day.by_cut.map((c) => [c.cut, c]));
+  assert.equal(by.Spatchcock.count, 5, '3 + 2 chickens, only that day');
+  assert.equal(by.Spatchcock.each, 5);
+  assert.deepEqual(by.Spatchcock.items.map((i) => [i.name, i.count]), [['Whole Chicken', 5]]);
+  assert.equal(by['1.5" thick'].count, 3, 'three order lines to cut, not the 9.5 lb');
+  assert.equal(by['1.5" thick'].lb, 9.5, 'pounds are still there too');
+  assert.deepEqual(by['1.5" thick'].items.map((i) => [i.name, i.count, i.lb]), [['New York Strip', 1, 3], ['Ribeye Steak', 2, 6.5]]);
+  assert.equal(by['Crack & tie'].count, 3, 'a "3 × 1.5 lb packs" line is three to do');
+  assert.equal(by['Crack & tie'].lb, 4.5);
+  assert.equal(by['No special cut'].count, 1);
+
+  const { data: both } = await req('/api/admin/reports/items?basis=pickup&from=2026-12-01&to=2026-12-02');
+  assert.equal(both.by_cut.find((c) => c.cut === 'Spatchcock').count, 12, 'a longer range adds the days together');
+}));

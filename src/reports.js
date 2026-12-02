@@ -56,14 +56,17 @@ function itemTotals(db, { basis = 'pickup', from, to, show = 'all', source = '',
   // "By cut": each cut / option (Spatchcock, Crack & tie, Thickness: 1.5"…) with the items that need it.
   const cuts = new Map();
   const addCut = (key, label, kind, r, name, note) => {
-    if (!cuts.has(key)) cuts.set(key, { cut: label, kind, lb: 0, each: 0, orders: new Set(), items: new Map(), notes: [] });
+    if (!cuts.has(key)) cuts.set(key, { cut: label, kind, count: 0, lb: 0, each: 0, orders: new Set(), items: new Map(), notes: [] });
     const c = cuts.get(key);
     const unitKey = r.unit === 'lb' ? 'lb' : 'each';
+    const pieces = pieceCount(r);
     c[unitKey] += r.quantity;
+    c.count += pieces;
     c.orders.add(r.order_id);
-    if (!c.items.has(name.toLowerCase())) c.items.set(name.toLowerCase(), { name, lb: 0, each: 0, orders: new Set() });
+    if (!c.items.has(name.toLowerCase())) c.items.set(name.toLowerCase(), { name, count: 0, lb: 0, each: 0, orders: new Set() });
     const ci = c.items.get(name.toLowerCase());
     ci[unitKey] += r.quantity;
+    ci.count += pieces;
     ci.orders.add(r.order_id);
     if (note) c.notes.push({ item: name, note, order_id: r.oid, number: r.slot_number ?? r.oid, qty: r.quantity, unit: r.unit, customer_id: r.customer_id });
   };
@@ -125,8 +128,9 @@ function itemTotals(db, { basis = 'pickup', from, to, show = 'all', source = '',
   const order = { cut: 0, request: 1, none: 2 };
   const round2 = (n) => Math.round(n * 100) / 100;
   const byCut = [...cuts.values()].map((c) => ({
-    cut: c.cut, kind: c.kind, lb: round2(c.lb), each: round2(c.each), orders: c.orders.size, order_refs: refsOf(c.orders),
-    items: [...c.items.values()].map((i) => ({ name: i.name, lb: round2(i.lb), each: round2(i.each), orders: i.orders.size, order_refs: refsOf(i.orders) }))
+    // count = how many pieces / packages need this cut (lb and each = the amounts they add up to)
+    cut: c.cut, kind: c.kind, count: round2(c.count), lb: round2(c.lb), each: round2(c.each), orders: c.orders.size, order_refs: refsOf(c.orders),
+    items: [...c.items.values()].map((i) => ({ name: i.name, count: round2(i.count), lb: round2(i.lb), each: round2(i.each), orders: i.orders.size, order_refs: refsOf(i.orders) }))
       .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })),
     notes: c.notes,
   })).sort((a, b) => (order[a.kind] - order[b.kind]) || a.cut.localeCompare(b.cut, undefined, { sensitivity: 'base' }));
@@ -148,7 +152,20 @@ function itemTotals(db, { basis = 'pickup', from, to, show = 'all', source = '',
 
 // Labels too generic to show on their own ("Cut: Spatchcock" → just "Spatchcock").
 const GENERIC = new Set(['cut', 'style', 'option', 'options', 'preparation', 'prep', 'type', 'how would you like it']);
-const PACKS = /^\d+\s*×\s*[\d.]+\s*lb packs?$/i;
+const PACKS = /^(\d+)\s*×\s*[\d.]+\s*lb packs?$/i;
+
+/**
+ * How many pieces / packages one order line needs cutting: the quantity for items sold by the piece,
+ * and for items sold by the pound the number of packages ("3 × 1.5 lb packs" = 3), otherwise one.
+ */
+function pieceCount(r) {
+  if (r.unit !== 'lb') return r.quantity;
+  for (const part of String(r.cut_instructions || '').split(';')) {
+    const m = part.trim().match(PACKS);
+    if (m) return Number(m[1]);
+  }
+  return 1;
+}
 
 /** The cuts / jobs on one item, from its website options or its typed cut instructions. */
 function cutTags(r) {

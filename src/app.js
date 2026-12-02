@@ -11,7 +11,7 @@ const { createStripe } = require('./stripe');
 const { createEcwid } = require('./ecwid');
 const { itemTotals } = require('./reports');
 const { listHolidays, saveHolidays, HolidayError } = require('./holidays');
-const { setActualWeight } = require('./weigh');
+const { setActualWeight, setActualPrice } = require('./weigh');
 const { slotsFor, slotCount, configure: configureSlots, assignSlotNumber, backfillSlotNumbers, pickupProblem, hoursOn } = require('./slots');
 
 // The shop's week (Sunday first): closed Monday, Sunday until 3 PM, otherwise the general hours.
@@ -513,10 +513,16 @@ function createApp(db, {
   });
 
   // ---------- Weighing & settling the difference ----------
+  // Body: { actual_price: 106.21 } = the price the scale printed (dollars), or { actual: 4.25 } = weight in lb.
+  // null or '' clears the weighing.
   app.patch('/api/admin/items/:id/weight', (req, res) => {
     let orderId;
-    try { orderId = setActualWeight(db, Number(req.params.id), req.body?.actual); }
-    catch (err) { return res.status(400).json({ error: err.message }); }
+    try {
+      const body = req.body || {};
+      orderId = 'actual_price' in body
+        ? setActualPrice(db, Number(req.params.id), body.actual_price)
+        : setActualWeight(db, Number(req.params.id), body.actual);
+    } catch (err) { return res.status(400).json({ error: err.message }); }
     if (!orderId) return res.status(404).json({ error: 'Item not found' });
     changed('order', { id: orderId });
     res.json(getOrderWithItems(db, orderId));
@@ -650,7 +656,7 @@ function createApp(db, {
       const d = (c) => `$${(c / 100).toFixed(2)}`;
       setErr(`Not charged yet: the weighed total ${d(w.actual_cents)} is ${d(over)} `
         + `(${Math.round((over / w.estimated_cents) * 100)}%) over the estimate ${d(w.estimated_cents)}, `
-        + `more than the ${checkPercent}% / ${d(checkCents)} check. Check the weights, then click "Charge now".`);
+        + `more than the ${checkPercent}% / ${d(checkCents)} check. Check the scale prices, then click "Charge now".`);
       return;
     }
     if (w.on_hold) {
@@ -665,7 +671,7 @@ function createApp(db, {
     setErr(null);
   }
 
-  // "Charge now" after fixing weights or a failed automatic charge.
+  // "Charge now" after fixing scale prices or a failed automatic charge.
   app.post('/api/admin/orders/:id/charge-now', async (req, res) => {
     const id = Number(req.params.id);
     if (!getOrderWithItems(db, id)) return res.status(404).json({ error: 'Order not found' });
