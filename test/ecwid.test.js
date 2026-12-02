@@ -428,3 +428,41 @@ test('website options become short labels: size, yes/no questions, choices and s
   assert.equal(shortLabel('How would you like it packaged?'), 'Packaging');
   assert.equal(shortLabel('Would you like extra bones for stock?'), 'Would you like extra bones for…');
 });
+
+test('prep list by cut: website options and typed cuts grouped by cut type', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bycut-'));
+  const file = path.join(dir, 'ecwid-demo-orders.json');
+  const order = (id, items) => ecwidOrder({ id, orderNumber: null, email: `${id}@example.com`,
+    billingPerson: { name: `C ${id}`, phone: `555-010-${String(id.charCodeAt(0)).padStart(4, '0')}` }, total: null, items });
+  fs.writeFileSync(file, JSON.stringify([
+    order('A', [{ name: 'Whole Chicken', quantity: 2, price: 14.99, selectedOptions: [{ name: 'Cut', type: 'CHOICE', value: 'Spatchcock' }] }]),
+    order('B', [
+      { name: 'Whole Chicken', quantity: 1, price: 14.99, selectedOptions: [{ name: 'Cut', type: 'CHOICE', value: 'Cut in 8' }] },
+      { name: 'Bone In Prime Rib Roast', quantity: 1, price: 137.94, selectedOptions: [
+        { name: 'Size', type: 'CHOICE', value: '6lbs' },
+        { name: 'Would you like us to crack and tie your roast?', type: 'RADIO', value: 'Yes' },
+        { name: 'Dry-Aged Options', type: 'CHOICE', value: 'NO THANKS' },
+        { name: 'Each rib averages 2.5-3lbs. Special Requests', type: 'TEXTAREA', value: 'Trim excess fat please' }] }]),
+    order('C', [{ name: 'Ground Chuck 85/15', quantity: 1, price: 7.49, selectedOptions: [{ name: 'Amount per package', type: 'CHOICE', value: '1lbs' }] }]),
+  ]));
+  const db = openDb(':memory:');
+  const server = createApp(db, { adminPassword: null, ecwid: { demoFile: file } }).listen(0, '127.0.0.1');
+  await new Promise((r) => server.once('listening', r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const req = async (p, method = 'GET', body) => (await fetch(base + p, { method, headers: { 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) })).json();
+  try {
+    await req('/api/admin/ecwid/sync', 'POST');
+    // A phone order typed as "spatchcock" joins the same group.
+    await req('/api/admin/orders', 'POST', { name: 'Phone', items: [{ name: 'Whole Chicken', quantity: 3, unit: 'each', cut_instructions: 'spatchcock' }] });
+    const r = await req('/api/admin/reports/items?basis=order&show=all');
+    const by = Object.fromEntries(r.by_cut.map((c) => [c.cut, c]));
+    assert.equal(by.Spatchcock.each, 5, 'website "Cut: Spatchcock" + typed "spatchcock" together');
+    assert.equal(by.Spatchcock.orders, 2);
+    assert.equal(by['Cut in 8'].each, 1);
+    assert.equal(by['✓ Crack & tie'].lb, 6);
+    assert.equal(by['Dry-aged: NO THANKS'], undefined, '"No thanks" answers are not jobs');
+    assert.equal(by['Special requests'].notes[0].note, 'Trim excess fat please');
+    assert.equal(by['No special cut'].items[0].name, 'Ground Chuck 85/15');
+    assert.deepEqual(r.by_cut.map((c) => c.kind).slice(-2), ['request', 'none'], 'special requests and no-cut listed last');
+  } finally { server.closeAllConnections(); server.close(); }
+});

@@ -623,3 +623,9 @@ button.install.primary-h:hover { background: #f4efe9; }
   #print-area .opt-note { background: none !important; color: #000 !important; border-left: 3px solid #000; font-size: 11pt; }
   #print-area .pt-sku { font-size: 9pt; color: #444; }
 }
+
+/* Prep list: By item / By cut switch */
+.seg.seg-sm { padding: 3px; }
+.seg.seg-sm button { padding: 6px 10px; font-size: .9rem; }
+.t-cat.cut-request .g-title { color: #8a5a00; }
+.t-cat.cut-none .g-title { color: var(--muted); }

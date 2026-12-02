@@ -43,12 +43,26 @@ function itemTotals(db, { basis = 'pickup', from, to, show = 'all', source = '',
 
   const rows = db.prepare(`
     SELECT i.product_name, i.unit, i.quantity, i.line_total_cents, i.cut_instructions, i.packed, i.order_id,
-           p.category
+           i.options, o.slot_number, o.id AS oid, p.category
     FROM order_items i JOIN orders o ON o.id = i.order_id LEFT JOIN products p ON p.id = i.product_id
     WHERE ${where.join(' AND ')}`).all(...params);
 
   const items = new Map();
   const orderIds = new Set();
+  // "By cut": each cut / option (Spatchcock, Crack & tie, Thickness: 1.5"…) with the items that need it.
+  const cuts = new Map();
+  const addCut = (key, label, kind, r, name, note) => {
+    if (!cuts.has(key)) cuts.set(key, { cut: label, kind, lb: 0, each: 0, orders: new Set(), items: new Map(), notes: [] });
+    const c = cuts.get(key);
+    const unitKey = r.unit === 'lb' ? 'lb' : 'each';
+    c[unitKey] += r.quantity;
+    c.orders.add(r.order_id);
+    if (!c.items.has(name.toLowerCase())) c.items.set(name.toLowerCase(), { name, lb: 0, each: 0, orders: new Set() });
+    const ci = c.items.get(name.toLowerCase());
+    ci[unitKey] += r.quantity;
+    ci.orders.add(r.order_id);
+    if (note) c.notes.push({ item: name, note, order_id: r.oid, number: r.slot_number ?? r.oid, qty: r.quantity, unit: r.unit });
+  };
   const round = (n) => Math.round(n * 100) / 100;
   for (const r of rows) {
     orderIds.add(r.order_id);
@@ -66,6 +80,7 @@ function itemTotals(db, { basis = 'pickup', from, to, show = 'all', source = '',
     if (r.packed) it.packed_lines++;
     it.orders.add(r.order_id);
 
+    for (const t of cutTags(r)) addCut(t.key, t.label, t.kind, r, name, t.note);
     const cut = cleanCut(r.cut_instructions);
     const ck = cut.toLowerCase();
     if (!it.cuts.has(ck)) it.cuts.set(ck, { cut, lb: 0, each: 0, orders: new Set() });
@@ -90,8 +105,18 @@ function itemTotals(db, { basis = 'pickup', from, to, show = 'all', source = '',
   })).sort((a, b) => (CATEGORY_ORDER.indexOf(a.category) - CATEGORY_ORDER.indexOf(b.category))
     || a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
 
+  const order = { cut: 0, request: 1, none: 2 };
+  const round2 = (n) => Math.round(n * 100) / 100;
+  const byCut = [...cuts.values()].map((c) => ({
+    cut: c.cut, kind: c.kind, lb: round2(c.lb), each: round2(c.each), orders: c.orders.size,
+    items: [...c.items.values()].map((i) => ({ name: i.name, lb: round2(i.lb), each: round2(i.each), orders: i.orders.size }))
+      .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })),
+    notes: c.notes,
+  })).sort((a, b) => (order[a.kind] - order[b.kind]) || a.cut.localeCompare(b.cut, undefined, { sensitivity: 'base' }));
+
   return {
     items: list,
+    by_cut: byCut,
     totals: {
       lb: round(list.reduce((s, i) => s + i.lb, 0)),
       each: round(list.reduce((s, i) => s + i.each, 0)),
@@ -102,4 +127,31 @@ function itemTotals(db, { basis = 'pickup', from, to, show = 'all', source = '',
   };
 }
 
-module.exports = { itemTotals, guessCategory, cleanName };
+// Labels too generic to show on their own ("Cut: Spatchcock" → just "Spatchcock").
+const GENERIC = new Set(['cut', 'style', 'option', 'options', 'preparation', 'prep', 'type', 'how would you like it']);
+const PACKS = /^\d+\s*×\s*[\d.]+\s*lb packs?$/i;
+
+/** The cuts / jobs on one item, from its website options or its typed cut instructions. */
+function cutTags(r) {
+  let opts = [];
+  try { opts = r.options ? JSON.parse(r.options) : []; } catch { /* ignore */ }
+  const tags = [];
+  if (opts.length) {
+    for (const o of opts) {
+      if (!o.value || o.kind === 'size' || o.kind === 'no') continue;
+      if (o.kind === 'note') { tags.push({ key: 'req:special', label: 'Special requests', kind: 'request', note: o.value }); continue; }
+      const label = o.kind === 'yes' ? o.label
+        : GENERIC.has(String(o.label).toLowerCase()) ? o.value : `${o.label}: ${o.value}`;
+      tags.push({ key: `cut:${label.toLowerCase()}`, label: o.kind === 'yes' ? `✓ ${label}` : label, kind: 'cut' });
+    }
+  } else if (r.cut_instructions) {
+    for (const part of String(r.cut_instructions).split(';').map((x) => x.replace(/\s+/g, ' ').trim()).filter(Boolean)) {
+      if (PACKS.test(part)) continue;
+      const label = part.charAt(0).toUpperCase() + part.slice(1);
+      tags.push({ key: `cut:${part.toLowerCase()}`, label, kind: 'cut' });
+    }
+  }
+  return tags.length ? tags : [{ key: 'none', label: 'No special cut', kind: 'none' }];
+}
+
+module.exports = { itemTotals, guessCategory, cleanName, cutTags };

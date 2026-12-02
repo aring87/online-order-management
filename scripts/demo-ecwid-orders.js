@@ -47,7 +47,7 @@ const PRODUCTS = [
   ['Pork Chops (bone-in)', 6.99, [1, 2], ['1" thick', 'Thin cut', '']],
   ['Thick-Cut Bacon', 9.99, [1, 2], ['']],
   ['Italian Sausage', 7.49, [1, 2], ['Hot', 'Mild']],
-  ['Whole Chicken', 14.99, [], ['Spatchcock', 'Cut in 8', '']],
+  ['Whole Chicken', 14.99, [], ['', '', 'Extra giblets please']],
   ['Lamb Chops', 22.99, [1, 2], ['Frenched', '']],
   ['Atlantic Salmon Fillet', 16.99, [1, 1.5, 2], ['Skin off', '']],
 ];
@@ -111,6 +111,7 @@ function fakeEcwidOrder(number) {
         type: 'RADIO', value: pick(['Yes', 'Yes', 'No thanks']) });
       options.push({ name: 'Dry-Aged Options', type: 'CHOICE', value: pick(['NO THANKS', 'NO THANKS', '21-day dry aged', '30-day dry aged']) });
     }
+    if (/Whole Chicken/.test(pname)) options.push({ name: 'Cut', type: 'CHOICE', value: pick(['Spatchcock', 'Spatchcock', 'Cut in 8', 'Whole']) });
     if (/Ribeye|Strip/.test(pname)) {
       options.push({ name: 'Thickness', type: 'CHOICE', value: pick(['1"', '1.25"', '1.5"', '2"']) });
       if (/Ribeye/.test(pname)) options.push({ name: 'Bone-in or boneless?', type: 'CHOICE', value: pick(['Bone-in', 'Boneless']) });

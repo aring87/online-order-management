@@ -670,6 +670,20 @@ function updateCustom() {
   }
 }
 $('#t-source').value = tPrefs.source;
+tPrefs.group ||= 'item';
+function setGroupBy(g) {
+  tPrefs.group = g; saveT();
+  document.querySelectorAll('#t-group [data-group]').forEach((b) => {
+    b.classList.toggle('active', b.dataset.group === g); b.setAttribute('aria-checked', b.dataset.group === g);
+  });
+  $('#t-cut').classList.toggle('hidden', g !== 'cut');
+}
+setGroupBy(tPrefs.group);
+$('#t-group').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-group]');
+  if (b) { setGroupBy(b.dataset.group); if (totalsData) renderTotals(); }
+});
+$('#t-cut').addEventListener('change', () => { if (totalsData) renderTotals(); });
 setMode(tPrefs.mode);
 
 $('#t-mode').addEventListener('click', (e) => {
@@ -690,7 +704,8 @@ function totalsTitle() {
   const when = !from && !to ? 'all time' : from === to ? (tPrefs.mode === 'prep' ? `pickup ${dLong(from)}` : dLong(from))
     : `${tPrefs.mode === 'prep' ? 'pickup ' : ''}${day(from)} – ${day(to)}`;
   const slot = tPrefs.mode === 'prep' && $('#t-slot').value ? ` · ${$('#t-slot').selectedOptions[0].text}` : '';
-  return `${what} · ${when}${slot} · ${$('#t-source').selectedOptions[0].text}${$('#t-show').value !== 'all' ? ` · ${$('#t-show').selectedOptions[0].text}` : ''}`;
+  const cutF = tPrefs.group === 'cut' ? ` · by cut${$('#t-cut').value ? `: ${$('#t-cut').value}` : ''}` : '';
+  return `${what} · ${when}${slot}${cutF} · ${$('#t-source').selectedOptions[0].text}${$('#t-show').value !== 'all' ? ` · ${$('#t-show').selectedOptions[0].text}` : ''}`;
 }
 
 async function loadTotals() {
@@ -733,8 +748,40 @@ function totalsHtml(data, print) {
   }).join('');
 }
 
+// ✂ By cut: each cut / option (Spatchcock, ✓ Crack & tie, Thickness: 1.5"…) with the items that need it.
+function cutsShown(d) {
+  const pick = $('#t-cut').value;
+  return pick ? d.by_cut.filter((c) => c.cut === pick) : d.by_cut;
+}
+function byCutHtml(d, print) {
+  return cutsShown(d).map((c) => {
+    const rows = c.kind === 'request'
+      ? c.notes.map((n) => `<tr class="t-item">
+          <td class="t-check">${print ? '☐' : ''}</td>
+          <td class="t-name"><b>${esc(n.item)}</b> <span class="muted">#${n.number}</span><div class="opt-note">✂ ${esc(n.note)}</div></td>
+          <td class="t-qty"><b>${esc(fmtQty(n.unit === 'lb' ? n.qty : 0, n.unit === 'lb' ? 0 : n.qty))}</b></td>
+          <td class="t-orders">1 order</td></tr>`).join('')
+      : c.items.map((i) => `<tr class="t-item">
+          <td class="t-check">${print ? '☐' : ''}</td>
+          <td class="t-name"><b>${esc(i.name)}</b></td>
+          <td class="t-qty"><b>${esc(fmtQty(i.lb, i.each))}</b></td>
+          <td class="t-orders">${i.orders} order${i.orders === 1 ? '' : 's'}</td></tr>`).join('');
+    const title = c.kind === 'cut' && !c.cut.startsWith('✓') ? `✂ ${esc(c.cut)}` : esc(c.cut);
+    return `<section class="group t-cat cut-${c.kind}">
+      <header class="group-head"><div class="g-title">${title} <span class="g-total">${esc(fmtQty(c.lb, c.each))}</span></div>
+        <div class="g-sub">${c.orders} order${c.orders === 1 ? '' : 's'}</div></header>
+      <table class="t-table"><tbody>${rows}</tbody></table></section>`;
+  }).join('');
+}
+
 function renderTotals() {
   const d = totalsData;
+  // Fill the cut picker with the cuts in this list (keep the choice if it's still there).
+  const picked = $('#t-cut').value;
+  $('#t-cut').innerHTML = '<option value="">All cuts</option>' + d.by_cut.filter((c) => c.kind === 'cut')
+    .map((c) => `<option value="${esc(c.cut)}">${esc(c.cut)} (${esc(fmtQty(c.lb, c.each))})</option>`).join('')
+    + (d.by_cut.some((c) => c.kind === 'request') ? '<option value="Special requests">Special requests</option>' : '');
+  if ([...$('#t-cut').options].some((o) => o.value === picked)) $('#t-cut').value = picked;
   $('#t-title').textContent = totalsTitle();
   $('#t-empty').classList.toggle('hidden', d.items.length > 0);
   $('#t-stats').innerHTML = d.items.length ? `
@@ -743,7 +790,7 @@ function renderTotals() {
     <div class="stat"><div class="v">${d.totals.items}</div><div class="l">Different items</div></div>
     <div class="stat"><div class="v">${d.totals.orders}</div><div class="l">Orders</div></div>
     ${tPrefs.mode === 'sales' ? `<div class="stat"><div class="v">${money(d.totals.revenue_cents)}</div><div class="l">Sales (est.)</div></div>` : ''}` : '';
-  $('#t-out').innerHTML = totalsHtml(d, false);
+  $('#t-out').innerHTML = tPrefs.group === 'cut' ? byCutHtml(d, false) : totalsHtml(d, false);
 }
 
 $('#t-print').addEventListener('click', () => {
@@ -751,7 +798,7 @@ $('#t-print').addEventListener('click', () => {
   $('#print-area').innerHTML = `<div class="pl">
     <h1>${esc(totalsTitle())}</h1>
     <p class="pl-meta">${totalsData.totals.orders} orders · ${totalsData.totals.lb} lb + ${totalsData.totals.each} pieces · printed ${new Date().toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</p>
-    ${totalsHtml(totalsData, true)}</div>`;
+    ${tPrefs.group === 'cut' ? byCutHtml(totalsData, true) : totalsHtml(totalsData, true)}</div>`;
   window.print();
 });
 
@@ -759,7 +806,13 @@ $('#t-csv').addEventListener('click', () => {
   if (!totalsData) return;
   const cell = (v) => { const s = String(v ?? ''); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
   const lines = [['Meat', 'Item', 'Cut', 'Pounds', 'Pieces', 'Orders', 'Sales ($)']];
-  for (const it of totalsData.items) {
+  if (tPrefs.group === 'cut') {
+    lines.splice(0, 1, ['Cut', 'Item', 'Pounds', 'Pieces', 'Orders', 'Request']);
+    for (const c of cutsShown(totalsData)) {
+      if (c.kind === 'request') for (const n of c.notes) lines.push([c.cut, n.item, n.unit === 'lb' ? n.qty : '', n.unit === 'lb' ? '' : n.qty, 1, n.note]);
+      else for (const i of c.items) lines.push([c.cut, i.name, i.lb, i.each, i.orders, '']);
+    }
+  } else for (const it of totalsData.items) {
     lines.push([it.category, it.name, 'ALL', it.lb, it.each, it.orders, (it.revenue_cents / 100).toFixed(2)]);
     if (it.cuts.length > 1 || it.cuts.some((c) => c.cut)) {
       for (const c of it.cuts) lines.push([it.category, it.name, c.cut || '(no special cut)', c.lb, c.each, c.orders, '']);
