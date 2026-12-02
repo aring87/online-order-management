@@ -311,11 +311,11 @@ test('marking an order Ready charges the card automatically; refunds stay a butt
     assert.equal(r.data.weigh.pay_state, 'paid');
     assert.equal(r.data.charge_error, null);
 
-    // Hold, weighed more → Ready charges the hold, then the extra to the same saved card.
-    await weigh(by.B, 3.3);
+    // Hold, weighed a little more (3.2 lb: +$2.00, 6.7%) → Ready charges the hold, then the extra to the same saved card.
+    await weigh(by.B, 3.2);
     r = await ready(by.B);
     assert.equal(stripe.captures.find((c) => c.id === 'pi_b').amount, 2997);
-    assert.equal(stripe.captures.find((c) => c.id === 'new').amount, Math.round(3.3 * 999) - 2997);
+    assert.equal(stripe.captures.find((c) => c.id === 'new').amount, Math.round(3.2 * 999) - 2997);
     assert.equal(r.data.weigh.outstanding_cents, 0);
 
     // Already charged, weighed less → Ready does NOT refund; it waits for the Refund button.
@@ -325,14 +325,48 @@ test('marking an order Ready charges the card automatically; refunds stay a butt
     assert.equal(r.data.weigh.pay_state, 'refund_due');
     assert.equal(stripe.captures.length, before);
 
+    // More than 10% over (3.4 lb: +$4.00, 13%) → not charged; it asks to check.
+    await weigh(by.T, 3.4);
+    r = await ready(by.T);
+    assert.ok(r.data.charge_error.includes('10% / $5.00 check'), r.data.charge_error);
     // Likely typo (30 lb instead of 3.0) → not charged; "Charge now" after fixing the weight.
     await weigh(by.T, 30);
     r = await ready(by.T);
-    assert.match(r.data.charge_error, /much higher than the estimate/);
+    assert.ok(r.data.charge_error.includes('over the estimate'), r.data.charge_error);
     assert.equal(stripe.captures.some((c) => c.id === 'pi_t'), false);
     await weigh(by.T, 3.1);
     r = await req(`/api/admin/orders/${by.T.id}/charge-now`, 'POST');
     assert.equal(r.data.charge_error, null);
     assert.ok(stripe.captures.some((c) => c.id === 'pi_t'));
   } finally { server.closeAllConnections(); server.close(); stripe.close(); }
+});
+
+test('the charge check uses 10% or $5 over the estimate, whichever comes first (configurable)', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'check-'));
+  const file = path.join(dir, 'ecwid-demo-orders.json');
+  // $99.90 order (10 lb @ $9.99), paid by card.
+  fs.writeFileSync(file, JSON.stringify([ecwidOrder({ id: 'BIG', orderNumber: null, paymentStatus: 'PAID', externalTransactionId: 'pi_big',
+    items: [{ name: 'Brisket', quantity: 1, price: 99.90, selectedOptions: [{ name: 'Amount per package', type: 'CHOICE', value: '10lbs' }] }] })]));
+  const cases = [
+    [{}, 10.4, false],                            // +$4.00 (4%): under both → charged automatically (demo)
+    [{}, 10.6, true],                             // +$5.99 (6%): over $5 → check first
+    [{ dollars: 20 }, 10.6, false],               // $20 limit: +$5.99 is fine
+    [{ dollars: 20, percent: 5 }, 10.6, true],    // 5% limit: +6% stops
+  ];
+  for (const [opts, lb, stopped] of cases) {
+    const db = openDb(':memory:');
+    const server = createApp(db, { adminPassword: null, ecwid: { demoFile: file }, stripe: { webhookSecret: 'whsec_demo', demo: true }, chargeCheck: opts })
+      .listen(0, '127.0.0.1');
+    await new Promise((r) => server.once('listening', r));
+    const base = `http://127.0.0.1:${server.address().port}`;
+    const req = async (p, method = 'GET', body) => (await fetch(base + p, { method, headers: { 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) })).json();
+    try {
+      await req('/api/admin/ecwid/sync', 'POST');
+      const [o] = await req('/api/admin/orders/browse?show=all');
+      await req(`/api/admin/items/${o.items[0].id}/weight`, 'PATCH', { actual: lb });
+      const r = await req(`/api/admin/orders/${o.id}`, 'PATCH', { status: 'ready' });
+      assert.equal(Boolean(r.charge_error), stopped, `${JSON.stringify(opts)} ${lb} lb`);
+      assert.equal(r.weigh.outstanding_cents === 0, !stopped);
+    } finally { server.closeAllConnections(); server.close(); }
+  }
 });

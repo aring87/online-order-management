@@ -185,8 +185,13 @@ const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 function createApp(db, {
   adminPassword, sessionSecret = crypto.randomBytes(32).toString('hex'), stripe: stripeOpts = {},
-  pickup = {}, ecwid: ecwidOpts = {},
+  pickup = {}, ecwid: ecwidOpts = {}, chargeCheck = {},
 }) {
+  // Automatic charges stop for a check when the weighed total is more than this over the estimate
+  // (whichever comes first): 10% or $5 by default.
+  const setNum = (v, d) => (v === '' || v == null || !Number.isFinite(Number(v)) ? d : Number(v));
+  const checkPercent = setNum(chargeCheck.percent, 10);
+  const checkCents = Math.round(setNum(chargeCheck.dollars, 5) * 100);
   // Pickup hours for the half-hour time slots offered on the order forms.
   const pickupHours = {
     open: HHMM.test(pickup.open) ? pickup.open : '10:00',
@@ -616,9 +621,12 @@ function createApp(db, {
     const setErr = (m) => db.prepare('UPDATE orders SET charge_error = ? WHERE id = ?').run(m, id);
     let w = getOrderWithItems(db, id).weigh;
     if (!(w.on_hold || (w.paid_online && w.outstanding_cents > 0))) { setErr(null); return; }
-    if (!force && w.actual_cents > w.estimated_cents * 1.5 && w.actual_cents - w.estimated_cents > 2000) {
-      setErr(`Not charged: the weighed total (${(w.actual_cents / 100).toFixed(2)}) is much higher than the estimate `
-        + `(${(w.estimated_cents / 100).toFixed(2)}). Check the weights, then click "Charge now".`);
+    const over = w.actual_cents - w.estimated_cents;
+    if (!force && over > 0 && (over > w.estimated_cents * (checkPercent / 100) || over > checkCents)) {
+      const d = (c) => `$${(c / 100).toFixed(2)}`;
+      setErr(`Not charged yet: the weighed total ${d(w.actual_cents)} is ${d(over)} `
+        + `(${Math.round((over / w.estimated_cents) * 100)}%) over the estimate ${d(w.estimated_cents)}, `
+        + `more than the ${checkPercent}% / ${d(checkCents)} check. Check the weights, then click "Charge now".`);
       return;
     }
     if (w.on_hold) {

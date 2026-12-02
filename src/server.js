@@ -66,6 +66,7 @@ const app = createApp(db, {
     successUrl: process.env.STRIPE_SUCCESS_URL || 'https://stripe.com',
     ...(process.env.STRIPE_API_BASE ? { apiBase: process.env.STRIPE_API_BASE } : {}),  // for testing only
   },
+  chargeCheck: { percent: process.env.CHARGE_CHECK_PERCENT, dollars: process.env.CHARGE_CHECK_DOLLARS },
   ecwid: {
     storeId: process.env.ECWID_STORE_ID || '',
     token: process.env.ECWID_TOKEN || '',
