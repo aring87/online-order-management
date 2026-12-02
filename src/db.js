@@ -161,6 +161,8 @@ function openDb(file) {
   ensureColumn(db, 'orders', 'tax_cents', 'INTEGER NOT NULL DEFAULT 0');
   ensureColumn(db, 'orders', 'fee_cents', 'INTEGER NOT NULL DEFAULT 0');
   ensureColumn(db, 'orders', 'delivery_cents', 'INTEGER NOT NULL DEFAULT 0');
+  // Product options as chosen on the website: JSON list of { label, value, kind, question }.
+  ensureColumn(db, 'order_items', 'options', 'TEXT');
   ensureColumn(db, 'order_items', 'actual_line_total_cents', 'INTEGER');
   db.exec(`
     CREATE TABLE IF NOT EXISTS adjustments (

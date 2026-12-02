@@ -7,6 +7,33 @@ const STATUSES = { new: 'New', preparing: 'Preparing', ready: 'Ready', picked_up
 const when = (s) => s ? new Date(s.replace(' ', 'T') + 'Z').toLocaleDateString([], { dateStyle: 'medium' }) : '—';
 const day = (s) => s ? new Date(s + 'T00:00').toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) : '';
 const badge = (st) => `<span class="badge ${st}">${STATUSES[st] || st}</span>`;
+// Website options for an item: [2 × 3 lb packs] [✓ Crack & tie] [Dry-aged: no] [Thickness 1.5"], then special requests.
+function optionChips(it, { print = false } = {}) {
+  const opts = Array.isArray(it.options) ? it.options : [];
+  if (!opts.length) return '';
+  const chips = [];
+  const notes = [];
+  for (const o of opts) {
+    const q = esc(o.question || o.label);
+    if (o.kind === 'size') {
+      const per = parseFloat(o.value);
+      const n = it.unit === 'lb' && per ? Math.round(it.quantity / per) : 1;
+      if (n > 1) chips.push(`<span class="opt opt-size" title="${q}">${n} × ${esc(o.value)} packs</span>`);
+    } else if (o.kind === 'yes') {
+      chips.push(`<span class="opt opt-yes" title="${q}: ${esc(o.value)}">${print ? '☑' : '✓'} ${esc(o.label)}</span>`);
+    } else if (o.kind === 'no') {
+      chips.push(`<span class="opt opt-no" title="${q}: ${esc(o.value)}">${esc(o.label)}: no</span>`);
+    } else if (o.kind === 'note') {
+      notes.push(`<span class="opt-note" title="${q}">✂ ${esc(o.value)}</span>`);
+    } else {
+      chips.push(`<span class="opt opt-choice" title="${q}">${esc(o.label)}: <b>${esc(o.value)}</b></span>`);
+    }
+  }
+  return `<span class="opts">${chips.join('')}</span>${notes.join('')}`;
+}
+const cutOrOptions = (it, opts) => (Array.isArray(it.options) && it.options.length
+  ? optionChips(it, opts) : it.cut_instructions ? `<span class="cut">✂ ${esc(it.cut_instructions)}</span>` : '');
+
 // What the customer pays in total: items + tax + payment fee + delivery (weighed, once weighed).
 const orderTotal = (o) => (o.weigh ? o.weigh.actual_cents : o.total_cents);
 let taxLabel = 'Tax';
@@ -246,7 +273,7 @@ function renderOrder(o) {
           <td class="primary">${esc(it.product_name)}</td>
           <td data-label="Qty" class="num">${qty(it)}${it.actual_quantity != null ? `<div class="w-actual">⚖ ${it.actual_quantity}${it.unit === 'lb' ? ' lb' : ''}</div>` : ''}</td>
           <td data-label="Price" class="num">${money(it.unit_price_cents)}${it.unit === 'lb' ? '/lb' : ''}</td>
-          <td data-label="Cut" class="${it.cut_instructions ? 'cut-note' : 'hide-mobile'}">${esc(it.cut_instructions) || '<span class="muted">—</span>'}</td>
+          <td data-label="Cut" class="${it.cut_instructions || it.options?.length ? 'cut-cell' : 'hide-mobile'}">${cutOrOptions(it) || '<span class="muted">—</span>'}</td>
           <td data-label="Total" class="num">${money(it.line_total_cents)}</td>
         </tr>`).join('')}
       </tbody>
@@ -382,7 +409,7 @@ const statusCell = (o, print) => (print ? (STATUSES[o.status] || o.status) : sta
 const dueCell = (o) => { const d = due(o); return `<span class="due-txt ${d.cls}">${esc(d.text)}</span>`; };
 const custLink = (o, print) => (print ? esc(o.customer_name) : `<a href="#customer/${o.customer_id}">${esc(o.customer_name)}</a>`);
 const itemsInline = (o) => o.items.map((it) =>
-  `<span class="iline${it.packed ? ' packed' : ''}"><b>${esc(qty(it))}</b> ${esc(it.product_name)}${it.cut_instructions ? ` <span class="cut-inline">✂ ${esc(it.cut_instructions)}</span>` : ''}</span>`).join('');
+  `<span class="iline${it.packed ? ' packed' : ''}"><b>${esc(qty(it))}</b> ${esc(it.product_name)}${it.options?.length ? ` ${optionChips(it)}` : it.cut_instructions ? ` <span class="cut-inline">✂ ${esc(it.cut_instructions)}</span>` : ''}</span>`).join('');
 
 function groupHtml(title, sub, body, cls = '') {
   return `<section class="group ${cls}"><header class="group-head"><div class="g-title">${title}</div><div class="g-sub">${sub}</div></header>${body}</section>`;
@@ -1016,7 +1043,7 @@ function itemLine(it, { checkable = false, weigh = checkable } = {}) {
     : '';
   return `<li class="${it.packed ? 'packed' : ''}"><label>${box}
     <span class="q">${esc(qty(it))}</span>
-    <span class="i">${esc(it.product_name)}${it.cut_instructions ? `<span class="cut">✂ ${esc(it.cut_instructions)}</span>` : ''}</span>
+    <span class="i">${esc(it.product_name)}${cutOrOptions(it)}</span>
   </label>${weigh && it.unit === 'lb' ? weighInput(it) : ''}</li>`;
 }
 
@@ -1377,7 +1404,7 @@ async function printTicket(id) {
       </div>
       <table class="pt-items">
         <thead><tr><th></th><th>Qty</th><th>Item</th><th>Cut / instructions</th><th>Actual</th></tr></thead>
-        <tbody>${o.items.map((it) => `<tr><td class="pt-box">☐</td><td class="pt-q">${esc(qty(it))}</td><td>${esc(it.product_name)}</td><td>${esc(it.cut_instructions || '')}</td>
+        <tbody>${o.items.map((it) => `<tr><td class="pt-box">☐</td><td class="pt-q">${esc(qty(it))}</td><td>${esc(it.product_name)}${it.sku ? ` <span class="pt-sku">SKU ${esc(it.sku)}</span>` : ''}</td><td>${it.options?.length ? optionChips(it, { print: true }) : esc(it.cut_instructions || '')}</td>
           <td class="pt-actual">${it.unit === 'lb' ? (it.actual_quantity != null ? `<b>${it.actual_quantity} lb</b>` : '______ lb') : ''}</td></tr>`).join('')}</tbody>
       </table>
       ${o.notes ? `<p><b>Notes:</b> ${esc(o.notes)}</p>` : ''}

@@ -182,6 +182,17 @@ To make a fresh copy with dates around today, run `npm run sample-data`.
 
 To start over with an empty program, close the program and delete the `data` folder. **Don't do this once real orders are in it.**
 
+## Website options (cuts and questions)
+
+The website asks customers questions for many products, such as Size, *"Would you like us to crack and tie your roast?"*, Dry-Aged Options, Thickness and Special Requests. The program keeps each answer separate and shows it as a short, easy-to-scan label on the prep board, the customer page, order lists and printed tickets:
+- **Packs:** `2 × 4 lb packs` when more than one pack was ordered.
+- **Yes answers are highlighted** in green: `✓ Crack & tie`.
+- **No / no-thanks answers are shown quietly:** `Dry-aged: no`.
+- **Other choices:** `Thickness: 1.5"`, `Bone: Boneless`.
+- **Special requests** stand out as a note: ✂ *Please trim excess fat. We will smoke this.*
+
+Long questions get short labels, and hovering over a label shows the full question. The prep list and search use the things that actually need doing (yes answers, choices and special requests).
+
 ## Receipt totals: items, tax, payment fee
 
 Each order keeps the same lines as the shop's receipt: **Items**, **VA Food Tax**, **Payment fee** and delivery (if any), adding up to the **Total** the card is charged.

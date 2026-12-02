@@ -73,14 +73,21 @@ function insertOrder(db, o) {
     Math.max(0, Math.round(o.feeCents || 0)), Math.max(0, Math.round(o.deliveryCents || 0)));
 
   const insertItem = db.prepare(`
-    INSERT INTO order_items (order_id, product_id, product_name, unit, quantity, unit_price_cents, line_total_cents, cut_instructions)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?)`);
+    INSERT INTO order_items (order_id, product_id, product_name, unit, quantity, unit_price_cents, line_total_cents, cut_instructions, options)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`);
   for (const it of o.items) {
     insertItem.run(id, it.productId ?? null, it.name, it.unit || 'each', it.quantity,
-      it.unitPriceCents, it.lineTotalCents, it.cut || null);
+      it.unitPriceCents, it.lineTotalCents, it.cut || null, it.options?.length ? JSON.stringify(it.options) : null);
   }
   assignSlotNumber(db, id);
   return id;
+}
+
+// Options are stored as JSON text; hand them out as a list.
+function withOptions(it) {
+  let options = [];
+  try { options = it.options ? JSON.parse(it.options) : []; } catch { /* ignore */ }
+  return { ...it, options };
 }
 
 function getOrderWithItems(db, orderId) {
@@ -88,7 +95,7 @@ function getOrderWithItems(db, orderId) {
     SELECT o.*, c.name AS customer_name, c.phone AS customer_phone, c.email AS customer_email
     FROM orders o JOIN customers c ON c.id = o.customer_id WHERE o.id = ?`).get(orderId);
   if (!order) return null;
-  order.items = db.prepare('SELECT * FROM order_items WHERE order_id = ? ORDER BY id').all(orderId);
+  order.items = db.prepare('SELECT * FROM order_items WHERE order_id = ? ORDER BY id').all(orderId).map(withOptions);
   return weighSummary(db, order);
 }
 
@@ -102,7 +109,7 @@ function listOrdersWithItems(db, where, params = [], orderBy = 'o.created_at DES
   const items = db.prepare(`SELECT * FROM order_items WHERE order_id IN (${orders.map(() => '?').join(',')}) ORDER BY id`)
     .all(...orders.map((o) => o.id));
   const byOrder = new Map(orders.map((o) => [o.id, Object.assign(o, { items: [] })]));
-  for (const it of items) byOrder.get(it.order_id).items.push(it);
+  for (const it of items) byOrder.get(it.order_id).items.push(withOptions(it));
   for (const o of orders) weighSummary(db, o);
   return orders;
 }

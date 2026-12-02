@@ -408,3 +408,23 @@ test('tax, payment fee and delivery: carried from Ecwid, recalculated after weig
     assert.deepEqual(st.tax, { label: 'VA Food Tax', rate_percent: 1 });
   } finally { server.closeAllConnections(); server.close(); }
 });
+
+test('website options become short labels: size, yes/no questions, choices and special requests', () => {
+  // Exactly the options on his receipt for a Bone In Prime Rib Roast
+  const it = mapItem({ name: 'Bone In Prime Rib Roast', sku: '6', quantity: 1, price: 137.94, selectedOptions: [
+    { name: 'Size', type: 'CHOICE', value: '6lbs' },
+    { name: 'Would you like us to crack and tie your roast? We remove the bone and tie it back on. This gives the benefit of cooking it with the bone but makes carving at the end much easier.', type: 'RADIO', value: 'Yes' },
+    { name: 'Each rib averages 2.5-3lbs. Special Requests', type: 'TEXTAREA', value: 'Please trim excess fat. We will smoke this. If dry aged is better please dry age and trim aged bark please' },
+    { name: 'Dry-Aged Options', type: 'CHOICE', value: 'NO THANKS' },
+    { name: 'Thickness', type: 'CHOICE', value: '1.5"' },
+  ] });
+  assert.deepEqual([it.unit, it.quantity], ['lb', 6]);
+  assert.deepEqual(it.options.map((o) => [o.label, o.kind]), [
+    ['Size', 'size'], ['Crack & tie', 'yes'], ['Special requests', 'note'], ['Dry-aged', 'no'], ['Thickness', 'choice']]);
+  assert.equal(it.options[1].question.slice(0, 22), 'Would you like us to c', 'full question kept for hover');
+  assert.equal(it.cut, 'Crack & tie; Please trim excess fat. We will smoke this. If dry aged is better please dry age and trim aged bark please; Thickness: 1.5"',
+    '"No thanks" answers and the size are left out of the to-do text');
+  const { shortLabel } = require('../src/options');
+  assert.equal(shortLabel('How would you like it packaged?'), 'Packaging');
+  assert.equal(shortLabel('Would you like extra bones for stock?'), 'Would you like extra bones for…');
+});

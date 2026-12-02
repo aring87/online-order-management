@@ -13,6 +13,7 @@
 const fs = require('node:fs');
 const { transaction, getSetting, setSetting } = require('./db');
 const { findOrCreateCustomer, insertOrder } = require('./orders');
+const { classifyOption, cutSummary } = require('./options');
 
 const IMPORT = new Set(['PAID', 'AUTHORIZED', 'AWAITING_PAYMENT']);   // card holds and pay-at-pickup orders too
 const CANCELLED = new Set(['CANCELLED', 'REFUNDED']);
@@ -35,34 +36,34 @@ const optionText = (o) => String(o.value ?? o.selections?.map((s) => s.selection
 function mapItem(it) {
   const opts = Array.isArray(it.selectedOptions) ? it.selectedOptions : [];
   let perPackageLb = null;
-  const extras = [];
+  const options = [];
   for (const o of opts) {
     const text = optionText(o);
     if (!text) continue;
     const lb = text.match(/(\d+(?:\.\d+)?)\s*(lb|lbs|pound|pounds|#)\b/i) || text.match(/^(\d+(?:\.\d+)?)\s*(oz)\b/i);
     if (perPackageLb == null && lb && (o.type !== 'TEXT' || /amount|weight|size|package/i.test(o.name || ''))) {
       perPackageLb = lb[2].toLowerCase() === 'oz' ? Number(lb[1]) / 16 : Number(lb[1]);
+      options.push({ ...classifyOption('Size', text, 'CHOICE'), question: o.name || 'Size' });
       continue;
     }
-    // Special Requests and any other choices become the cut instructions.
-    extras.push(/special|request|instruction|note|cut/i.test(o.name || '') ? text : `${o.name}: ${text}`);
+    // Every other option keeps its short label and answer ("Crack & tie: Yes", "Dry-aged: No thanks", special requests…)
+    options.push({ ...classifyOption(o.name, text, o.type), question: o.name || '' });
   }
   const packages = Number(it.quantity) || 1;
   const priceCents = Math.round(Number(it.price || 0) * 100);           // per package, options included
   const lineTotal = priceCents * packages;
+  const todo = cutSummary(options);
+  const base = { productId: null, name: String(it.name || 'Item').slice(0, 200), options, sku: it.sku || null };
   if (perPackageLb) {
     const lbs = Math.round(perPackageLb * packages * 1000) / 1000;
     const pkg = packages > 1 ? `${packages} × ${perPackageLb} lb packs` : '';
     return {
-      productId: null, name: String(it.name || 'Item').slice(0, 200), unit: 'lb', quantity: lbs,
+      ...base, unit: 'lb', quantity: lbs,
       unitPriceCents: Math.round(priceCents / perPackageLb), lineTotalCents: lineTotal,
-      cut: [pkg, ...extras].filter(Boolean).join('; ').slice(0, 300),
+      cut: [pkg, todo].filter(Boolean).join('; ').slice(0, 300),
     };
   }
-  return {
-    productId: null, name: String(it.name || 'Item').slice(0, 200), unit: 'each', quantity: packages,
-    unitPriceCents: priceCents, lineTotalCents: lineTotal, cut: extras.join('; ').slice(0, 300),
-  };
+  return { ...base, unit: 'each', quantity: packages, unitPriceCents: priceCents, lineTotalCents: lineTotal, cut: todo.slice(0, 300) };
 }
 
 /** An Ecwid order → { customer, order } for our database. */

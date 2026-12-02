@@ -43,7 +43,7 @@ const PRODUCTS = [
   ['NY Strip Steak', 21.99, [1, 2], ['1.25" thick', '']],
   ['Filet Mignon', 34.99, [0.5, 1, 2], ['2" thick', 'Center cut', '']],
   ['Beef Brisket', 8.99, [5, 8, 12], ['Whole packer', 'Flat only', 'Trimmed for smoking']],
-  ['Prime Rib Roast', 22.99, [4, 6, 8], ['Frenched & tied', 'Boneless', '']],
+  ['Bone In Prime Rib Roast', 22.99, [4, 6, 8], ['Please trim excess fat. We will smoke this.', 'Cut from the small end please', '']],
   ['Pork Chops (bone-in)', 6.99, [1, 2], ['1" thick', 'Thin cut', '']],
   ['Thick-Cut Bacon', 9.99, [1, 2], ['']],
   ['Italian Sausage', 7.49, [1, 2], ['Hot', 'Mild']],
@@ -105,8 +105,19 @@ function fakeEcwidOrder(number) {
       options.push({ name: 'Amount per package', type: 'CHOICE', value: `${size}lbs`,
         selections: [{ selectionTitle: `${size}lbs`, selectionModifier: money(price - perLb), selectionModifierType: 'ABSOLUTE' }] });
     }
+    // Questions like the website asks for some products.
+    if (/Prime Rib/.test(pname)) {
+      options.push({ name: 'Would you like us to crack and tie your roast? We remove the bone and tie it back on. This gives the benefit of cooking it with the bone but makes carving at the end much easier.',
+        type: 'RADIO', value: pick(['Yes', 'Yes', 'No thanks']) });
+      options.push({ name: 'Dry-Aged Options', type: 'CHOICE', value: pick(['NO THANKS', 'NO THANKS', '21-day dry aged', '30-day dry aged']) });
+    }
+    if (/Ribeye|Strip/.test(pname)) {
+      options.push({ name: 'Thickness', type: 'CHOICE', value: pick(['1"', '1.25"', '1.5"', '2"']) });
+      if (/Ribeye/.test(pname)) options.push({ name: 'Bone-in or boneless?', type: 'CHOICE', value: pick(['Bone-in', 'Boneless']) });
+    }
     const req = pick(requests);
-    if (req) options.push({ name: 'Special Requests', type: 'TEXT', value: req });
+    const reqName = /Prime Rib/.test(pname) ? 'Each rib averages 2.5-3lbs. Special Requests' : 'Special Requests';
+    if (req) options.push({ name: reqName, type: 'TEXTAREA', value: req });
     const quantity = sizes.length ? between(1, 2) : between(1, 2);
     items.push({ id: between(100000, 999999), productId: between(100000000, 999999999), name: pname, quantity, price,
       sku: `00${between(100, 999)}`, selectedOptions: options });
