@@ -1283,9 +1283,6 @@ document.addEventListener('click', async (e) => {
   if (adv) {
     const o = boardOrders.find((x) => String(x.id) === adv.dataset.advance);
     const unpacked = o ? o.items.filter((i) => !i.packed).length : 0;
-    const unweighed = o ? o.items.filter((i) => i.unit === 'lb' && i.actual_quantity == null).length : 0;
-    const charges = o && (o.weigh?.on_hold || o.weigh?.paid_online);
-    if (adv.dataset.to === 'ready' && charges && unweighed && !confirm(`${unweighed} item(s) on order ${pickupNo(o)} aren't weighed yet, so the estimated price will be charged. Mark it ready anyway?`)) return;
     if (adv.dataset.to === 'ready' && unpacked && !confirm(`${unpacked} item(s) on order ${pickupNo(o || { id: adv.dataset.advance })} aren't ticked yet. Mark it ready anyway?`)) return;
     adv.disabled = true;
     try {

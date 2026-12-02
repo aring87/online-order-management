@@ -245,7 +245,7 @@ Typing a weight never charges anything. When staff mark an order **Ready ✓** (
 - **Pay at pickup:** charged at the counter as usual (**💵 Paid at pickup**).
 
 **Safety checks:**
-- **Unweighed items:** marking Ready with items not yet weighed asks first, because the estimate would be charged.
+- **Unweighed items:** if no weight was typed for an item, the estimate is taken as correct and charged, with no question asked.
 - **Weight check:** if the weighed total is **more than 10% or more than $5 over the estimate** (whichever comes first), nothing is charged yet. This catches typos like "30" instead of "3.0". The ticket shows the difference and asks to check the weights, then click **💳 Charge now**. To change the limits, set `CHARGE_CHECK_PERCENT` and `CHARGE_CHECK_DOLLARS` in `.env`.
 - **Failed charges:** if a charge fails (card not saved at checkout, the bank wants the customer's approval, or the hold expired), the ticket shows why, with **Charge now**, **Charged in Stripe**, **Collected at pickup** and **Waive**.
 
