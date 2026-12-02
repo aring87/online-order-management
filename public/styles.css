@@ -653,6 +653,31 @@ button.install.primary-h:hover { background: #f4efe9; }
 .hol-chip.active { background: var(--accent); border-color: var(--accent); color: #fff; opacity: 1; }
 .hol-chip.active .dc-count { color: rgba(255,255,255,.9); }
 #hol-edit { flex: 0 0 auto; white-space: nowrap; }
+/* Day by day grid (holiday / multi-day prep lists): one row per item or cut, one column per pickup day */
+.dg-title { margin: 4px 0 8px; font-size: 1rem; text-transform: none; letter-spacing: normal; color: var(--text); }
+.dg-wrap { overflow-x: auto; margin: 0 0 18px; background: #fff; border: 1px solid var(--border); border-radius: 10px; }
+.daygrid { border-collapse: collapse; width: 100%; font-size: .92rem; }
+.daygrid th, .daygrid td { padding: 7px 12px; border-bottom: 1px solid var(--border); text-align: right; white-space: nowrap; vertical-align: top; }
+.daygrid thead th { background: #f6f1ec; font-weight: 700; }
+.daygrid thead th:first-child, .daygrid tbody th[scope="row"], .daygrid tfoot th { text-align: left; position: sticky; left: 0; background: #fff; }
+.daygrid thead th:first-child { background: #f6f1ec; }
+.daygrid tbody th[scope="row"], .daygrid tfoot th { text-transform: none; letter-spacing: normal; font-size: inherit; color: var(--text); font-weight: 700; }
+.daygrid .dg-day small { display: block; font-weight: 500; color: var(--muted); text-transform: none; letter-spacing: normal; font-size: .8rem; }
+.daygrid .dg-day .link { font-weight: 700; }
+.daygrid .dg-cat th { background: #f6f1ec; position: static; text-align: left; font-size: .76rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.daygrid .dg-total { border-left: 2px solid var(--border); }
+.daygrid tfoot th, .daygrid tfoot td { background: #faf6f2; font-weight: 700; border-bottom: 0; }
+.daygrid tbody tr:last-child th, .daygrid tbody tr:last-child td { border-bottom: 0; }
+@media print {
+  .pl .dg-wrap { border: 0; overflow: visible; margin-bottom: 10px; }
+  .pl .daygrid { font-size: 10pt; }
+  .pl .daygrid th, .pl .daygrid td { padding: 3px 6px; text-align: right; border-bottom: 1px solid #bbb; position: static; background: none !important; }
+  .pl .daygrid th:first-child { text-align: left; }
+  .pl .daygrid thead th, .pl .daygrid .dg-cat th { background: #eee !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .pl .daygrid .dg-cat th { text-align: left; }
+  .pl .dg-title { font-size: 12pt; margin: 6px 0 4px; }
+  .pl .dg tr { break-inside: avoid; }
+}
 .byday-strip { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0 12px; }
 .byday-chip { background: #fff; color: var(--text); border: 1px solid var(--border); border-radius: 999px; padding: 5px 12px; font-size: .88rem; font-weight: 500; }
 button.byday-chip:hover { background: #fbf3ef; }

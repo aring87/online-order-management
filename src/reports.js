@@ -55,13 +55,24 @@ function itemTotals(db, { basis = 'pickup', from, to, show = 'all', source = '',
   const refsOf = (set) => [...set].map((id) => refs.get(id)).sort((a, b) => (a.pickup_date || '').localeCompare(b.pickup_date || '') || a.number - b.number);
   // "By cut": each cut / option (Spatchcock, Crack & tie, Thickness: 1.5"…) with the items that need it.
   const cuts = new Map();
+  // Amounts per pickup day ('' = no date), for the day-by-day grid on multi-day lists (holidays, next 7 days).
+  const addDay = (days, r, unitKey, pieces) => {
+    if (basis === 'order') return;
+    const k = r.pickup_date || '';
+    if (!days.has(k)) days.set(k, { count: 0, lb: 0, each: 0 });
+    const d = days.get(k);
+    d[unitKey] += r.quantity;
+    d.count += pieces;
+  };
+  const dayObj = (days) => Object.fromEntries([...days].map(([k, v]) => [k, { count: round(v.count), lb: round(v.lb), each: round(v.each) }]));
   const addCut = (key, label, kind, r, name, note) => {
-    if (!cuts.has(key)) cuts.set(key, { cut: label, kind, count: 0, lb: 0, each: 0, orders: new Set(), items: new Map(), notes: [] });
+    if (!cuts.has(key)) cuts.set(key, { cut: label, kind, count: 0, lb: 0, each: 0, days: new Map(), orders: new Set(), items: new Map(), notes: [] });
     const c = cuts.get(key);
     const unitKey = r.unit === 'lb' ? 'lb' : 'each';
     const pieces = pieceCount(r);
     c[unitKey] += r.quantity;
     c.count += pieces;
+    addDay(c.days, r, unitKey, pieces);
     c.orders.add(r.order_id);
     if (!c.items.has(name.toLowerCase())) c.items.set(name.toLowerCase(), { name, count: 0, lb: 0, each: 0, orders: new Set() });
     const ci = c.items.get(name.toLowerCase());
@@ -89,13 +100,14 @@ function itemTotals(db, { basis = 'pickup', from, to, show = 'all', source = '',
     const key = name.toLowerCase();
     if (!items.has(key)) {
       items.set(key, { name, category: r.category || guessCategory(name), lb: 0, each: 0, revenue_cents: 0,
-        lines: 0, packed_lines: 0, orders: new Set(), cuts: new Map() });
+        lines: 0, packed_lines: 0, days: new Map(), orders: new Set(), cuts: new Map() });
     }
     const it = items.get(key);
     const unitKey = r.unit === 'lb' ? 'lb' : 'each';
     it[unitKey] += r.quantity;
     it.revenue_cents += r.line_total_cents;
     it.lines++;
+    addDay(it.days, r, unitKey, pieceCount(r));
     if (r.packed) it.packed_lines++;
     it.orders.add(r.order_id);
 
@@ -118,6 +130,7 @@ function itemTotals(db, { basis = 'pickup', from, to, show = 'all', source = '',
     order_refs: refsOf(it.orders),
     lines: it.lines,
     packed_lines: it.packed_lines,
+    days: dayObj(it.days),
     // Special cuts first (most needed first), "no special cut" last.
     cuts: [...it.cuts.values()]
       .map((c) => ({ cut: c.cut, lb: round(c.lb), each: round(c.each), orders: c.orders.size, order_refs: refsOf(c.orders) }))
@@ -129,7 +142,8 @@ function itemTotals(db, { basis = 'pickup', from, to, show = 'all', source = '',
   const round2 = (n) => Math.round(n * 100) / 100;
   const byCut = [...cuts.values()].map((c) => ({
     // count = how many pieces / packages need this cut (lb and each = the amounts they add up to)
-    cut: c.cut, kind: c.kind, count: round2(c.count), lb: round2(c.lb), each: round2(c.each), orders: c.orders.size, order_refs: refsOf(c.orders),
+    cut: c.cut, kind: c.kind, count: round2(c.count), lb: round2(c.lb), each: round2(c.each), days: dayObj(c.days),
+    orders: c.orders.size, order_refs: refsOf(c.orders),
     items: [...c.items.values()].map((i) => ({ name: i.name, count: round2(i.count), lb: round2(i.lb), each: round2(i.each), orders: i.orders.size, order_refs: refsOf(i.orders) }))
       .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })),
     notes: c.notes,

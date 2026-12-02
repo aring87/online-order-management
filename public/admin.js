@@ -788,13 +788,15 @@ $('#hol-form').addEventListener('submit', async (e) => {
   }
 });
 // Orders per pickup day inside a multi-day list (e.g. a holiday); tap a day to see just that day.
-$('#t-byday').addEventListener('click', (e) => {
+const pickOneDay = (e) => {
   const b = e.target.closest('[data-day]');
   if (!b) return;
   prepDay = b.dataset.day; prepHoliday = null;
   $('#t-from').value = prepDay; $('#t-to').value = prepDay;
   updateCustom(); loadTotals().catch(() => {});
-});
+};
+$('#t-byday').addEventListener('click', pickOneDay);
+$('#t-daygrid').addEventListener('click', pickOneDay);
 
 async function loadPrepDays(from, to) {
   if (tPrefs.mode !== 'prep') return;
@@ -902,6 +904,43 @@ function byCutHtml(d, print) {
   }).join('');
 }
 
+// 📅 Day by day: for a list that covers several pickup days (a holiday, the next 7 days), one row per
+// item (or per cut in the By cut view) and one column per day, with a total column.
+function dayGridData(d) {
+  const days = d.by_day || [];
+  if (tPrefs.mode !== 'prep' || days.length < 2) return null;
+  const keys = days.map((x) => x.date || '');
+  if (tPrefs.group === 'cut') {
+    return { days, kind: 'cut', foot: false, rows: cutsShown(d).filter((c) => c.kind !== 'request')
+      .map((c) => ({ label: c.kind === 'cut' && !c.cut.startsWith('✓') ? `✂ ${c.cut}` : c.cut, cells: keys.map((k) => c.days?.[k] || null), total: c })) };
+  }
+  return { days, kind: 'item', foot: true, rows: d.items.map((it) => ({ label: it.name, category: it.category, cells: keys.map((k) => it.days?.[k] || null), total: it })) };
+}
+// The amount in one cell, as plain text (Excel) or HTML (screen / print).
+const dayAmountText = (kind, v) => (!v ? '' : kind === 'cut' ? `${v.count}${v.lb ? ` (${v.lb} lb)` : ''}` : fmtQty(v.lb, v.each));
+const dayAmountHtml = (kind, v) => (!v ? '<span class="muted">–</span>'
+  : kind === 'cut' ? `<b>${cutCount(v.count)}</b>${v.lb ? ` <span class="t-weight">${esc(v.lb)} lb</span>` : ''}` : `<b>${esc(fmtQty(v.lb, v.each))}</b>`);
+function dayGridHtml(d, print) {
+  const g = dayGridData(d);
+  if (!g || !g.rows.length) return '';
+  const head = g.days.map((x) => `<th class="dg-day">${!x.date ? 'No date'
+    : print ? esc(shortDay(x.date)) : `<button type="button" class="link" data-day="${x.date}" title="Show just this day">${esc(shortDay(x.date))}</button>`}
+    <small>${x.orders} order${x.orders === 1 ? '' : 's'}</small></th>`).join('');
+  const span = g.days.length + 2;
+  let lastCat = null;
+  const body = g.rows.map((r) => {
+    const cat = r.category !== lastCat && g.kind === 'item' ? `<tr class="dg-cat"><th colspan="${span}">${esc(r.category)}</th></tr>` : '';
+    lastCat = r.category;
+    return `${cat}<tr><th scope="row">${esc(r.label)}</th>${r.cells.map((v) => `<td>${dayAmountHtml(g.kind, v)}</td>`).join('')}
+      <td class="dg-total">${dayAmountHtml(g.kind, r.total)}</td></tr>`;
+  }).join('');
+  const foot = g.foot ? `<tfoot><tr><th scope="row">All items</th>${g.days.map((x) => `<td>${esc(fmtQty(x.lb, x.each))}</td>`).join('')}
+    <td class="dg-total">${esc(fmtQty(d.totals.lb, d.totals.each))}</td></tr></tfoot>` : '';
+  return `<section class="dg"><h3 class="dg-title">📅 Day by day</h3><div class="dg-wrap"><table class="daygrid">
+    <thead><tr><th>${g.kind === 'cut' ? 'Cut' : 'Item'}</th>${head}<th class="dg-total">Total</th></tr></thead>
+    <tbody>${body}</tbody>${foot}</table></div></section>`;
+}
+
 function renderTotals() {
   const d = totalsData;
   // Fill the cut picker with the cuts in this list (keep the choice if it's still there).
@@ -917,6 +956,9 @@ function renderTotals() {
     ? `<button type="button" class="byday-chip" data-day="${x.date}"><b>${esc(shortDay(x.date))}</b> ${x.orders} order${x.orders === 1 ? '' : 's'} · ${esc(fmtQty(x.lb, x.each))}</button>`
     : `<span class="byday-chip">No date: ${x.orders} order${x.orders === 1 ? '' : 's'}</span>`).join('')}` : '';
   $('#t-empty').classList.toggle('hidden', d.items.length > 0);
+  const grid = dayGridHtml(d, false);
+  $('#t-daygrid').innerHTML = grid;
+  $('#t-daygrid').classList.toggle('hidden', !grid);
   $('#t-stats').innerHTML = d.items.length ? `
     <div class="stat"><div class="v">${d.totals.lb} lb</div><div class="l">By the pound</div></div>
     <div class="stat"><div class="v">${d.totals.each}</div><div class="l">By the piece</div></div>
@@ -931,6 +973,7 @@ $('#t-print').addEventListener('click', () => {
   $('#print-area').innerHTML = `<div class="pl">
     <h1>${esc(totalsTitle())}</h1>
     <p class="pl-meta">${totalsData.totals.orders} orders · ${totalsData.totals.lb} lb + ${totalsData.totals.each} pieces · printed ${new Date().toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</p>
+    ${dayGridHtml(totalsData, true)}
     ${tPrefs.group === 'cut' ? byCutHtml(totalsData, true) : totalsHtml(totalsData, true)}</div>`;
   window.print();
 });
@@ -950,6 +993,12 @@ $('#t-csv').addEventListener('click', () => {
     if (it.cuts.length > 1 || it.cuts.some((c) => c.cut)) {
       for (const c of it.cuts) lines.push([it.category, it.name, c.cut || '(no special cut)', c.lb, c.each, c.orders, '']);
     }
+  }
+  const g = dayGridData(totalsData);
+  if (g && g.rows.length) {
+    lines.push([], ['Day by day'], [g.kind === 'cut' ? 'Cut' : 'Item', ...g.days.map((x) => (x.date ? shortDay(x.date) : 'No date')), 'Total']);
+    for (const r of g.rows) lines.push([r.label, ...r.cells.map((v) => dayAmountText(g.kind, v)), dayAmountText(g.kind, r.total)]);
+    if (g.foot) lines.push(['All items', ...g.days.map((x) => fmtQty(x.lb, x.each)), fmtQty(totalsData.totals.lb, totalsData.totals.each)]);
   }
   const csv = '﻿' + [[totalsTitle()], [], ...lines].map((l) => l.map(cell).join(',')).join('\r\n');
   const a = document.createElement('a');

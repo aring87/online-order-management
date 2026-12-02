@@ -424,3 +424,39 @@ test('prep list by cut: how many of each cut are needed', () => withServer(async
   const { data: both } = await req('/api/admin/reports/items?basis=pickup&from=2026-12-01&to=2026-12-02');
   assert.equal(both.by_cut.find((c) => c.cut === 'Spatchcock').count, 12, 'a longer range adds the days together');
 }));
+
+test('prep list over several days: each item and cut has its own per-day amounts', () => withServer(async (req) => {
+  const mk = (pickup_date, items, name = 'C') => req('/api/admin/orders', { method: 'POST', body: { name, pickup_date, items } });
+  const chicken = (q, cut) => ({ name: 'Whole Chicken', quantity: q, unit: 'each', unit_price_cents: 1499, cut_instructions: cut });
+  const ribeye = (q) => ({ name: 'Ribeye Steak', quantity: q, unit: 'lb', unit_price_cents: 2499, cut_instructions: '1.5" thick' });
+  await mk('2026-11-25', [chicken(3, 'Spatchcock'), ribeye(4)], 'A');
+  await mk('2026-11-25', [chicken(2, 'spatchcock')], 'B');
+  await mk('2026-11-26', [ribeye(2.5), chicken(1)], 'C');
+  await mk(undefined, [chicken(6, 'Spatchcock')], 'No date');
+  await mk('2026-11-30', [chicken(9, 'Spatchcock')], 'Outside the range');
+
+  const { data: r } = await req('/api/admin/reports/items?basis=pickup&from=2026-11-25&to=2026-11-26');
+  assert.deepEqual(r.by_day.map((d) => d.date), ['2026-11-25', '2026-11-26'], 'one column per day in the range');
+  const item = (name) => r.items.find((i) => i.name === name);
+  assert.deepEqual(Object.keys(item('Whole Chicken').days).sort(), ['2026-11-25', '2026-11-26']);
+  assert.equal(item('Whole Chicken').days['2026-11-25'].each, 5);
+  assert.equal(item('Whole Chicken').days['2026-11-26'].each, 1);
+  assert.equal(item('Ribeye Steak').days['2026-11-25'].lb, 4);
+  assert.equal(item('Ribeye Steak').days['2026-11-26'].lb, 2.5);
+  const sum = (o, k) => Object.values(o).reduce((s, d) => s + d[k], 0);
+  assert.equal(sum(item('Whole Chicken').days, 'each'), item('Whole Chicken').each, 'the days add up to the total');
+
+  const cut = (name) => r.by_cut.find((c) => c.cut === name);
+  assert.deepEqual([cut('Spatchcock').days['2026-11-25'].count, cut('Spatchcock').days['2026-11-26']], [5, undefined],
+    'a cut is only listed for the days that need it');
+  assert.equal(cut('1.5" thick').days['2026-11-25'].count, 1);
+  assert.equal(cut('1.5" thick').days['2026-11-26'].lb, 2.5);
+  assert.equal(sum(cut('1.5" thick').days, 'count'), cut('1.5" thick').count);
+
+  // Orders without a pickup date are their own "no date" column.
+  const { data: all } = await req('/api/admin/reports/items?basis=pickup');
+  assert.equal(all.by_cut.find((c) => c.cut === 'Spatchcock').days[''].count, 6);
+  // Sales (by order date) doesn't split by pickup day.
+  const { data: sales } = await req('/api/admin/reports/items?basis=order');
+  assert.deepEqual(sales.items.find((i) => i.name === 'Whole Chicken').days, {});
+}));
