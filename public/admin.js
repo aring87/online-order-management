@@ -1045,7 +1045,7 @@ function weighBar(o, { detail = false } = {}) {
       rows.push(['💳 Charged to card', money(w.captured_cents)]);
       if (w.released_cents) rows.push(['Hold released to customer', money(w.released_cents)]);
     } else rows.push(w.paid_online ? ['💳 Paid online (card)', money(w.paid_online_cents)] : ['Paid online', '— (pay at pickup)']);
-    if (sum('charge')) rows.push(['💳 Paid by payment link', `+${money(sum('charge'))}`]);
+    if (sum('charge')) rows.push(['💳 Extra charged to card', `+${money(sum('charge'))}`]);
     if (sum('collected')) rows.push(['💵 Paid at the counter', `+${money(sum('collected'))}`]);
     if (w.refunded_cents) rows.push(['Refunded', `−${money(w.refunded_cents)}`]);
     rows.push(['Received so far', `<b>${money(w.received_cents)}</b>`]);
@@ -1061,14 +1061,14 @@ function weighBar(o, { detail = false } = {}) {
       <div class="wb-btns"><button type="button" class="small secondary" data-copy="${esc(w.pending_link?.url || '')}">📋 Copy payment link</button>
       <button type="button" class="small secondary" data-settle="mark_paid" data-adj="${w.pending_link?.id}" data-order="${o.id}">✓ Paid</button></div>`,
     owes: `<div class="wb-line wb-owe">Customer owes <b>${amt}</b> more</div>
-      <div class="wb-btns">${btn('charge_link', `💳 Payment link ${amt}`)}${btn('collected', 'Collected at pickup', 'small secondary')}${btn('waive', 'Waive', 'small link')}</div>`,
+      <div class="wb-btns">${w.paid_online ? `${btn('charge_card', `💳 Charge card ${amt}`)}${btn('charged_manually', 'Charged in Stripe', 'small secondary')}` : ''}${btn('collected', 'Collected at pickup', 'small secondary')}${btn('waive', 'Waive', 'small link')}</div>`,
     on_hold: (() => {
       const charge = Math.min(w.actual_cents, w.hold_cents);
       const by = w.hold_charge_by ? ` · charge by ${day(w.hold_charge_by)}` : '';
       const note = !weighed ? 'Weigh the items, then charge the final amount. Nothing is charged until you do.'
         : w.actual_cents <= w.hold_cents
           ? `Final ${money(w.actual_cents)} — the other ${money(w.hold_cents - w.actual_cents)} is released to the customer automatically.`
-          : `Final ${money(w.actual_cents)} is ${money(w.actual_cents - w.hold_cents)} more than the hold. Charging takes the hold (more only if this card allows it); collect any rest at pickup or by payment link.`;
+          : `Final ${money(w.actual_cents)} is ${money(w.actual_cents - w.hold_cents)} more than the hold. Charging takes the hold (more only if this card allows it); then charge the rest to the card.`;
       return `<div class="wb-line wb-hold">💳 Card on hold: <b>${money(w.hold_cents)}</b>${by}</div>
         <div class="wb-note">${note}</div>
         <div class="wb-btns"><button type="button" class="small" data-settle="capture" data-order="${o.id}" data-amt="${money(charge)}">✓ Charge final ${money(weighed ? charge : w.hold_cents)}</button>
@@ -1083,7 +1083,8 @@ function weighBar(o, { detail = false } = {}) {
     settled: '<div class="wb-line wb-ok">✓ Settled</div>',
   }[state] || '';
   const hist = w.adjustments.filter((a) => a.status === 'done').map((a) => `<li>${{
-    refund: `↩ Refunded ${money(a.amount_cents)}`, charge: `💳 Paid ${money(a.amount_cents)} by link`,
+    refund: `↩ Refunded ${money(a.amount_cents)}`,
+    charge: a.url ? `💳 Paid ${money(a.amount_cents)} by link` : `💳 Charged ${money(a.amount_cents)} extra to the card`,
     collected: `💵 Collected ${money(a.amount_cents)} at the counter`, waive: `Waived ${money(a.amount_cents)}` }[a.kind]}${a.demo ? ' (DEMO)' : ''}
     <span class="muted">${when(a.created_at)}</span></li>`).join('');
   return `<div class="weigh-bar ${detail ? 'pay-detail' : ''}">${detail ? '<div class="pay-title">Payment</div>' : ''}${head}${body}${hist ? `<ul class="wb-hist">${hist}</ul>` : ''}</div>`;
@@ -1309,6 +1310,8 @@ document.addEventListener('click', async (e) => {
     charge_link: `Create a Stripe payment link for ${b.dataset.amt}? You can then copy it and send it to the customer.`,
     collected: `Mark ${b.dataset.amt} as paid at the counter?`,
     capture: `Charge ${b.dataset.amt} to the customer's card now? Anything left on the hold is released to them.`,
+    charge_card: `Charge the extra ${b.dataset.amt} to the same card the customer paid with?`,
+    charged_manually: `Did you already charge the extra ${b.dataset.amt} in Stripe or the shop dashboard?`,
     captured_manually: 'Did you already charge the final amount in Stripe or the shop dashboard?',
     waive: `Waive ${b.dataset.amt}? Nothing will be charged or refunded.`,
     refunded_manually: `Did you already refund ${b.dataset.amt} in Stripe or the shop dashboard?`,

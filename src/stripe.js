@@ -186,6 +186,33 @@ function createStripe({ db, secretKey, webhookSecret, demo = false, apiBase = 'h
     return apiPost(`/v1/payment_intents/${encodeURIComponent(id)}/capture`, { amount_to_capture: amountCents }, idempotencyKey);
   }
 
+  /**
+   * Charge an extra amount to the card the customer already paid with (after the meat weighed more).
+   * Works when that card was saved to a Stripe customer at checkout; otherwise Stripe needs the
+   * customer present, and this throws a clear message.
+   */
+  async function chargeSameCard({ paymentIntentId, amountCents, orderId, idempotencyKey }) {
+    const pi = await getPaymentIntent(paymentIntentId);
+    const pm = typeof pi.payment_method === 'string' ? pi.payment_method : pi.payment_method?.id;
+    const customer = typeof pi.customer === 'string' ? pi.customer : pi.customer?.id;
+    if (!pm || !customer) {
+      throw new Error('This card wasn\'t saved at checkout, so Stripe won\'t charge it again without the customer. '
+        + 'Charge it in your Stripe or shop dashboard, then click "Charged in Stripe" — or collect it at pickup.');
+    }
+    const r = await apiPost('/v1/payment_intents', {
+      amount: amountCents, currency: pi.currency || 'usd', customer, payment_method: pm,
+      off_session: 'true', confirm: 'true',
+      description: `Weight adjustment for order ${orderId}`,
+      metadata: { kind: 'weight_adjustment', order_id: orderId },
+    }, idempotencyKey);
+    if (r.status !== 'succeeded') {
+      throw new Error(r.status === 'requires_action'
+        ? 'The card\'s bank wants the customer to approve this charge. Collect it at pickup instead.'
+        : `Stripe couldn't charge the card (status: ${r.status}).`);
+    }
+    return r;
+  }
+
   /** Partial refund of a payment. idempotencyKey stops a double click refunding twice. */
   function refund(paymentIntent, amountCents, idempotencyKey) {
     return apiPost('/v1/refunds', { payment_intent: paymentIntent, amount: amountCents, reason: 'requested_by_customer',
@@ -315,7 +342,7 @@ function createStripe({ db, secretKey, webhookSecret, demo = false, apiBase = 'h
     res.json({ received: true });
   }
 
-  return { status, sync, start, stop, webhook, ingestSession, refund, chargeLink, getPaymentIntent, capture };
+  return { status, sync, start, stop, webhook, ingestSession, refund, chargeLink, getPaymentIntent, capture, chargeSameCard };
 }
 
 module.exports = { createStripe, verifySignature, sessionToOrder, parseTime, pickupDate };

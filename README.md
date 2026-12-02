@@ -137,7 +137,7 @@ Once connected, every **paid** Stripe order (Checkout or Payment Links) appears 
 
 **Step 1: Give the program a read-only Stripe key.** This works on the shop computer as-is, and new paid orders appear within a minute.
 1. In Stripe, go to **Developers → API keys → Create restricted key**.
-2. Name it "Orders program". Set **Checkout Sessions: Write**, **Refunds: Write**, and **PaymentIntents** and **Products** to **Read**. Leave everything else as None. Create the key. The write permissions are only used when you click Refund or Payment link after weighing.
+2. Name it "Orders program". Set **Checkout Sessions: Write**, **Refunds: Write**, **PaymentIntents: Write** and **Products: Read**. Leave everything else as None. Create the key. The write permissions are only used when you click **Charge final**, **Charge card** or **Refund** after weighing.
 3. Open the `.env` file and add the key on its own line: `STRIPE_SECRET_KEY=rk_live_...`. Never send this key by email or chat.
 4. Restart the program. The Online orders tab will say **Stripe connected**.
 
@@ -195,7 +195,7 @@ Every order shows a payment label on tickets, order lists, slots and the custome
 | **↩ Refund $X** | Paid online, but the meat weighed less |
 | **💵 Paid in store** | Paid at the counter |
 
-On the **customer page**, each order has a **Payment** box: order total, weighed total, paid online, paid by payment link, paid at the counter, refunded, and **received so far**, with the date of each refund or payment. The customer's totals at the top show **Total spent**, **Paid so far**, and anything **Still to pay** or **Refund due**.
+On the **customer page**, each order has a **Payment** box: order total, weighed total, paid online, extra charged to the card, paid at the counter, refunded, and **received so far**, with the date of each refund or payment. The customer's totals at the top show **Total spent**, **Paid so far**, and anything **Still to pay** or **Refund due**.
 
 ## Weighed pricing: refunds and extra charges
 
@@ -206,8 +206,9 @@ Customers pay for an **estimated weight**. Once each by-the-pound item is cut, t
   - **Refunded in Stripe:** use this if you refunded it yourself in the Stripe or shop dashboard.
   - **No refund:** closes the difference without refunding.
 - **Weighed more, and paid online:** *"Customer owes $1.25 more"*.
-  - **💳 Payment link:** creates a secure Stripe payment page for exactly the difference and copies the link, so you can text or email it. When the customer pays, the order updates by itself (within a minute).
-  - **Collected at pickup:** use this if they pay the difference at the counter.
+  - **💳 Charge card:** charges the difference straight to the same card the customer paid with, with no customer approval needed. This works when the card was saved at checkout. If it wasn't, the program says so.
+  - **Charged in Stripe:** if you charged it yourself in the Stripe or shop dashboard.
+  - **Collected at pickup:** if they pay the difference at the counter.
   - **Waive:** for small amounts you don't want to chase.
 - **Paid at pickup** (not online): shows the weighed total to charge at the counter.
 
@@ -215,11 +216,11 @@ Every refund or charge needs a click and a confirmation. Nothing is charged or r
 
 **Card holds (authorize now, charge after weighing).** If the store's Stripe checkout **holds** the card instead of charging it, the order shows **💳 Card on hold** with the amount held and a "charge by" date (Stripe holds last about 7 days). After weighing, click **✓ Charge final $X**. It charges the weighed amount, and Stripe releases the rest of the hold to the customer automatically, so no refund or customer approval is needed.
 - **Weighed less:** charges just the final amount.
-- **Weighed more:** charges up to the amount held. It only charges more than the hold if Stripe allows it on that card ("overcapture", which has to be enabled in the checkout). Any remainder shows as **Owes $X**, for a payment link or the counter.
+- **Weighed more:** charges up to the amount held. It only charges more than the hold if Stripe allows it on that card ("overcapture", which has to be enabled in the checkout). Any remainder shows as **Owes $X**; use **💳 Charge card** to charge it to the same card.
 - **Charged in Stripe:** if the hold was charged in the Stripe or shop dashboard instead, click this to record it.
 - **Expired hold:** if the hold has expired, the program says so and the order switches to **Pay at pickup**.
 
-**Already charged in full** (no hold): use **↩ Refund** for the difference, or a payment link if it weighed more.
+**Already charged in full** (no hold): use **↩ Refund** for the difference, or **💳 Charge card** if it weighed more.
 
 **The Stripe key** needs: **Checkout Sessions: Write**, **Refunds: Write**, **PaymentIntents: Write** (to charge card holds), **Products: Read**. See `.env.example`. With no key set (demo mode), refunds and links are simulated and marked DEMO.
 

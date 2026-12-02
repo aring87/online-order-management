@@ -169,6 +169,16 @@ async function mockStripeHolds(pis) {
   const server = http.createServer((req, res) => {
     res.setHeader('Content-Type', 'application/json');
     const u = new URL(req.url, 'http://x');
+    if (req.method === 'POST' && u.pathname === '/v1/payment_intents') {      // new charge to a saved card
+      let body = '';
+      req.on('data', (c) => { body += c; });
+      req.on('end', () => {
+        const f = Object.fromEntries(new URLSearchParams(body));
+        captures.push({ id: 'new', amount: Number(f.amount), customer: f.customer, payment_method: f.payment_method, off_session: f.off_session });
+        res.end(JSON.stringify({ id: `pi_extra_${captures.length}`, status: 'succeeded', amount: Number(f.amount) }));
+      });
+      return;
+    }
     const m = u.pathname.match(/^\/v1\/payment_intents\/([^/]+)(\/capture)?$/);
     if (!m || !pis[m[1]]) { res.statusCode = 404; return res.end('{"error":{"message":"No such payment_intent"}}'); }
     const pi = pis[m[1]];
@@ -189,7 +199,7 @@ async function mockStripeHolds(pis) {
 test('card holds: charge the final weighed amount, release the rest; cap at the hold unless overcapture is allowed', async () => {
   const hold = (id, extra = {}) => ({ id, status: 'requires_capture', amount: 2997, amount_capturable: 2997, latest_charge: { payment_method_details: { card: {} } }, ...extra });
   const pis = {
-    pi_less: hold('pi_less'), pi_more: hold('pi_more'),
+    pi_less: hold('pi_less'), pi_more: hold('pi_more', { customer: 'cus_1', payment_method: 'pm_1', currency: 'usd' }),
     pi_over: hold('pi_over', { latest_charge: { payment_method_details: { card: { overcapture: { status: 'available', maximum_amount_capturable: 3600 } } } } }),
     pi_gone: hold('pi_gone', { status: 'canceled' }),
   };
@@ -235,7 +245,23 @@ test('card holds: charge the final weighed amount, release the rest; cap at the 
     r = await capture(by.MORE);
     assert.equal(stripe.captures.find((c) => c.id === 'pi_more').amount, 2997);
     assert.equal(r.data.weigh.pay_state, 'owes');
-    assert.equal(r.data.weigh.outstanding_cents, Math.round(3.3 * 999) - 2997);
+    const rest = Math.round(3.3 * 999) - 2997;
+    assert.equal(r.data.weigh.outstanding_cents, rest);
+    // ...then charge the rest straight to the same saved card — no payment link, no customer approval.
+    r = await req(`/api/admin/orders/${by.MORE.id}/settle`, 'POST', { action: 'charge_card' });
+    assert.equal(r.status, 200, JSON.stringify(r.data));
+    const extra = stripe.captures.find((c) => c.id === 'new');
+    assert.deepEqual([extra.amount, extra.customer, extra.payment_method, extra.off_session], [rest, 'cus_1', 'pm_1', 'true']);
+    assert.equal(r.data.weigh.outstanding_cents, 0);
+    assert.equal(r.data.weigh.pay_state, 'paid');
+
+    // A card that wasn't saved can't be charged again: clear message, nothing charged.
+    await weigh(by.LESS, 3.2);
+    r = await req(`/api/admin/orders/${by.LESS.id}/settle`, 'POST', { action: 'charge_card' });
+    assert.equal(r.status, 502);
+    assert.match(r.data.error, /wasn't saved/);
+    r = await req(`/api/admin/orders/${by.LESS.id}/settle`, 'POST', { action: 'charged_manually' });
+    assert.equal(r.data.weigh.outstanding_cents, 0, '"Charged in Stripe" records it');
 
     // Weighed more, overcapture available on this card: charge the full final amount.
     await weigh(by.OVER, 3.3);

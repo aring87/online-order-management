@@ -551,6 +551,22 @@ function createApp(db, {
       } else if (action === 'refunded_manually') {
         if (owed >= 0) return fail('Nothing to refund.');
         add('refund', -owed, { note: 'Refunded outside the program' });
+      } else if (action === 'charge_card' || action === 'charged_manually') {
+        // Charge the extra straight to the card the customer paid with (no customer approval needed).
+        if (owed <= 0) return fail('Nothing extra to charge.');
+        if (action === 'charged_manually') {
+          add('charge', owed, { note: 'Charged in Stripe / shop dashboard' });
+        } else if (stripe.status.enabled && /^pi_/.test(order.order_ref || '')) {
+          const r = await stripe.chargeSameCard({ paymentIntentId: order.order_ref, amountCents: owed, orderId: id,
+            idempotencyKey: `weight-card-${id}-${n}` });
+          add('charge', owed, { stripe_id: r.id, note: 'Charged to the same card' });
+        } else if (demo && order.weigh.paid_online) {
+          add('charge', owed, { demo: true, stripe_id: `pi_demo_${crypto.randomBytes(6).toString('hex')}`, note: 'DEMO charge to the same card (no money moved)' });
+        } else {
+          return fail(order.weigh.paid_online
+            ? 'This card can\'t be charged from here. Charge it in your Stripe or shop dashboard, then click "Charged in Stripe".'
+            : 'This order wasn\'t paid by card online. Collect the difference at pickup.');
+        }
       } else if (action === 'charge_link') {
         if (owed <= 0) return fail('Nothing extra to charge.');
         if (order.weigh.pending_link) return res.json(getOrderWithItems(db, id));
