@@ -564,3 +564,13 @@ button.install.primary-h:hover { background: #f4efe9; }
 .board-new.hidden { display: none; }
 .mini-ribbon { background: #e8a317; color: #2b2420; font-weight: 800; font-size: .7rem; padding: 1px 6px; border-radius: 4px; letter-spacing: .06em; }
 .tabs .count + .count { margin-left: 4px; }
+
+/* Day buttons on the Pickup slots screen */
+.day-strip { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0 10px; margin-bottom: 4px; }
+.day-chip { flex: 0 0 auto; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; background: #fff; color: var(--text); border: 1px solid var(--border); border-radius: 10px; padding: 8px 14px; font-weight: 600; min-width: 110px; }
+.day-chip:hover { background: #fbf3ef; }
+.day-chip .dc-count { font-size: .8rem; font-weight: 500; color: var(--muted); }
+.day-chip.has .dc-count { color: #22663a; font-weight: 700; }
+.day-chip.closed { opacity: .55; }
+.day-chip.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+.day-chip.active .dc-count { color: rgba(255,255,255,.9); }

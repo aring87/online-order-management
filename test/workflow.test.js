@@ -294,3 +294,15 @@ test('closed Mondays and Sunday pickups only until 3 PM', () => withServer(async
   assert.equal(adminMon.closed, true);
   assert.equal(adminMon.slots[0].orders.length, 1, 'a staff order on a closed day still shows');
 }));
+
+test('slot day buttons: order counts per day, closed days marked', () => withServer(async (req) => {
+  const mk = (date) => req('/api/admin/orders', { method: 'POST', body: { name: 'X', pickup_date: date, pickup_time: '11:00', items: [{ name: 'Bacon', quantity: 1 }] } });
+  await mk('2026-12-01'); await mk('2026-12-01'); await mk('2026-12-03');
+  const { data } = await req('/api/admin/slots/days?from=2026-11-29&days=7');
+  assert.equal(data.length, 7);
+  const by = Object.fromEntries(data.map((d) => [d.date, d]));
+  assert.equal(by['2026-12-01'].count, 2);
+  assert.equal(by['2026-12-03'].count, 1);
+  assert.equal(by['2026-11-30'].closed, true, 'Monday closed');
+  assert.equal(by['2026-11-29'].closed, false);
+}));

@@ -510,6 +510,7 @@ const shiftDay = (iso, n) => new Date(Date.parse(iso + 'T12:00:00') + n * 864e5)
 
 async function loadSlots() {
   const date = $('#sl-date').value || todayISO();
+  loadSlotDays(date).catch(() => {});
   const d = await api(`/api/admin/slots?date=${date}`);
   const t = todayISO();
   const rel = date === t ? 'Today · ' : date === shiftDay(t, 1) ? 'Tomorrow · ' : '';
@@ -543,6 +544,22 @@ for (const [id, fn] of [['#sl-prev', () => shiftDay($('#sl-date').value || today
   $(id).addEventListener('click', () => { $('#sl-date').value = fn(); loadSlots().catch(() => {}); });
 }
 $('#sl-date').addEventListener('change', () => loadSlots().catch(() => {}));
+
+// Day buttons with order counts (today + the next 6 days), so busy days are easy to find.
+async function loadSlotDays(selected) {
+  const t = todayISO();
+  const days = await api(`/api/admin/slots/days?from=${t}&days=7`);
+  $('#sl-days').innerHTML = days.map((d) => {
+    const label = d.date === t ? 'Today' : d.date === shiftDay(t, 1) ? 'Tomorrow'
+      : new Date(d.date + 'T00:00').toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+    return `<button type="button" class="day-chip ${d.date === selected ? 'active' : ''} ${d.closed ? 'closed' : ''} ${d.count ? 'has' : ''}" data-day="${d.date}">
+      <span class="dc-label">${label}</span><span class="dc-count">${d.closed && !d.count ? 'Closed' : `${d.count} order${d.count === 1 ? '' : 's'}`}</span></button>`;
+  }).join('');
+}
+$('#sl-days').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-day]');
+  if (b) { $('#sl-date').value = b.dataset.day; loadSlots().catch(() => {}); }
+});
 
 // ================= Item totals (prep list & sales) =================
 const tPrefs = (() => { try { return JSON.parse(localStorage.getItem('totals-view') || '{}'); } catch { return {}; } })();

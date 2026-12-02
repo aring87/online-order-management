@@ -11,7 +11,7 @@ const { createStripe } = require('./stripe');
 const { createEcwid } = require('./ecwid');
 const { itemTotals } = require('./reports');
 const { setActualWeight } = require('./weigh');
-const { slotsFor, slotCount, configure: configureSlots, assignSlotNumber, backfillSlotNumbers, pickupProblem } = require('./slots');
+const { slotsFor, slotCount, configure: configureSlots, assignSlotNumber, backfillSlotNumbers, pickupProblem, hoursOn } = require('./slots');
 
 // The shop's week (Sunday first): closed Monday, Sunday until 3 PM, otherwise the general hours.
 const DEFAULT_DAYS = [{ open: '10:00', close: '15:00' }, null, {}, {}, {}, {}, {}];
@@ -356,6 +356,23 @@ function createApp(db, {
   // ?show=open|all|<status>  &from=YYYY-MM-DD&to=YYYY-MM-DD (pickup date)  &nodate=1 (only orders without a date)
   // &source=online|manual|import  &q=search
   // Pickup slots with their orders, for the Slots screen.
+  // Order counts for the next few days, for the day buttons on the Pickup slots screen.
+  app.get('/api/admin/slots/days', (req, res) => {
+    const from = /^\d{4}-\d{2}-\d{2}$/.test(req.query.from) ? req.query.from : null;
+    if (!from) return res.status(400).json({ error: 'from=YYYY-MM-DD required' });
+    const days = Math.min(Math.max(Number(req.query.days) || 7, 1), 31);
+    const counts = new Map(db.prepare(`
+      SELECT pickup_date AS d, COUNT(*) AS n FROM orders
+      WHERE pickup_date >= ? AND pickup_date <= date(?, '+' || ? || ' days') AND status != 'cancelled'
+      GROUP BY pickup_date`).all(from, from, days - 1).map((r) => [r.d, r.n]));
+    const out = [];
+    for (let i = 0; i < days; i++) {
+      const d = new Date(Date.parse(`${from}T12:00:00Z`) + i * 864e5).toISOString().slice(0, 10);
+      out.push({ date: d, count: counts.get(d) || 0, closed: !hoursOn(d, pickupHours) });
+    }
+    res.json(out);
+  });
+
   app.get('/api/admin/slots', (req, res) => {
     const date = /^\d{4}-\d{2}-\d{2}$/.test(req.query.date) ? req.query.date : null;
     if (!date) return res.status(400).json({ error: 'date=YYYY-MM-DD required' });
