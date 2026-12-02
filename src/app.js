@@ -494,7 +494,7 @@ function createApp(db, {
   });
 
   // action: refund | charge_link | collected | waive | refunded_manually | mark_paid (adjustment_id)
-  app.post('/api/admin/orders/:id/settle', async (req, res) => {
+  const settleHandler = async (req, res) => {
     const id = Number(req.params.id);
     const order = getOrderWithItems(db, id);
     if (!order) return res.status(404).json({ error: 'Order not found' });
@@ -597,6 +597,49 @@ function createApp(db, {
     }
     changed('order', { id });
     res.json(getOrderWithItems(db, id));
+  };
+  app.post('/api/admin/orders/:id/settle', settleHandler);
+
+  // Run a settle action from inside the program (same code as the buttons).
+  async function settleNow(id, action) {
+    const out = { status: 200, body: null };
+    const res = { status(c) { out.status = c; return this; }, json(b) { out.body = b; return this; } };
+    await settleHandler({ params: { id: String(id) }, body: { action } }, res);
+    return out;
+  }
+
+  // Charge the card automatically when an order is marked Ready (or picked up):
+  //  • card on hold → charge the final weighed amount (the rest of the hold is released)
+  //  • weighed more than was paid → charge the extra to the same card
+  // Refunds are never automatic. A weighed total far above the estimate (likely a typo) is not charged.
+  async function autoCharge(id, { force = false } = {}) {
+    const setErr = (m) => db.prepare('UPDATE orders SET charge_error = ? WHERE id = ?').run(m, id);
+    let w = getOrderWithItems(db, id).weigh;
+    if (!(w.on_hold || (w.paid_online && w.outstanding_cents > 0))) { setErr(null); return; }
+    if (!force && w.actual_cents > w.estimated_cents * 1.5 && w.actual_cents - w.estimated_cents > 2000) {
+      setErr(`Not charged: the weighed total (${(w.actual_cents / 100).toFixed(2)}) is much higher than the estimate `
+        + `(${(w.estimated_cents / 100).toFixed(2)}). Check the weights, then click "Charge now".`);
+      return;
+    }
+    if (w.on_hold) {
+      const r = await settleNow(id, 'capture');
+      if (r.status !== 200) { setErr(r.body?.error || 'The card could not be charged.'); return; }
+      w = getOrderWithItems(db, id).weigh;
+    }
+    if (w.paid_online && w.outstanding_cents > 0) {
+      const r = await settleNow(id, 'charge_card');
+      if (r.status !== 200) { setErr(r.body?.error || 'The extra could not be charged to the card.'); return; }
+    }
+    setErr(null);
+  }
+
+  // "Charge now" after fixing weights or a failed automatic charge.
+  app.post('/api/admin/orders/:id/charge-now', async (req, res) => {
+    const id = Number(req.params.id);
+    if (!getOrderWithItems(db, id)) return res.status(404).json({ error: 'Order not found' });
+    await autoCharge(id, { force: true });
+    changed('order', { id });
+    res.json(getOrderWithItems(db, id));
   });
 
   // ---------- Online orders ----------
@@ -688,7 +731,7 @@ function createApp(db, {
       .send(csv);
   });
 
-  app.patch('/api/admin/orders/:id', (req, res) => {
+  app.patch('/api/admin/orders/:id', async (req, res) => {
     const { status } = req.body || {};
     if (!STATUSES.includes(status)) return res.status(400).json({ error: 'Invalid status' });
     const result = db.prepare('UPDATE orders SET status = ? WHERE id = ?').run(status, Number(req.params.id));
@@ -696,6 +739,8 @@ function createApp(db, {
     // Cancelling frees the pickup number; un-cancelling gives it one again.
     const cur = db.prepare('SELECT slot_number FROM orders WHERE id = ?').get(Number(req.params.id));
     if (status === 'cancelled' || cur.slot_number == null) assignSlotNumber(db, Number(req.params.id));
+    // Ready / picked up = weighed and packed: charge the card automatically (refunds stay a button).
+    if (status === 'ready' || status === 'picked_up') await autoCharge(Number(req.params.id));
     changed('order', { id: Number(req.params.id) });
     res.json(getOrderWithItems(db, Number(req.params.id)));
   });

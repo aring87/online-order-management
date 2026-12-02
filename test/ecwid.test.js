@@ -277,3 +277,62 @@ test('card holds: charge the final weighed amount, release the rest; cap at the 
     assert.equal(gone.weigh.pay_state, 'pay_at_pickup');
   } finally { server.closeAllConnections(); server.close(); stripe.close(); }
 });
+
+test('marking an order Ready charges the card automatically; refunds stay a button; big jumps are held back', async () => {
+  const hold = (id, extra = {}) => ({ id, status: 'requires_capture', amount: 2997, amount_capturable: 2997, currency: 'usd',
+    customer: 'cus_9', payment_method: 'pm_9', latest_charge: { payment_method_details: { card: {} } }, ...extra });
+  const pis = { pi_a: hold('pi_a'), pi_b: hold('pi_b'), pi_t: hold('pi_t'), pi_paid: { id: 'pi_paid', status: 'succeeded', amount_received: 2997 } };
+  const stripe = await mockStripeHolds(pis);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'auto-'));
+  const file = path.join(dir, 'ecwid-demo-orders.json');
+  const mk = (id, pi, status = 'AUTHORIZED') => ecwidOrder({ id, orderNumber: null, paymentStatus: status, externalTransactionId: pi,
+    email: `${id}@example.com`, billingPerson: { name: `Cust ${id}`, phone: `555-010-${String(id.charCodeAt(0)).padStart(4, '0')}` },
+    items: [{ name: 'Brisket', quantity: 1, price: 29.97, selectedOptions: [{ name: 'Amount per package', type: 'CHOICE', value: '3lbs' }] }] });
+  fs.writeFileSync(file, JSON.stringify([mk('A', 'pi_a'), mk('B', 'pi_b'), mk('T', 'pi_t'), mk('P', 'pi_paid', 'PAID')]));
+  const db = openDb(':memory:');
+  const server = createApp(db, { adminPassword: null, ecwid: { demoFile: file }, stripe: { secretKey: 'rk_test', apiBase: stripe.base } }).listen(0, '127.0.0.1');
+  await new Promise((r) => server.once('listening', r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const req = async (p, method = 'GET', body) => {
+    const res = await fetch(base + p, { method, headers: { 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) });
+    return { status: res.status, data: await res.json().catch(() => null) };
+  };
+  try {
+    await req('/api/admin/ecwid/sync', 'POST');
+    const by = Object.fromEntries((await req('/api/admin/orders/browse?show=all')).data.map((o) => [o.customer_name.split(' ')[1], o]));
+    const weigh = (o, lb) => req(`/api/admin/items/${o.items[0].id}/weight`, 'PATCH', { actual: lb });
+    const ready = (o) => req(`/api/admin/orders/${o.id}`, 'PATCH', { status: 'ready' });
+
+    // Hold, weighed less → Ready charges just the final amount.
+    await weigh(by.A, 2.8);
+    assert.equal(stripe.captures.length, 0, 'typing a weight charges nothing');
+    let r = await ready(by.A);
+    assert.equal(stripe.captures.find((c) => c.id === 'pi_a').amount, Math.round(2.8 * 999));
+    assert.equal(r.data.weigh.pay_state, 'paid');
+    assert.equal(r.data.charge_error, null);
+
+    // Hold, weighed more → Ready charges the hold, then the extra to the same saved card.
+    await weigh(by.B, 3.3);
+    r = await ready(by.B);
+    assert.equal(stripe.captures.find((c) => c.id === 'pi_b').amount, 2997);
+    assert.equal(stripe.captures.find((c) => c.id === 'new').amount, Math.round(3.3 * 999) - 2997);
+    assert.equal(r.data.weigh.outstanding_cents, 0);
+
+    // Already charged, weighed less → Ready does NOT refund; it waits for the Refund button.
+    await weigh(by.P, 2.5);
+    const before = stripe.captures.length;
+    r = await ready(by.P);
+    assert.equal(r.data.weigh.pay_state, 'refund_due');
+    assert.equal(stripe.captures.length, before);
+
+    // Likely typo (30 lb instead of 3.0) → not charged; "Charge now" after fixing the weight.
+    await weigh(by.T, 30);
+    r = await ready(by.T);
+    assert.match(r.data.charge_error, /much higher than the estimate/);
+    assert.equal(stripe.captures.some((c) => c.id === 'pi_t'), false);
+    await weigh(by.T, 3.1);
+    r = await req(`/api/admin/orders/${by.T.id}/charge-now`, 'POST');
+    assert.equal(r.data.charge_error, null);
+    assert.ok(stripe.captures.some((c) => c.id === 'pi_t'));
+  } finally { server.closeAllConnections(); server.close(); stripe.close(); }
+});

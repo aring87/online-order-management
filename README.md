@@ -197,6 +197,19 @@ Every order shows a payment label on tickets, order lists, slots and the custome
 
 On the **customer page**, each order has a **Payment** box: order total, weighed total, paid online, extra charged to the card, paid at the counter, refunded, and **received so far**, with the date of each refund or payment. The customer's totals at the top show **Total spent**, **Paid so far**, and anything **Still to pay** or **Refund due**.
 
+## Automatic card charges when an order is Ready
+
+Typing a weight never charges anything. When staff mark an order **Ready ✓** (weighed and packed), the program charges the card automatically:
+- **💳 Card on hold:** charges the final weighed amount, and the rest of the hold is released to the customer.
+- **Weighed more than was paid:** charges the extra to the same card the customer paid with.
+- **Weighed less:** never automatic. The ticket shows **↩ Refund $X**, the only payment button.
+- **Pay at pickup:** charged at the counter as usual (**💵 Paid at pickup**).
+
+**Safety checks:**
+- **Unweighed items:** marking Ready with items not yet weighed asks first, because the estimate would be charged.
+- **Likely typos:** if the weighed total is far above the estimate (over 50% and more than $20, e.g. "30" typed instead of "3.0"), nothing is charged. The ticket says to check the weights, then click **💳 Charge now**.
+- **Failed charges:** if a charge fails (card not saved at checkout, the bank wants the customer's approval, or the hold expired), the ticket shows why, with **Charge now**, **Charged in Stripe**, **Collected at pickup** and **Waive**.
+
 ## Weighed pricing: refunds and extra charges
 
 Customers pay for an **estimated weight**. Once each by-the-pound item is cut, type its **actual weight** into the ⚖ box under the item on the **prep board** ticket. The program reprices it at the same price per lb (4.25 lb of ribeye at $24.99/lb = $106.21) and shows the difference for the whole order:

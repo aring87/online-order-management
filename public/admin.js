@@ -1060,19 +1060,20 @@ function weighBar(o, { detail = false } = {}) {
     link: `<div class="wb-line wb-owe">Waiting for the customer to pay <b>${w.pending_link && money(w.pending_link.amount_cents)}</b>${w.pending_link?.demo ? ' (DEMO)' : ''}</div>
       <div class="wb-btns"><button type="button" class="small secondary" data-copy="${esc(w.pending_link?.url || '')}">📋 Copy payment link</button>
       <button type="button" class="small secondary" data-settle="mark_paid" data-adj="${w.pending_link?.id}" data-order="${o.id}">✓ Paid</button></div>`,
-    owes: `<div class="wb-line wb-owe">Customer owes <b>${amt}</b> more</div>
-      <div class="wb-btns">${w.paid_online ? `${btn('charge_card', `💳 Charge card ${amt}`)}${btn('charged_manually', 'Charged in Stripe', 'small secondary')}` : ''}${btn('collected', 'Collected at pickup', 'small secondary')}${btn('waive', 'Waive', 'small link')}</div>`,
+    owes: w.paid_online
+      ? `<div class="wb-line wb-owe">Customer owes <b>${amt}</b> more</div>
+         <div class="wb-note">💳 Charged to their card automatically when you mark the order <b>Ready</b>.</div>`
+      : `<div class="wb-line wb-owe">Customer owes <b>${amt}</b> more</div>
+         <div class="wb-btns">${btn('collected', 'Collected at pickup', 'small secondary')}${btn('waive', 'Waive', 'small link')}</div>`,
     on_hold: (() => {
       const charge = Math.min(w.actual_cents, w.hold_cents);
       const by = w.hold_charge_by ? ` · charge by ${day(w.hold_charge_by)}` : '';
-      const note = !weighed ? 'Weigh the items, then charge the final amount. Nothing is charged until you do.'
+      const note = !weighed ? 'Weigh the items first. Nothing is charged until the order is Ready.'
         : w.actual_cents <= w.hold_cents
           ? `Final ${money(w.actual_cents)} — the other ${money(w.hold_cents - w.actual_cents)} is released to the customer automatically.`
-          : `Final ${money(w.actual_cents)} is ${money(w.actual_cents - w.hold_cents)} more than the hold. Charging takes the hold (more only if this card allows it); then charge the rest to the card.`;
+          : `Final ${money(w.actual_cents)} is ${money(w.actual_cents - w.hold_cents)} more than the hold — the hold is charged, then the extra to the same card.`;
       return `<div class="wb-line wb-hold">💳 Card on hold: <b>${money(w.hold_cents)}</b>${by}</div>
-        <div class="wb-note">${note}</div>
-        <div class="wb-btns"><button type="button" class="small" data-settle="capture" data-order="${o.id}" data-amt="${money(charge)}">✓ Charge final ${money(weighed ? charge : w.hold_cents)}</button>
-        <button type="button" class="small secondary" data-settle="captured_manually" data-order="${o.id}" data-amt="${money(charge)}">Charged in Stripe</button></div>`;
+        <div class="wb-note">${note}<br>💳 The final ${money(weighed ? Math.max(charge, w.actual_cents) : w.hold_cents)} is charged automatically when you mark the order <b>Ready</b>.</div>`;
     })(),
     pay_at_pickup: `<div class="wb-line wb-due">💵 Due at pickup: <b>${amt}</b>${weighed ? '' : ' <span class="muted">(estimate — weigh to get the final price)</span>'}</div>
       <div class="wb-btns">${btn('collected', `💵 Paid at pickup ${amt}`)}</div>`,
@@ -1082,12 +1083,17 @@ function weighBar(o, { detail = false } = {}) {
     paid_in_store: '<div class="wb-line wb-ok">✓ Paid in store</div>',
     settled: '<div class="wb-line wb-ok">✓ Settled</div>',
   }[state] || '';
+  // An automatic charge at "Ready" didn't go through: say why, and offer the fallbacks.
+  const err = o.charge_error ? `<div class="charge-error">⚠ ${esc(o.charge_error)}</div>
+    <div class="wb-btns"><button type="button" class="small" data-charge-now="${o.id}">💳 Charge now</button>
+    ${btn(w.on_hold ? 'captured_manually' : 'charged_manually', 'Charged in Stripe', 'small secondary')}
+    ${w.on_hold ? '' : `${btn('collected', 'Collected at pickup', 'small secondary')}${btn('waive', 'Waive', 'small link')}`}</div>` : '';
   const hist = w.adjustments.filter((a) => a.status === 'done').map((a) => `<li>${{
     refund: `↩ Refunded ${money(a.amount_cents)}`,
     charge: a.url ? `💳 Paid ${money(a.amount_cents)} by link` : `💳 Charged ${money(a.amount_cents)} extra to the card`,
     collected: `💵 Collected ${money(a.amount_cents)} at the counter`, waive: `Waived ${money(a.amount_cents)}` }[a.kind]}${a.demo ? ' (DEMO)' : ''}
     <span class="muted">${when(a.created_at)}</span></li>`).join('');
-  return `<div class="weigh-bar ${detail ? 'pay-detail' : ''}">${detail ? '<div class="pay-title">Payment</div>' : ''}${head}${body}${hist ? `<ul class="wb-hist">${hist}</ul>` : ''}</div>`;
+  return `<div class="weigh-bar ${detail ? 'pay-detail' : ''}">${detail ? '<div class="pay-title">Payment</div>' : ''}${head}${err || body}${hist ? `<ul class="wb-hist">${hist}</ul>` : ''}</div>`;
 }
 
 function ticketCard(o, { online = false } = {}) {
@@ -1185,11 +1191,15 @@ document.addEventListener('click', async (e) => {
   if (adv) {
     const o = boardOrders.find((x) => String(x.id) === adv.dataset.advance);
     const unpacked = o ? o.items.filter((i) => !i.packed).length : 0;
+    const unweighed = o ? o.items.filter((i) => i.unit === 'lb' && i.actual_quantity == null).length : 0;
+    const charges = o && (o.weigh?.on_hold || o.weigh?.paid_online);
+    if (adv.dataset.to === 'ready' && charges && unweighed && !confirm(`${unweighed} item(s) on order ${pickupNo(o)} aren't weighed yet, so the estimated price will be charged. Mark it ready anyway?`)) return;
     if (adv.dataset.to === 'ready' && unpacked && !confirm(`${unpacked} item(s) on order ${pickupNo(o || { id: adv.dataset.advance })} aren't ticked yet. Mark it ready anyway?`)) return;
     adv.disabled = true;
     try {
-      await api(`/api/admin/orders/${adv.dataset.advance}`, jsonOpts('PATCH', { status: adv.dataset.to }));
+      const res = await api(`/api/admin/orders/${adv.dataset.advance}`, jsonOpts('PATCH', { status: adv.dataset.to }));
       await loadBoard();
+      if (res.charge_error) alert(`Order ${pickupNo(res)}: ${res.charge_error}`);
       refreshCounts();
     } catch (err) { if (!(err instanceof AuthError)) alert(err.message); adv.disabled = false; }
   }
@@ -1300,6 +1310,14 @@ document.addEventListener('click', async (e) => {
   if (copy) {
     try { await navigator.clipboard.writeText(copy.dataset.copy); copy.textContent = '✓ Copied — text or email it'; }
     catch { prompt('Copy this payment link and send it to the customer:', copy.dataset.copy); }
+    return;
+  }
+  const now = e.target.closest('[data-charge-now]');
+  if (now) {
+    if (!confirm('Charge the customer\'s card now for the weighed amount?')) return;
+    now.disabled = true;
+    try { updateOrderEverywhere(await api(`/api/admin/orders/${now.dataset.chargeNow}/charge-now`, { method: 'POST' })); }
+    catch (err) { if (!(err instanceof AuthError)) alert(err.message); now.disabled = false; }
     return;
   }
   const b = e.target.closest('[data-settle]');
