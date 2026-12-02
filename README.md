@@ -54,6 +54,11 @@ The program opens straight to the orders. There's no login screen while no passw
 
 Double-click **`start-windows.bat`** (Windows) or **`start-mac.command`** (Mac). Keep the black window open while you use the program; closing it stops the program. On a Mac, the first time, right-click `start-mac.command` and choose **Open**.
 
+**On a Mac:**
+- **Starting the program:** double-click `start-mac.command`. Keep its Terminal window open while using the program.
+- **Demos:** double-click `demo-ecwid-orders.command`, `demo-stripe-orders.command` or `demo-online-orders.command`. The first time, right-click → **Open**.
+- **Desktop icon and start-automatically:** the one-time installer (`install-windows.bat`) is Windows-only. On a Mac, drag `start-mac.command` to the Dock, or make an alias of it on the desktop.
+
 ## Half-hour pickup slots
 
 Customers, and staff entering phone orders, pick a **half-hour pickup slot**, such as "10:30 AM – 11:00 AM", from a list within opening hours. Orders are then organized by slot:

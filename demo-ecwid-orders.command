@@ -1,0 +1,13 @@
+#!/bin/bash
+# Double-click on a Mac to run the demo. (First time: right-click → Open.)
+cd "$(dirname "$0")" || exit 1
+echo ""
+echo "  DEMO: this pretends to be the website store (My e-Shop) receiving orders."
+echo "  The orders are FAKE. Open the program first, then watch the Prep board."
+echo ""
+if ! command -v node >/dev/null 2>&1; then
+  echo "  Node.js is not installed. Download the LTS version from https://nodejs.org"
+  read -r -p "Press Enter to close."; exit 1
+fi
+node scripts/demo-ecwid-orders.js "$@"
+read -r -p "Press Enter to close."
