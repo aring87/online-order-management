@@ -56,6 +56,8 @@ function paid(o) {
   return label ? `<span class="badge pay-${label[1]}" title="${label[2]}">${label[0]}</span>` : '';
 }
 const qty = (it) => it.unit === 'lb' ? `${it.quantity} lb` : `${it.quantity}`;
+// Priced at the scale: sold by the pound, or with no price yet (a holiday prime rib by the rib, a turkey by size).
+const byScale = (it) => it.unit === 'lb' || !it.unit_price_cents;
 const todayISO = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
 const SOURCES = { online: 'Online', manual: 'Entered by staff', import: 'Imported from Excel' };
 const clock = (t) => { if (!t) return ''; const [h, m] = t.split(':').map(Number); return new Date(2000, 0, 1, h, m).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); };
@@ -1052,6 +1054,10 @@ async function startNewOrder(customerId) {
   $('#n-items').innerHTML = '';
   $('#n-address-field').classList.add('hidden');
   addItemRow();
+  heLines = [];
+  renderHeLines();
+  try { $('#n-by').value = localStorage.getItem('taken-by') || ''; } catch { /* ignore */ }
+  setupHoliday().catch(() => {});
   try {
     if (!products.length) products = await api('/api/products');
     $('#product-names').innerHTML = products.map((p) => `<option value="${esc(p.name)}"></option>`).join('');
@@ -1156,14 +1162,132 @@ function updateNewTotal() {
     it.tr.querySelector('.i-total').textContent = money(line);
     if (it.name) total += line;
   }
-  $('#n-total').textContent = money(total);
+  for (const it of heItems()) total += it.quantity * it.unit_price_cents;
+  const scale = heLines.some((l) => !hePrice(l));
+  $('#n-total').textContent = `${money(total)}${scale ? ' + scale prices' : ''}`;
 }
+
+// ================= Holiday items (phone orders) =================
+// The holiday sheets as a menu: tap Prime Rib, then 5 (ribs) and Crack & tie; tap a pickup day.
+let holidayMenuData = null;
+let heLines = [];      // { id, m: menu item, qty, picks: { field: value }, note, tried }
+let heSeq = 0;
+const YESNO = [{ v: 'Yes' }, { v: 'No' }];
+const hePrice = (l) => {
+  for (const f of l.m.fields || []) {
+    const c = (f.choices || []).find((x) => x.v === l.picks[f.key]);
+    if (c?.price != null) return c.price;
+  }
+  return l.m.price || 0;
+};
+const heMissingField = (l) => (l.m.fields || []).find((f) => f.required && !l.picks[f.key]);
+function heItems() {
+  return heLines.map((l) => ({
+    name: l.m.name, quantity: l.qty, unit: 'each', unit_price_cents: hePrice(l), cut_instructions: '',
+    options: [
+      ...(l.m.fields || []).filter((f) => l.picks[f.key]).map((f) => (f.kind === 'yesno'
+        ? { label: f.label, value: l.picks[f.key], kind: l.picks[f.key] === 'Yes' ? 'yes' : 'no' }
+        : { label: f.label, value: String(l.picks[f.key]), kind: 'choice' })),
+      ...(l.note.trim() ? [{ label: 'Special requests', value: l.note.trim(), kind: 'note' }] : []),
+    ],
+  }));
+}
+async function setupHoliday() {
+  if (!holidayMenuData) holidayMenuData = await api('/api/admin/holiday-menu');
+  const hols = await api('/api/admin/holidays');
+  // The holiday coming up (or on now): its pickup days become buttons.
+  const today = todayISO();
+  const h = hols.find((x) => x.to >= today && x.from <= addDays(45));
+  $('#n-holiday').classList.toggle('hidden', !h);
+  if (!h) return;
+  $('#he-title').textContent = `${h.name} items`;
+  const days = [];
+  for (let d = h.from < today ? today : h.from; d <= h.to; d = shiftDay(d, 1)) days.push(d);
+  $('#he-days').innerHTML = `<span class="lbl">Pickup day</span>${days.map((d) => `<button type="button" class="he-day" data-he-day="${d}">${
+    esc(new Date(d + 'T00:00').toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }))}</button>`).join('')}`;
+  const cats = [...new Set(holidayMenuData.map((m) => m.category))];
+  $('#he-menu').innerHTML = cats.map((c) => `<div class="he-cat"><span class="he-cat-name">${esc(c)}</span>${
+    holidayMenuData.filter((m) => m.category === c).map((m) => `<button type="button" class="he-item" data-he-add="${m.key}">${esc(m.name)}</button>`).join('')}</div>`).join('');
+  markHeDay();
+}
+const markHeDay = () => document.querySelectorAll('[data-he-day]').forEach((b) => b.classList.toggle('on', b.dataset.heDay === $('#n-pickup').value));
+function heLineHtml(l) {
+  const price = hePrice(l);
+  const priceTxt = price ? `${money(price)}${l.qty > 1 ? ` × ${l.qty} = ${money(price * l.qty)}` : ''}` : 'priced at the scale';
+  return `<div class="he-line" data-line="${l.id}">
+    <div class="he-lhead"><b>${esc(l.m.name)}</b><span class="muted he-price">${priceTxt}</span>
+      <span class="he-qty"><button type="button" data-he-q="-1" aria-label="One less">−</button><b>${l.qty}</b><button type="button" data-he-q="1" aria-label="One more">＋</button></span>
+      <button type="button" class="link danger" data-he-remove aria-label="Remove ${esc(l.m.name)}">✕</button></div>
+    ${(l.m.fields || []).map((f) => {
+      const other = f.kind === 'count' && l.picks[f.key] && !f.choices.some((c) => c.v === l.picks[f.key]) ? l.picks[f.key] : '';
+      return `<div class="he-field ${l.tried && f.required && !l.picks[f.key] ? 'missing' : ''}"><span class="he-flabel">${esc(f.label)}</span>${
+        (f.kind === 'yesno' ? YESNO : f.choices).map((c) => `<button type="button" class="he-chip ${l.picks[f.key] === c.v ? 'on' : ''}" data-he-field="${f.key}" data-he-val="${esc(c.v)}">${esc(c.v)}</button>`).join('')}${
+        f.kind === 'count' ? `<input type="number" class="he-other" min="1" step="1" data-he-other="${f.key}" placeholder="other" value="${esc(other)}" aria-label="${esc(f.label)}: another number">` : ''}</div>`;
+    }).join('')}
+    <input class="he-note" data-he-note placeholder="Note for this item (optional)" value="${esc(l.note)}" aria-label="Note for ${esc(l.m.name)}">
+  </div>`;
+}
+function renderHeLines() {
+  $('#he-lines').innerHTML = heLines.map(heLineHtml).join('');
+  $('#n-items-title').textContent = heLines.length ? 'Other items' : 'Items';
+  updateNewTotal();
+}
+const heLineOf = (el) => heLines.find((l) => String(l.id) === el.closest('[data-line]')?.dataset.line);
+$('#n-holiday').addEventListener('click', (e) => {
+  const day = e.target.closest('[data-he-day]');
+  if (day) {
+    $('#n-pickup').value = day.dataset.heDay;
+    markHeDay();
+    refreshNewOrderSlots();
+    return;
+  }
+  const add = e.target.closest('[data-he-add]');
+  if (add) {
+    const m = holidayMenuData.find((x) => x.key === add.dataset.heAdd);
+    heLines.push({ id: ++heSeq, m, qty: 1, picks: {}, note: '', tried: false });
+    renderHeLines();
+    $('#he-lines').lastElementChild?.scrollIntoView({ block: 'nearest' });
+    return;
+  }
+  const l = heLineOf(e.target);
+  if (!l) return;
+  const chip = e.target.closest('[data-he-field]');
+  if (chip) {
+    const f = chip.dataset.heField;
+    l.picks[f] = l.picks[f] === chip.dataset.heVal ? undefined : chip.dataset.heVal;   // tap again to undo
+  } else if (e.target.closest('[data-he-q]')) {
+    l.qty = Math.max(1, Math.min(99, l.qty + Number(e.target.closest('[data-he-q]').dataset.heQ)));
+  } else if (e.target.closest('[data-he-remove]')) {
+    heLines = heLines.filter((x) => x !== l);
+  } else return;
+  renderHeLines();
+});
+$('#n-holiday').addEventListener('input', (e) => {
+  const l = heLineOf(e.target);
+  if (!l) return;
+  if (e.target.matches('[data-he-note]')) l.note = e.target.value;
+  if (e.target.matches('[data-he-other]')) {
+    const n = Math.round(Number(e.target.value));
+    l.picks[e.target.dataset.heOther] = n > 0 ? String(n) : undefined;
+    e.target.closest('.he-field').querySelectorAll('.he-chip').forEach((b) => b.classList.toggle('on', b.dataset.heVal === l.picks[e.target.dataset.heOther]));
+  }
+});
+$('#n-pickup').addEventListener('change', markHeDay);
 
 $('#new-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   showError($('#new-error'), '');
-  const items = newOrderItems().filter((it) => it.name).map(({ tr, ...it }) => it);
+  const missing = heLines.find(heMissingField);
+  if (missing) {
+    for (const l of heLines) l.tried = true;
+    renderHeLines();
+    $('#he-lines .he-field.missing')?.scrollIntoView({ block: 'center' });
+    return showError($('#new-error'), `${missing.m.name}: choose the ${heMissingField(missing).label.toLowerCase()}.`);
+  }
+  const items = [...heItems(), ...newOrderItems().filter((it) => it.name).map(({ tr, ...it }) => it)];
   if (!items.length) return showError($('#new-error'), 'Add at least one item.');
+  const by = $('#n-by').value.trim().toUpperCase();
+  try { localStorage.setItem('taken-by', by); } catch { /* ignore */ }
   if (nClosed && !confirm(`The shop is normally closed on ${nClosed}s. Book this pickup anyway?`)) return;
   const slot = nSlots[$('#n-time').value];
   if (slot?.full && !confirm(`The ${slotLabel(slot.start)} slot already has ${slot.count} orders (max ${slot.max}). Add this order anyway?`)) return;
@@ -1174,7 +1298,7 @@ $('#new-form').addEventListener('submit', async (e) => {
       name: $('#n-name').value, phone: $('#n-phone').value, email: $('#n-email').value,
       order_date: $('#n-date').value, pickup_date: $('#n-pickup').value, pickup_time: $('#n-time').value, status: $('#n-status').value,
       fulfillment: $('#n-fulfillment').value, delivery_address: $('#n-address').value, notes: $('#n-notes').value,
-      items,
+      taken_by: by, items,
     }));
     location.hash = `customer/${o.customer_id}`;
   } catch (err) {
@@ -1309,7 +1433,7 @@ function itemLine(it, { checkable = false, weigh = checkable } = {}) {
   return `<li class="${it.packed ? 'packed' : ''}"><label>${box}
     <span class="q">${esc(qty(it))}</span>
     <span class="i">${esc(it.product_name)}${cutOrOptions(it)}</span>
-  </label>${weigh && it.unit === 'lb' ? weighInput(it) : ''}</li>`;
+  </label>${weigh && byScale(it) ? weighInput(it) : ''}</li>`;
 }
 
 // "(+$1.25)" / "(−$2.10)": how far the scale price is from the estimate.
@@ -1323,8 +1447,8 @@ function weighInput(it) {
   const act = it.actual_line_total_cents;
   return `<div class="weigh-row">⚖ $<input type="number" class="w-in" data-weigh="${it.id}" data-est="${it.line_total_cents}" min="0" step="0.01" inputmode="decimal"
       value="${act != null ? (act / 100).toFixed(2) : ''}" placeholder="scale price" aria-label="Price from the scale for ${esc(it.product_name)}">
-    <span class="w-price"><span class="muted">est. ${money(it.line_total_cents)}</span>
-      <span class="w-diff">${act != null ? diffChip(act - it.line_total_cents) : ''}</span></span>
+    <span class="w-price">${it.line_total_cents ? `<span class="muted">est. ${money(it.line_total_cents)}</span>
+      <span class="w-diff">${act != null ? diffChip(act - it.line_total_cents) : ''}</span>` : '<span class="muted">priced at the scale</span>'}</span>
     ${it.actual_quantity != null ? `<span class="muted">(weighed ${it.actual_quantity} lb)</span>` : ''}
   </div>`;
 }
@@ -1422,7 +1546,7 @@ function ticketCard(o, { online = false } = {}) {
         <a href="#customer/${o.customer_id}" class="name">${esc(o.customer_name)}</a>
         ${o.customer_phone ? `<a class="muted" href="tel:${esc(o.customer_phone)}">${esc(o.customer_phone)}</a>` : ''}
       </div>
-      <div class="due ${d.cls}">${esc(d.text)} ${paid(o)}${orderRefTxt(o) ? ` <span class="order-ref">${orderRefTxt(o)}</span>` : ''}</div>
+      <div class="due ${d.cls}">${esc(d.text)} ${paid(o)}${orderRefTxt(o) ? ` <span class="order-ref">${orderRefTxt(o)}</span>` : ''}${o.taken_by ? ` <span class="order-ref" title="Taken by">✎ ${esc(o.taken_by)}</span>` : ''}</div>
     </header>
     ${online ? `<div class="muted small-meta">Ordered ${new Date(o.created_at.replace(' ', 'T') + 'Z').toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })} · ${badge(o.status)}</div>` : ''}
     <ul class="checklist">${o.items.map((it) => itemLine(it, { checkable: !online, weigh: !online && (o.status !== 'new' || it.actual_line_total_cents != null) })).join('')}</ul>
@@ -1635,7 +1759,7 @@ document.addEventListener('input', (e) => {
   if (!input) return;
   const diff = input.closest('.weigh-row')?.querySelector('.w-diff');
   const price = Number(input.value);
-  if (diff) diff.innerHTML = input.value === '' || !Number.isFinite(price) ? '' : diffChip(Math.round(price * 100) - Number(input.dataset.est));
+  if (diff) diff.innerHTML = input.value === '' || !Number.isFinite(price) || input.dataset.est === '0' ? '' : diffChip(Math.round(price * 100) - Number(input.dataset.est));
 });
 document.addEventListener('change', async (e) => {
   const input = e.target.closest('input[data-weigh]');
@@ -1707,7 +1831,7 @@ async function printTicket(id) {
       <table class="pt-items">
         <thead><tr><th></th><th>Qty</th><th>Item</th><th>Cut / instructions</th><th>Scale price</th></tr></thead>
         <tbody>${o.items.map((it) => `<tr><td class="pt-box">☐</td><td class="pt-q">${esc(qty(it))}</td><td>${esc(it.product_name)}${it.sku ? ` <span class="pt-sku">SKU ${esc(it.sku)}</span>` : ''}</td><td>${it.options?.length ? optionChips(it, { print: true }) : esc(it.cut_instructions || '')}</td>
-          <td class="pt-actual">${it.unit === 'lb' ? (it.actual_line_total_cents != null ? `<b>${money(it.actual_line_total_cents)}</b>` : '$ ______') : ''}</td></tr>`).join('')}</tbody>
+          <td class="pt-actual">${byScale(it) ? (it.actual_line_total_cents != null ? `<b>${money(it.actual_line_total_cents)}</b>` : '$ ______') : ''}</td></tr>`).join('')}</tbody>
       </table>
       ${o.notes ? `<p><b>Notes:</b> ${esc(o.notes)}</p>` : ''}
       ${o.delivery_address ? `<p><b>Deliver to:</b> ${esc(o.delivery_address)}</p>` : ''}

@@ -137,3 +137,44 @@ test('backup status needs a login, and says when backups are off', () => withSer
   assert.equal(r.data.off, true);
   assert.equal((await req('/api/admin/backup', { method: 'POST', headers: AUTH })).status, 400);
 }));
+
+test('a holiday week opens the days the shop is normally closed (the Monday before Christmas)', () => withServer(async (req) => {
+  const slots = (date) => req(`/api/slots?date=${date}`);
+  assert.equal((await slots('2026-12-07')).data.closed, true);                // an ordinary Monday
+  const xmas = (await slots('2026-12-21')).data;                                // Monday in the Christmas pickup week
+  assert.ok(!xmas.closed);
+  assert.equal(xmas.slots[0].start, '10:00');
+  assert.equal((await req('/api/orders', { method: 'POST', body: order({ pickup_date: '2026-12-21', pickup_time: '10:00' }) })).status, 201);
+  const monday = await req('/api/orders', { method: 'POST', body: order({ pickup_date: '2026-12-07', pickup_time: '10:00' }) });
+  assert.equal(monday.status, 400);
+  assert.match(monday.data.error, /closed/i);
+}));
+
+test('holiday phone order: menu choices, initials, and scale prices for items without a price', () => withServer(async (req) => {
+  assert.equal((await req('/api/admin/holiday-menu')).status, 401);
+  const menu = (await req('/api/admin/holiday-menu', { headers: AUTH })).data;
+  const rib = menu.find((m) => m.key === 'prime-rib');
+  assert.deepEqual(rib.fields.map((f) => f.label), ['Ribs', 'Crack & tie']);
+  assert.ok(menu.find((m) => m.key === 'wellington').fields[0].choices.every((c) => c.price > 0));
+
+  const r = await req('/api/admin/orders', { method: 'POST', headers: AUTH, body: {
+    name: 'Brooks, Brian', phone: '571-555-0142', pickup_date: '2026-12-22', taken_by: 'sk',
+    items: [
+      { name: 'Prime Rib Roast', quantity: 1, unit: 'each', unit_price_cents: 0, options: [
+        { label: 'Ribs', value: '5', kind: 'choice' }, { label: 'Crack & tie', value: 'Yes', kind: 'yes' },
+        { label: 'Special requests', value: 'first 2 ribs', kind: 'note' }, { label: 'Bad', value: 'x', kind: 'script' }] },
+      { name: 'Mashed Potatoes', quantity: 2, unit: 'each', unit_price_cents: 1999, options: [{ label: 'Size', value: 'Small', kind: 'choice' }] },
+    ] } });
+  assert.equal(r.status, 201);
+  assert.equal(r.data.taken_by, 'SK');
+  const [ribItem, mashed] = r.data.items;
+  assert.deepEqual(ribItem.options.map((o) => `${o.label}=${o.value}/${o.kind}`),
+    ['Ribs=5/choice', 'Crack & tie=Yes/yes', 'Special requests=first 2 ribs/note', 'Bad=x/choice']);
+  assert.equal(mashed.line_total_cents, 3998);
+  // The prime rib has no price yet: it waits for the scale price.
+  assert.equal(r.data.weigh.items_to_weigh, 1);
+  assert.equal(r.data.weigh.all_weighed, false);
+  const priced = await req(`/api/admin/items/${ribItem.id}/weight`, { method: 'PATCH', headers: AUTH, body: { actual_price: 164.95 } });
+  assert.equal(priced.data.weigh.all_weighed, true);
+  assert.equal(priced.data.weigh.items_actual_cents, 16495 + 3998);
+}));

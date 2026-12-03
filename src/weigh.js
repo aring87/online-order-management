@@ -5,6 +5,9 @@
 // (Stripe refund, a Stripe payment link for the extra, collected at the counter, or waived).
 // (A weight can still be typed instead; the price is then worked out at the same price per lb.)
 
+// Priced at the scale: sold by the pound, or with no price yet (a holiday prime rib by the rib, a turkey by size).
+const byScale = (i) => i.unit === 'lb' || !i.unit_price_cents;
+
 /** Weighing summary for an order (adds `weigh` to it). Needs order.items. */
 function weighSummary(db, order) {
   const adjustments = db.prepare('SELECT * FROM adjustments WHERE order_id = ? ORDER BY id').all(order.id);
@@ -21,7 +24,7 @@ function weighSummary(db, order) {
   // "estimated" / "actual" are the full totals the customer pays (what the card is charged).
   const estimated = itemsEst + taxEst + feeEst + delivery;
   const actual = itemsAct + taxAct + feeAct + delivery;
-  const toWeigh = order.items.filter((i) => i.unit === 'lb');
+  const toWeigh = order.items.filter(byScale);
   // "Weighed" = the final price is known: typed from the scale's printed price (or worked out from a typed weight).
   const isWeighed = (i) => i.actual_line_total_cents != null || i.actual_quantity != null;
   const weighed = toWeigh.filter(isWeighed).length;
@@ -114,4 +117,4 @@ function setActualPrice(db, itemId, value) {
   return item.order_id;
 }
 
-module.exports = { weighSummary, setActualWeight, setActualPrice };
+module.exports = { weighSummary, setActualWeight, setActualPrice, byScale };

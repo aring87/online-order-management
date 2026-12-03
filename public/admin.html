@@ -228,7 +228,15 @@
           <p id="n-match" class="muted hidden"></p>
           <datalist id="customer-names"></datalist>
 
-          <h3>Items</h3>
+          <!-- Holiday phone orders: tap the item, then its choices (like a row on the holiday sheets). -->
+          <section id="n-holiday" class="he hidden" aria-label="Holiday items">
+            <h3 id="he-title">Holiday items</h3>
+            <div class="he-days" id="he-days" role="group" aria-label="Pickup day"></div>
+            <div class="he-menu" id="he-menu"></div>
+            <div class="he-lines" id="he-lines"></div>
+          </section>
+
+          <h3 id="n-items-title">Items</h3>
           <table class="entry">
             <thead><tr><th>Item</th><th>Qty</th><th>Unit</th><th>Price ($)</th><th>Cut instructions</th><th class="num">Total</th><th></th></tr></thead>
             <tbody id="n-items"></tbody>
@@ -247,6 +255,7 @@
           <div class="field hidden" id="n-address-field"><label for="n-address">Delivery address</label><input id="n-address"></div>
           <div class="field"><label for="n-notes">Notes</label><textarea id="n-notes" rows="2"></textarea></div>
           <div class="form-foot">
+            <div class="field he-by"><label for="n-by">Taken by</label><input id="n-by" maxlength="6" placeholder="initials" autocapitalize="characters" aria-label="Taken by (your initials)"></div>
             <div class="total">Total: <span id="n-total">$0.00</span></div>
             <button type="submit">Save order</button>
           </div>

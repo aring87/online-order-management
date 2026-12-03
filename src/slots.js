@@ -14,7 +14,8 @@ const weekday = (date) => new Date(`${date}T12:00:00Z`).getUTCDay();
  */
 function hoursOn(date, hours) {
   const d = hours.days ? hours.days[weekday(date)] : undefined;
-  if (d === null) return null;
+  // A day the shop is normally closed (Monday) is open during a holiday rush, with the general hours.
+  if (d === null) return hours.holidayOpen?.(date) ? { open: hours.open, close: hours.close } : null;
   return { open: d?.open || hours.open, close: d?.close || hours.close };
 }
 

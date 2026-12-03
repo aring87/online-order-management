@@ -11,6 +11,7 @@ const { createStripe } = require('./stripe');
 const { createEcwid } = require('./ecwid');
 const { itemTotals } = require('./reports');
 const { listHolidays, saveHolidays, HolidayError } = require('./holidays');
+const { holidayMenu } = require('./holiday-menu');
 const { setActualWeight, setActualPrice } = require('./weigh');
 const { slotsFor, slotCount, configure: configureSlots, assignSlotNumber, backfillSlotNumbers, pickupProblem, hoursOn, noticeProblem } = require('./slots');
 
@@ -145,6 +146,11 @@ function validateManualOrder(body, db) {
   if (body.items.length > 100) throw new ValidationError('Too many items.');
 
   const byName = db.prepare('SELECT id FROM products WHERE name = ? COLLATE NOCASE');
+  // Choices tapped on the holiday menu (Ribs: 5, ✓ Crack & tie…), kept like a website order's options.
+  const OPTION_KINDS = new Set(['choice', 'yes', 'no', 'size', 'note']);
+  const optionsOf = (list) => (Array.isArray(list) ? list.slice(0, 12) : [])
+    .map((o) => ({ label: str(o?.label, 40), value: str(o?.value, 300), kind: OPTION_KINDS.has(o?.kind) ? o.kind : 'choice' }))
+    .filter((o) => o.label && o.value);
   const items = body.items.map((it, i) => {
     const itemName = str(it.name, 200);
     if (!itemName) throw new ValidationError(`Item ${i + 1} needs a name.`);
@@ -160,6 +166,7 @@ function validateManualOrder(body, db) {
       unitPriceCents,
       lineTotalCents: Math.round(quantity * unitPriceCents),
       cut: str(it.cut_instructions, 300),
+      options: optionsOf(it.options),
     };
   });
   return {
@@ -172,6 +179,7 @@ function validateManualOrder(body, db) {
       deliveryAddress: str(body.delivery_address, 300),
       notes: str(body.notes, 1000),
       source: 'manual',
+      takenBy: str(body.taken_by, 12).toUpperCase() || null,
       items,
     },
   };
@@ -218,6 +226,8 @@ function createApp(db, {
     open: HHMM.test(d?.open) ? d.open : pickupHours.open,
     close: HHMM.test(d?.close) ? d.close : pickupHours.close,
   }));
+  // Holiday pickup days are open even on a day the shop is normally closed (the Monday before Christmas).
+  pickupHours.holidayOpen = (date) => listHolidays(db).some((h) => date >= h.from && date <= h.to);
   configureSlots(pickupHours);
   backfillSlotNumbers(db);
   const app = express();
@@ -411,6 +421,7 @@ function createApp(db, {
     const q = db.prepare(`SELECT COUNT(*) AS n FROM orders WHERE pickup_date >= ? AND pickup_date <= ? AND status != 'cancelled'${srcSql}`);
     return listHolidays(db).map((h) => ({ ...h, orders: q.get(h.from, h.to, ...(srcSql.includes('?') ? [source] : [])).n }));
   };
+  app.get('/api/admin/holiday-menu', (req, res) => res.json(holidayMenu()));
   app.get('/api/admin/holidays', (req, res) => res.json(holidaysWithCounts(req.query.source)));
   app.put('/api/admin/holidays', (req, res) => {
     try { saveHolidays(db, req.body?.holidays); } catch (err) {

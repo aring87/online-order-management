@@ -30,6 +30,12 @@ Every order has an **order number** (#47). It's shown big on screen, on the prin
   - **Matching:** the same item spelled differently ("Ribeye Steak", "ribeye steak", "Ribeye Steak (per lb)") is counted together, and so is the same cut whatever packs it comes in: *Trimmed for smoking 20.5 lb (2 orders) · in 2 × 8 lb packs*.
   - **Holidays (🦃 Thanksgiving, 🎄 Christmas):** tap a holiday button on the Prep list to total *everything* due for pickup over that holiday rush, so you know how much turkey, prime rib, etc. to order. A **Per day** row splits it by pickup day (tap a day to see just that day), and a **📅 Day by day** table below it shows every item (or, in *By cut*, every cut and how many to cut) with one column per day plus a total, so you can see what's needed each day of the rush. The same table appears on the printout and at the bottom of the Excel download. It shows whenever the list covers more than one day, including *Next 7 days*. Each holiday button shows its order count. Thanksgiving (the Sunday–Wednesday before) and Christmas (Dec 19–24) are filled in for last year, this year and next year; last year's are handy to see what sold. **✎ Edit holidays** changes the days, removes one, or adds others (Easter, New Year's…).
 - **New order:** enter phone or walk-in orders, with a pickup date and ready-by time. Start typing a name to pick an existing customer.
+- **Holiday phone orders** (instead of the holiday sheets): in the weeks before Thanksgiving and Christmas, **New order** shows the holiday menu, the same items and choices as the sheets. Each order is typed once, and the prep list, tickets and counter all use it.
+  - **Pickup day:** tap one of the holiday days (Sat, Dec 19 … Thu, Dec 24).
+  - **Items:** tap the item, then its choices. Examples: Prime Rib → **5** ribs, **Crack & tie: Yes**; Whole Turkey → **14-16**, **Seasoned: Yes**, Spatchcock; Filet Roast → Whole/Half; Ham → Spiral/Smoked/Fresh and Whole/Half; Leg of Lamb → Whole/Half and As-is/Butterfly/Boned/Rolled; sides Small/Large; pies 6"/9". **＋ / −** for more than one, and a note per item ("first 2 ribs").
+  - **Prices:** fixed-price items (sides, pies, quiche, Wellington, Turducken) use the website's prices. Meat is priced at the scale: the ticket has a price box for it, like by-the-pound items.
+  - **Taken by:** your initials go on the order and the ticket (✎ SK). This computer remembers them.
+  - **Missing a choice:** if a must-have choice is missing (how many ribs, the turkey size), the order isn't saved until it's picked.
 - **Import from Excel:** load the existing spreadsheet (.xlsx or .csv). See below.
 - **Export to Excel:** download everything as a spreadsheet, one row per item.
 - **Stripe:** paid Stripe Checkout and Payment Link orders come in by themselves as online orders, marked **💳 Paid**. See "Connecting Stripe" below.
@@ -122,6 +128,7 @@ Orders with other times, from imports or Stripe, go into the slot they fall in (
 
 **Opening hours:** pickups run **10:00 AM – 6:00 PM**, except:
 - **Mondays:** closed. Customers who pick a Monday see "Sorry, we're closed on Mondays".
+- **Holiday weeks are the exception:** days inside a holiday pickup window (Thanksgiving, Christmas, or any you add under ✎ Edit holidays) are open with the normal hours, even a Monday. Customers can book the Monday before Christmas online.
 - **Sundays:** 10:00 AM – 3:00 PM, so the last slot is 2:30–3:00 PM, with pickup numbers #91–100.
 
 The program re-checks this when an order is placed. Staff can still book a closed day or time with **New order** after a warning, for special arrangements; those orders don't get a pickup number.
