@@ -24,7 +24,7 @@
             <a href="#totals-sales" role="menuitem" data-sales-link>💵 Sales report</a>
             <a href="#import" role="menuitem">⬆ Import from Excel</a>
             <a id="export" href="/api/admin/export.csv" download role="menuitem">⬇ Export to Excel</a>
-            <a href="#connections" role="menuitem">🛍 Store &amp; payment connections</a>
+            <a href="#connections" role="menuitem">🛍 Connections &amp; backups</a>
             <button id="refresh" type="button" role="menuitem">↻ Refresh</button>
             <button id="logout" type="button" role="menuitem">Log out</button>
           </div>
@@ -75,10 +75,11 @@
       <!-- Online orders from the website -->
       <!-- Store & payment connections (under More) -->
       <section id="view-connections" class="card hidden">
-        <h2>Store &amp; payment connections</h2>
+        <h2>Connections &amp; backups</h2>
         <p class="muted">Where online orders come from. New ones appear on the Prep board with a NEW ribbon.</p>
         <div id="ecwid-status" class="stripe-status"></div>
         <div id="stripe-status" class="stripe-status"></div>
+        <div id="backup-status" class="stripe-status"></div>
         <p class="muted" style="margin:0">This program's own order page: <a id="order-link" target="_blank" rel="noopener"></a>
           <button type="button" class="link" id="copy-link">Copy link</button></p>
       </section>

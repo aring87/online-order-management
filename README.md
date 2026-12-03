@@ -50,7 +50,7 @@ Every order has an **order number** (#47). It's shown big on screen, on the prin
    - Tax (`TAX_RATE`)
    - Weight check (`CHARGE_CHECK_PERCENT` / `CHARGE_CHECK_DOLLARS`)
    - `ADMIN_PASSWORD`, if it will be used from other devices
-7. **Back up `data\orders.db`** regularly (e.g. copy it to a USB stick or cloud folder each week).
+7. **Backups:** the program backs itself up every hour (see "Backing up"). Point `BACKUP_DIR` at a cloud folder or USB stick so the copies aren't on the same computer.
 8. **First real orders:** check the first few website orders against My e-Shop: items, package sizes, options, tax and fees, pickup times. Tell me about anything that looks off.
 
 ## Starting the program
@@ -285,7 +285,14 @@ Every refund or charge needs a click and a confirmation. Nothing is charged or r
 
 ## Backing up
 
-All data is stored in one file: **`data/orders.db`**. Copy this file somewhere safe (a USB stick or cloud folder) regularly.
+All data is stored in one file: **`data/orders.db`**. The program backs it up by itself:
+
+- **When:** every hour while the program is running, and each time it starts. Each day gets one file (`orders-2026-12-03.db`), refreshed every hour, so a dead computer loses at most an hour of orders.
+- **How long:** the last 30 days are kept. Change it with `BACKUP_KEEP_DAYS` in `.env`.
+- **Where:** `data\backups` by default. **Better:** a cloud folder or USB stick, so the copies survive if the computer dies. Set it in `.env`, e.g. `BACKUP_DIR=C:\Users\Shop\OneDrive\Butcher backups`, then restart.
+- **Checking it:** ⋯ More → **Connections & backups** shows when the last copy was made, and has a **Back up now** button. It turns red if a backup failed (a full or unplugged USB stick, for example).
+- **Restoring a backup:** stop the program (Start menu → Stop Butcher Shop Orders). In the `data` folder, rename `orders.db` to `orders-old.db` and delete `orders.db-wal` and `orders.db-shm` if they're there. Copy the backup you want into the `data` folder, rename it `orders.db`, and open the program.
+
 **Export to Excel** also gives you a readable copy of everything.
 
 ## Settings (`.env` file)
@@ -295,6 +302,8 @@ All data is stored in one file: **`data/orders.db`**. Copy this file somewhere s
 | `ADMIN_PASSWORD` | blank (no login)   | Set one to require a login. Needed to use the program from other devices or to host it online |
 | `PORT`           | `3000`             | Port the program runs on                    |
 | `DB_FILE`        | `data/orders.db`   | Where the database file is kept             |
+| `BACKUP_DIR`     | `data/backups`     | Where the hourly backups go (`off` to turn them off) |
+| `BACKUP_KEEP_DAYS` | `30`             | How many days of backups to keep            |
 | `SESSION_SECRET` | auto-generated     | Only needed when hosting online             |
 | `TRUST_PROXY`    | unset              | Set to `true` when hosted behind a proxy    |
 | `STRIPE_SECRET_KEY` | unset           | Restricted Stripe key: brings in paid orders |

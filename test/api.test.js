@@ -129,3 +129,11 @@ test('serves phone-app files', () => withServer(async (req) => {
   const { data: manifest } = await req('/manifest.webmanifest');
   assert.equal(manifest.display, 'standalone');
 }));
+
+test('backup status needs a login, and says when backups are off', () => withServer(async (req) => {
+  assert.equal((await req('/api/admin/backup')).status, 401);
+  const r = await req('/api/admin/backup', { headers: AUTH });
+  assert.equal(r.status, 200);
+  assert.equal(r.data.off, true);
+  assert.equal((await req('/api/admin/backup', { method: 'POST', headers: AUTH })).status, 400);
+}));

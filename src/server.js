@@ -6,6 +6,7 @@ const crypto = require('node:crypto');
 const { spawn } = require('node:child_process');
 const { openDb } = require('./db');
 const { createApp } = require('./app');
+const { createBackups } = require('./backup');
 
 const PORT = Number(process.env.PORT) || 3000;
 const DB_FILE = process.env.DB_FILE || path.join(__dirname, '..', 'data', 'orders.db');
@@ -55,7 +56,16 @@ const ecwidLive = Boolean(process.env.ECWID_STORE_ID && process.env.ECWID_TOKEN)
 const ecwidDemoFile = !ecwidLive && process.env.ECWID_DEMO !== '0' ? path.join(path.dirname(DB_FILE), 'ecwid-demo-orders.json') : null;
 
 const db = openDb(DB_FILE);
+// Automatic backups: a copy for each day, refreshed every hour, kept 30 days (BACKUP_DIR, BACKUP_KEEP_DAYS).
+const keepDays = Number(process.env.BACKUP_KEEP_DAYS);
+const backups = process.env.BACKUP_DIR === 'off' ? null : createBackups(db, {
+  dir: path.resolve(process.env.BACKUP_DIR || path.join(path.dirname(DB_FILE), 'backups')),
+  keepDays: Number.isInteger(keepDays) && keepDays > 0 ? keepDays : 30,
+  onThisComputer: !process.env.BACKUP_DIR,   // the default folder sits next to the orders
+});
+backups?.start();
 const app = createApp(db, {
+  backups,
   adminPassword: ADMIN_PASSWORD,
   sessionSecret: sessionSecret(),
   stripe: {
@@ -99,6 +109,7 @@ const server = app.listen(PORT, HOST, () => {
   console.log(`  Orders program:  ${url}/admin`);
   console.log(`  Online order form: ${url}/`);
   console.log(`  Database:        ${DB_FILE}`);
+  console.log(`  Backups:         ${backups ? `${backups.status.dir} (every hour, kept ${backups.status.keep_days} days)` : 'off'}`);
   console.log(`  Login:           ${ADMIN_PASSWORD ? 'password required' : 'off — only this computer can open the program (set ADMIN_PASSWORD in .env to turn on)'}`);
   const ec = app.locals.ecwid.status;
   console.log(`  Ecwid store:     ${ec.enabled ? `connected (store ${ec.store_id}) — checking for orders every minute` : ec.demo ? 'demo mode (run demo-ecwid-orders.bat)' : 'not connected'}`);

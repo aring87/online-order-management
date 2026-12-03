@@ -1584,8 +1584,34 @@ document.addEventListener('click', async (e) => {
 });
 
 async function loadConnections() {
-  await Promise.all([loadEcwidStatus(), loadStripeStatus()]);
+  await Promise.all([loadEcwidStatus(), loadStripeStatus(), loadBackupStatus()]);
 }
+
+// 💾 Backups: when the last copy was made and where they go.
+function showBackupStatus(st) {
+  const box = $('#backup-status');
+  if (st.off) {
+    box.className = 'stripe-status off';
+    box.innerHTML = '<b>💾 Automatic backups are off.</b> Remove <code>BACKUP_DIR=off</code> from the <code>.env</code> file to turn them on.';
+    return;
+  }
+  const when = st.last_at ? new Date(st.last_at) : null;
+  const at = when ? `${when.toDateString() === new Date().toDateString() ? 'today' : when.toLocaleDateString([], { month: 'short', day: 'numeric' })} at ${when.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : 'not yet';
+  box.className = `stripe-status ${st.error ? 'err' : 'on'}`;
+  box.innerHTML = `${st.error ? `<b>💾 Backup problem:</b> ${esc(st.error)}<br>` : '<b>💾 Backed up automatically</b> every hour · '}last copy ${at}
+    · ${st.count} day${st.count === 1 ? '' : 's'} kept (up to ${st.keep_days})<br><span class="muted">Saved in <code>${esc(st.dir)}</code></span>
+    <button type="button" class="link" id="backup-now">Back up now</button>${st.on_this_computer ? `
+    <br><span class="muted">Tip: these copies are on this computer. So they survive if it dies, set <code>BACKUP_DIR</code> in <code>.env</code> to a cloud folder or USB stick (see the README, "Backing up").</span>` : ''}`;
+}
+async function loadBackupStatus() { showBackupStatus(await api('/api/admin/backup')); }
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest('#backup-now');
+  if (!b) return;
+  b.disabled = true;
+  b.textContent = 'Backing up…';
+  try { showBackupStatus(await api('/api/admin/backup', { method: 'POST' })); }
+  catch (err) { if (!(err instanceof AuthError)) alert(err.message); loadBackupStatus().catch(() => {}); }
+});
 const orderPage = `${location.origin}/`;
 $('#order-link').href = orderPage;
 $('#order-link').textContent = orderPage;

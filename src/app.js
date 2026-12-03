@@ -189,6 +189,7 @@ function createApp(db, {
   adminPassword, sessionSecret = crypto.randomBytes(32).toString('hex'), stripe: stripeOpts = {},
   pickup = {}, ecwid: ecwidOpts = {}, chargeCheck = {}, tax = {},
   now = () => new Date(),   // the clock (tests pass a fixed one)
+  backups = null,           // automatic backups (src/backup.js), when the program runs them
 }) {
   // Sales tax added to orders taken in the program (phone/walk-in and the order page), e.g. VA Food Tax 1%.
   // Website/Stripe orders keep the exact tax they were charged.
@@ -715,6 +716,15 @@ function createApp(db, {
     const order = getOrderWithItems(db, Number(req.params.id));
     if (!order) return res.status(404).json({ error: 'Order not found' });
     res.json(order);
+  });
+
+  // ---------- Backups ----------
+  app.get('/api/admin/backup', (req, res) => res.json(backups ? backups.status : { off: true }));
+  app.post('/api/admin/backup', (req, res) => {
+    if (!backups) return res.status(400).json({ error: 'Automatic backups are off.' });
+    const st = backups.backupNow();
+    if (st.error) return res.status(500).json({ error: `The backup didn't work: ${st.error}`, status: st });
+    res.json(st);
   });
 
   // ---------- Ecwid ----------
