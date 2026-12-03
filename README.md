@@ -36,6 +36,12 @@ Every order has an **order number** (#47). It's shown big on screen, on the prin
   - **Prices:** fixed-price items (sides, pies, quiche, Wellington, Turducken) use the website's prices. Meat is priced at the scale: the ticket has a price box for it, like by-the-pound items.
   - **Taken by:** your initials go on the order and the ticket (✎ SK). This computer remembers them.
   - **Missing a choice:** if a must-have choice is missing (how many ribs, the turkey size), the order isn't saved until it's picked.
+- **📋 Summary** (Prep list → tap the holiday → **📋 Summary**): the holiday sheets' Summary tab, worked out by the program. Every holiday item by pickup day, phone and website orders counted together:
+  - **Prime Rib:** total **ribs** from phone orders, **lb** from website orders (sold by the pound there), and how many to crack & tie.
+  - **One line per choice:** Filet Roast Whole / Half, Wellington Whole / Half / Mini, Ham Spiral / Smoked / Fresh, Leg of Lamb Whole / Half, sides Small / Large, pies 6" / 9", quiche Ham & Cheese / Spinach & Mushroom.
+  - **Turkeys:** by size, seasoned or not, plus how many to spatchcock.
+  - **Everything else** (steaks, sausage…) is listed at the end, so nothing is missed.
+  - **🖨 Print** and **⬇ Excel** work as on the rest of the prep list.
 - **Import from Excel:** load the existing spreadsheet (.xlsx or .csv). See below.
 - **Export to Excel:** download everything as a spreadsheet, one row per item.
 - **Stripe:** paid Stripe Checkout and Payment Link orders come in by themselves as online orders, marked **💳 Paid**. See "Connecting Stripe" below.

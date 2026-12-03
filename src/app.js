@@ -12,6 +12,7 @@ const { createEcwid } = require('./ecwid');
 const { itemTotals } = require('./reports');
 const { listHolidays, saveHolidays, HolidayError } = require('./holidays');
 const { holidayMenu } = require('./holiday-menu');
+const { holidaySummary } = require('./holiday-summary');
 const { setActualWeight, setActualPrice } = require('./weigh');
 const { slotsFor, slotCount, configure: configureSlots, assignSlotNumber, backfillSlotNumbers, pickupProblem, hoursOn, noticeProblem } = require('./slots');
 
@@ -444,6 +445,18 @@ function createApp(db, {
       timeFrom: HHMM.test(req.query.time_from) ? req.query.time_from : undefined,
       timeTo: HHMM.test(req.query.time_to) || req.query.time_to === '24:00' ? req.query.time_to : undefined,
       noTime: req.query.notime === '1',
+    }));
+  });
+  // The holiday Summary (like the holiday sheets' Summary tab): every holiday item by pickup day.
+  app.get('/api/admin/reports/holiday-summary', (req, res) => {
+    const isDate = (d) => /^\d{4}-\d{2}-\d{2}$/.test(d || '') && !Number.isNaN(Date.parse(d));
+    if (!isDate(req.query.from) || !isDate(req.query.to) || req.query.from > req.query.to) {
+      return res.status(400).json({ error: 'Choose the pickup days (from and to).' });
+    }
+    res.json(holidaySummary(db, {
+      from: req.query.from, to: req.query.to,
+      show: ['open', 'done'].includes(req.query.show) ? req.query.show : 'all',
+      source: ['online', 'store', 'manual', 'import'].includes(req.query.source) ? req.query.source : '',
     }));
   });
 

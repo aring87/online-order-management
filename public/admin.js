@@ -731,7 +731,10 @@ function setGroupBy(g) {
 setGroupBy(tPrefs.group);
 $('#t-group').addEventListener('click', (e) => {
   const b = e.target.closest('[data-group]');
-  if (b) { setGroupBy(b.dataset.group); if (totalsData) renderTotals(); }
+  if (!b) return;
+  setGroupBy(b.dataset.group);
+  if (b.dataset.group === 'summary') loadTotals().catch(() => {});
+  else if (totalsData) renderTotals();
 });
 $('#t-cut').addEventListener('change', () => { if (totalsData) renderTotals(); });
 setMode(tPrefs.mode);
@@ -872,7 +875,10 @@ async function loadTotals() {
   const slot = tPrefs.mode === 'prep' ? $('#t-slot').value : '';
   if (slot === 'none') p.set('notime', '1');
   else if (slot) { p.set('time_from', slot); p.set('time_to', hhmm(toMin(slot) + pickupHours.slot_minutes)); }
-  [totalsData] = await Promise.all([api(`/api/admin/reports/items?${p}`), loadPrepDays(from, to).catch(() => {}), loadHolidays().catch(() => {})]);
+  const wantSummary = tPrefs.group === 'summary' && tPrefs.mode === 'prep' && from && to;
+  [totalsData, summaryData] = await Promise.all([api(`/api/admin/reports/items?${p}`),
+    wantSummary ? api(`/api/admin/reports/holiday-summary?${p}`).catch(() => null) : null,
+    loadPrepDays(from, to).catch(() => {}), loadHolidays().catch(() => {})]);
   renderTotals();
 }
 
@@ -986,7 +992,8 @@ function renderTotals() {
     ? `<button type="button" class="byday-chip" data-day="${x.date}"><b>${esc(shortDay(x.date))}</b> ${x.orders} order${x.orders === 1 ? '' : 's'} · ${esc(fmtQty(x.lb, x.each))}</button>`
     : `<span class="byday-chip">No date: ${x.orders} order${x.orders === 1 ? '' : 's'}</span>`).join('')}` : '';
   $('#t-empty').classList.toggle('hidden', d.items.length > 0);
-  const grid = dayGridHtml(d, false);
+  const summary = tPrefs.group === 'summary' && tPrefs.mode === 'prep';
+  const grid = summary ? '' : dayGridHtml(d, false);
   $('#t-daygrid').innerHTML = grid;
   $('#t-daygrid').classList.toggle('hidden', !grid);
   $('#t-stats').innerHTML = d.items.length ? `
@@ -995,7 +1002,23 @@ function renderTotals() {
     <div class="stat"><div class="v">${d.totals.items}</div><div class="l">Different items</div></div>
     <div class="stat"><div class="v">${d.totals.orders}</div><div class="l">Orders</div></div>
     ${tPrefs.mode === 'sales' ? `<div class="stat"><div class="v">${money(d.totals.revenue_cents)}</div><div class="l">Sales (est.)</div></div>` : ''}` : '';
-  $('#t-out').innerHTML = tPrefs.group === 'cut' ? byCutHtml(d, false) : totalsHtml(d, false);
+  $('#t-out').innerHTML = summary ? summaryHtml(summaryData, false) : tPrefs.group === 'cut' ? byCutHtml(d, false) : totalsHtml(d, false);
+}
+
+// 📋 Summary: like the Summary tab on the holiday sheets. Every holiday item by pickup day (Prime Rib in
+// ribs, Filet Roast Whole / Half, turkeys by size and seasoned…), phone and website orders together.
+let summaryData = null;
+function summaryHtml(s, print) {
+  if (!s) return '<p class="muted empty">Choose the pickup days (tap a holiday above, or pick dates) to see the Summary.</p>';
+  if (!s.groups.length) return '';
+  const span = s.days.length + 2;
+  const num = (v, unit) => (v ? `${v}${unit === 'lb' ? ' lb' : ''}` : print ? '' : '<span class="muted">–</span>');
+  const body = s.groups.map((g) => `<tr class="dg-cat"><th colspan="${span}">${esc(g.category)}</th></tr>${g.rows.map((r) => `<tr>
+      <th scope="row">${esc(r.label)}</th>${s.days.map((d) => `<td>${num(r.days[d], r.unit)}</td>`).join('')}
+      <td class="dg-total"><b>${num(r.total, r.unit)}</b></td></tr>`).join('')}`).join('');
+  return `<section class="dg sumgrid"><h3 class="dg-title">📋 Summary <small class="muted">${s.orders} order${s.orders === 1 ? '' : 's'} · phone and website together</small></h3>
+    <div class="dg-wrap"><table class="daygrid"><thead><tr><th>Item</th>${s.days.map((d) => `<th class="dg-day">${esc(shortDay(d))}</th>`).join('')}<th class="dg-total">Total</th></tr></thead>
+    <tbody>${body}</tbody></table></div></section>`;
 }
 
 $('#t-print').addEventListener('click', () => {
@@ -1003,8 +1026,8 @@ $('#t-print').addEventListener('click', () => {
   $('#print-area').innerHTML = `<div class="pl">
     <h1>${esc(totalsTitle())}</h1>
     <p class="pl-meta">${totalsData.totals.orders} orders · ${totalsData.totals.lb} lb + ${totalsData.totals.each} pieces · printed ${new Date().toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</p>
-    ${dayGridHtml(totalsData, true)}
-    ${tPrefs.group === 'cut' ? byCutHtml(totalsData, true) : totalsHtml(totalsData, true)}</div>`;
+    ${tPrefs.group === 'summary' ? summaryHtml(summaryData, true) : `${dayGridHtml(totalsData, true)}
+    ${tPrefs.group === 'cut' ? byCutHtml(totalsData, true) : totalsHtml(totalsData, true)}`}</div>`;
   window.print();
 });
 
@@ -1012,7 +1035,10 @@ $('#t-csv').addEventListener('click', () => {
   if (!totalsData) return;
   const cell = (v) => { const s = String(v ?? ''); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
   const lines = [['Meat', 'Item', 'Cut', 'Pounds', 'Pieces', 'Orders', 'Sales ($)']];
-  if (tPrefs.group === 'cut') {
+  if (tPrefs.group === 'summary' && summaryData) {
+    lines.splice(0, 1, ['', 'Item', ...summaryData.days.map(shortDay), 'Total']);
+    for (const g of summaryData.groups) for (const r of g.rows) lines.push([g.category, r.label, ...summaryData.days.map((d) => r.days[d] || 0), r.total]);
+  } else if (tPrefs.group === 'cut') {
     lines.splice(0, 1, ['Cut', 'Item', 'How many', 'Pounds', 'Pieces', 'Orders', 'Request']);
     for (const c of cutsShown(totalsData)) {
       if (c.kind === 'request') for (const n of c.notes) lines.push([c.cut, n.item, '', n.unit === 'lb' ? n.qty : '', n.unit === 'lb' ? '' : n.qty, 1, n.note]);
@@ -1026,7 +1052,7 @@ $('#t-csv').addEventListener('click', () => {
       }
     }
   }
-  const g = dayGridData(totalsData);
+  const g = tPrefs.group === 'summary' ? null : dayGridData(totalsData);
   if (g && g.rows.length) {
     lines.push([], ['Day by day'], [g.kind === 'cut' ? 'Cut' : 'Item', ...g.days.map((x) => (x.date ? shortDay(x.date) : 'No date')), 'Total']);
     for (const r of g.rows) lines.push([r.label, ...r.cells.map((v) => dayAmountText(g.kind, v)), dayAmountText(g.kind, r.total)]);

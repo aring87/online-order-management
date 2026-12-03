@@ -1,0 +1,148 @@
+'use strict';
+
+// The holiday Summary, like the Summary tab of the shop's holiday sheets: every holiday item by
+// pickup day — Prime Rib (ribs), Filet Roast Whole / Half, 14-16 lb turkeys (seasoned or not),
+// Spatchcock, sides Small / Large, pies 6" / 9"… — counting phone orders (the holiday menu's choices)
+// and website orders (their own product names and options) together.
+
+const { HOLIDAY_MENU, choiceValue } = require('./holiday-menu');
+const { cleanName, pieceCount } = require('./reports');
+
+const norm = (s) => cleanName(s).toLowerCase();
+const words = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9"-]+/g, ' ').trim();
+const round = (n) => Math.round(n * 100) / 100;
+
+// Which menu item an order line is (by its name or one of the website's names for it).
+const byName = new Map();
+HOLIDAY_MENU.forEach((m, index) => {
+  for (const n of [m.name, ...(m.also || [])]) byName.set(norm(n), { m, index });
+});
+
+const parseOptions = (r) => { try { return r.options ? JSON.parse(r.options) : []; } catch { return []; } };
+
+// Does a piece of text name this choice? '14-16' ~ "14-16lbs", '9"' ~ "9 inch", 'Ham & Cheese' ~
+// "9\" Ham and Cheese", 'Whole' ~ "Whole Leg 8-10lb", 'Small' ~ "Small 6-8lbs".
+function matches(choice, text) {
+  const t = ` ${words(text).replace(/(\d+) inch(es)?\b/g, '$1"')} `;
+  const c = words(choice).replace(/\s*&\s*|\s+and\s+/g, ' ');
+  if (!c) return false;
+  if (/^\d+(-\d+)?$/.test(c)) return new RegExp(`(^|[^\\d-])${c}(lbs?|[^\\d-]|$)`).test(t);   // 14-16 but not 114-16
+  return t.includes(` ${c.split(' ')[0]}`);   // the choice's first word: "ham", "spinach", "whole", "9""
+}
+
+/** The choices on one order line, read from the phone menu's options or the website's name/options. */
+function picksFor(m, r, opts) {
+  const picks = {};
+  const texts = [...opts.map((o) => o.value), r.product_name];
+  for (const f of m.fields || []) {
+    const own = opts.find((o) => String(o.label).toLowerCase() === f.label.toLowerCase());
+    if (f.kind === 'yesno') {
+      if (own) picks[f.key] = own.kind === 'no' || /^no\b/i.test(own.value) ? 'No' : 'Yes';
+      // Website: "Fresh Whole Seasoned Turkey", "Spatchcocked", "Crack & tie: Yes" …
+      else if (opts.some((o) => o.kind === 'yes' && words(o.label).includes(words(f.label).split(' ')[0]))) picks[f.key] = 'Yes';
+      else picks[f.key] = texts.some((t) => words(t).includes(words(f.label).slice(0, 6))) ? 'Yes' : 'No';
+    } else if (f.kind === 'count') {
+      const n = own ? parseFloat(own.value) : NaN;
+      if (Number.isFinite(n)) picks[f.key] = n;
+    } else {
+      const choices = (f.choices || []).map(choiceValue);
+      const pool = own ? [own.value] : texts;
+      picks[f.key] = choices.find((c) => pool.some((t) => matches(c, t)));
+    }
+  }
+  return picks;
+}
+
+function holidaySummary(db, { from, to, show = 'all', source = '' } = {}) {
+  const where = ["o.status != 'cancelled'", 'o.pickup_date >= ?', 'o.pickup_date <= ?'];
+  const params = [from, to];
+  if (show === 'open') where.push("o.status IN ('new', 'preparing', 'ready')");
+  if (show === 'done') where.push("o.status = 'picked_up'");
+  if (source === 'store') where.push("o.source IN ('manual', 'import')");
+  else if (['online', 'manual', 'import'].includes(source)) { where.push('o.source = ?'); params.push(source); }
+  const lines = db.prepare(`
+    SELECT i.product_name, i.unit, i.quantity, i.options, i.cut_instructions, o.pickup_date, o.id AS order_id
+    FROM order_items i JOIN orders o ON o.id = i.order_id
+    WHERE ${where.join(' AND ')}`).all(...params);
+
+  const days = [];
+  for (let d = from; d <= to && days.length < 62; d = new Date(Date.parse(`${d}T12:00:00Z`) + 864e5).toISOString().slice(0, 10)) days.push(d);
+  const rows = new Map();   // key → { label, category, sort, unit, days: {date: n}, total, orders }
+  const add = (key, { label, category, sort, unit = '' }, date, n, orderId) => {
+    if (!rows.has(key)) rows.set(key, { label, category, sort, unit, days: {}, total: 0, orders: new Set() });
+    const row = rows.get(key);
+    row.days[date] = round((row.days[date] || 0) + n);
+    row.total = round(row.total + n);
+    row.orders.add(orderId);
+  };
+
+  for (const r of lines) {
+    const hit = byName.get(norm(r.product_name));
+    const opts = parseOptions(r);
+    if (!hit) {
+      // Not a holiday item (steaks, sausage…): listed at the end so nothing is missed.
+      add(`other:${norm(r.product_name)}:${r.unit}`, { label: `${cleanName(r.product_name)}${r.unit === 'lb' ? ' (lb)' : ''}`,
+        category: 'Other items', sort: [1e6, cleanName(r.product_name).toLowerCase()], unit: r.unit === 'lb' ? 'lb' : '' }, r.pickup_date, r.quantity, r.order_id);
+      continue;
+    }
+    const { m, index } = hit;
+    const picks = picksFor(m, r, opts);
+    const n = pieceCount(r);   // roasts / turkeys / pies (a website "2 × 16 lb packs" turkey line is 2 turkeys)
+    const base = { category: m.category };
+    const [rule, fieldList = ''] = String(m.summary || '').split(':');
+    const fields = fieldList.split(',').filter(Boolean).map((k) => (m.fields || []).find((f) => f.key === k)).filter(Boolean);
+
+    if (rule === 'sum' && fields[0]) {
+      const f = fields[0];
+      if (picks[f.key] != null) {
+        add(`${m.key}:sum`, { ...base, label: `${m.name} (${f.label.toLowerCase()})`, sort: [index, 0] }, r.pickup_date, r.quantity * picks[f.key], r.order_id);
+      } else if (r.unit === 'lb') {
+        // Website roasts are sold by the pound ("6 lb"), not by the rib.
+        add(`${m.key}:lb`, { ...base, label: `${m.name} (website, lb)`, sort: [index, 1], unit: 'lb' }, r.pickup_date, r.quantity, r.order_id);
+      } else {
+        add(`${m.key}:n`, { ...base, label: `${m.name} (${f.label.toLowerCase()} not given)`, sort: [index, 2] }, r.pickup_date, n, r.order_id);
+      }
+    } else if (rule === 'by' && fields.length && r.unit === 'lb' && fields.some((f) => f.kind !== 'yesno' && !picks[f.key])) {
+      // A website roast sold by the pound ("4 lb" tenderloin), not as Whole / Half.
+      add(`${m.key}:lb`, { ...base, label: `${m.name} (website, lb)`, sort: [index, 98], unit: 'lb' }, r.pickup_date, r.quantity, r.order_id);
+    } else if (rule === 'by' && fields.length) {
+      const parts = [];
+      const sort = [index];
+      for (const f of fields) {
+        const v = picks[f.key];
+        if (f.kind === 'yesno') { if (v === 'Yes') parts.push(f.label.toLowerCase()); sort.push(v === 'Yes' ? 1 : 0); continue; }
+        const choices = (f.choices || []).map(choiceValue);
+        parts.push(v ? `${v}${/\(lb\)/i.test(f.label) ? ' lb' : ''}` : `${f.label.replace(/\s*\(.*\)/, '').toLowerCase()} not given`);
+        sort.push(v ? choices.indexOf(v) : 99);
+      }
+      const label = `${m.name}${parts.length ? ` — ${parts.join(', ')}` : ''}`;
+      add(`${m.key}:${label}`, { ...base, label, sort }, r.pickup_date, n, r.order_id);
+    } else {
+      add(m.key, { ...base, label: m.name, sort: [index] }, r.pickup_date, n, r.order_id);
+    }
+    // Extras that change the prep: how many to crack & tie, spatchcock, season, stuff…
+    for (const f of (m.fields || []).filter((x) => x.kind === 'yesno' && !fields.includes(x))) {
+      if (picks[f.key] !== 'Yes') continue;
+      add(`${m.key}:yes:${f.key}`, { ...base, label: `${m.name} · ${f.label}`, sort: [index, 50] }, r.pickup_date, n, r.order_id);
+    }
+  }
+
+  const cmp = (a, b) => {
+    for (let i = 0; i < Math.max(a.length, b.length); i++) {
+      const x = a[i] ?? -1, y = b[i] ?? -1;
+      if (x !== y) return typeof x === 'string' || typeof y === 'string' ? String(x).localeCompare(String(y)) : x - y;
+    }
+    return 0;
+  };
+  const list = [...rows.values()].sort((a, b) => cmp(a.sort, b.sort))
+    .map(({ sort, orders, ...row }) => ({ ...row, orders: orders.size }));
+  const groups = [];
+  for (const row of list) {
+    let g = groups.find((x) => x.category === row.category);
+    if (!g) groups.push(g = { category: row.category, rows: [] });
+    g.rows.push(row);
+  }
+  return { from, to, days, groups, orders: new Set(lines.map((l) => l.order_id)).size };
+}
+
+module.exports = { holidaySummary, picksFor, matches };

@@ -215,4 +215,4 @@ function cutTags(r) {
   return tags.length ? tags : [{ key: 'none', label: 'No special cut', kind: 'none' }];
 }
 
-module.exports = { itemTotals, guessCategory, cleanName, cutTags };
+module.exports = { itemTotals, guessCategory, cleanName, cutTags, pieceCount };
