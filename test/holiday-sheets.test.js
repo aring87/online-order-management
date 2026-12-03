@@ -20,23 +20,23 @@ async function workbook() {
   tab('Summary', ['', 'SUN', 'MON'], [['Prime Rib (Ribs)', 1, 2]]);
   tab('Date Selection', ['Date Selection'], [['SUN'], ['MON'], ['TUE'], ['WED']]);
   tab('Prime Rib', ['NAME', 'PHONE NUMBER', '# RIBS', 'C&T', 'PICK UP DAY', 'INITALS', "P'ED UP", 'Notes'], [
-    ['ROESH, RUSTY', '7039672182', 3, 'YES', 'TUE', 'CKS'],
-    ['SNAVELY, JOAN', '7038682864', 2, 'NO', 'MON', 'SK/KL', '', 'FIRST 2 RIBS 5#S'],
-    ['O FLORA, DEBORA', '7036278918', 4, 'YES', 'MON', 'MC', '', 'ONLINE #27'],
+    ['BUTCHER, SAM', '5550100171', 3, 'YES', 'TUE', 'CKS'],
+    ['CLEAVER, JO', '5550100172', 2, 'NO', 'MON', 'SK/KL', '', 'FIRST 2 RIBS 5#S'],
+    ['O ROAST, PAT', '5550100173', 4, 'YES', 'MON', 'MC', '', 'ONLINE #27'],
     ['Total', '', 5],
   ]);
   tab('Whole Turkey', ['NAME', 'PHONE NUMBER', 'FRESH', 'S/C', 'SEASONED', 'S/C', 'PICK UP DAY', 'INITALS', "P'ED UP", 'Notes'], [
-    ['ROESH, RUSTY', '7039672182', '', '', '14-16', 'S/C', 'TUE', 'CKS'],
+    ['BUTCHER, SAM', '5550100171', '', '', '14-16', 'S/C', 'TUE', 'CKS'],
     ['Total 10-12', '', 2, 1, 0, 0],
   ]);
   tab('Sides', ['NAME', 'PHONE NUMBER', 'Mashed\nSmall', 'Mashed\nLarge', 'Sweet\nSmall', 'Sweet\nLarge', 'Stuffing\nSmall', 'Stuffing\nLarge', 'Gravy', 'PICK UP DAY', 'INITALS', "P'ED UP", 'Notes'], [
-    ['ROESH, RUSTY', '7039672182', 1, '', '', '', '', '', 2, 'TUE', 'CKS', '', 'P.RIB'],
+    ['BUTCHER, SAM', '5550100171', 1, '', '', '', '', '', 2, 'TUE', 'CKS', '', 'P.RIB'],
   ]);
   return Buffer.from(await wb.xlsx.writeBuffer());
 }
 
 test('"LAST, FIRST" names become "First Last"', () => {
-  assert.equal(displayName('ROESH, RUSTY'), 'Rusty Roesh');
+  assert.equal(displayName('BUTCHER, SAM'), 'Sam Butcher');
   assert.equal(displayName("O'BRIEN, MARY-KATE"), "Mary-Kate O'Brien");
   assert.equal(displayName('MACGAWENS'), 'Macgawens');
 });
@@ -46,21 +46,21 @@ test("the holiday workbook: each customer's rows on every tab become one order p
   assert.equal(sheet.kind, 'holiday-sheets');
   assert.deepEqual(sheet.days, ['SUN', 'MON', 'TUE', 'WED']);
   assert.equal(sheet.online, 1);
-  assert.equal(sheet.count, 4);   // Rusty ×3 tabs + Joan (not the Total rows)
+  assert.equal(sheet.count, 4);   // Sam ×3 tabs + Jo (not the Total rows)
 
   const db = openDb(':memory:');
   const holiday = { key: 'christmas-2025', name: 'Christmas 2025', from: '2025-12-19', to: '2025-12-24' };
   const r = importHolidaySheets(db, { book: sheet.book, holiday, today: new Date(2026, 11, 3) });
-  assert.equal(r.orders_created, 2);          // Rusty (Tuesday: prime rib + turkey + sides) and Joan (Monday)
+  assert.equal(r.orders_created, 2);          // Sam (Tuesday: prime rib + turkey + sides) and Jo (Monday)
   assert.equal(r.online_skipped, 1);
   assert.equal(importHolidaySheets(db, { book: sheet.book, holiday, today: new Date(2026, 11, 3) }).duplicates, 2);
 
-  const rusty = db.prepare("SELECT o.* FROM orders o JOIN customers c ON c.id = o.customer_id WHERE c.name = 'Rusty Roesh'").get();
-  assert.equal(rusty.pickup_date, '2025-12-23');   // TUE in that Christmas week
-  assert.equal(rusty.status, 'picked_up');         // last year's
-  assert.equal(rusty.taken_by, 'CKS');
-  assert.match(rusty.notes, /Sides: P\.RIB/);
-  const items = db.prepare('SELECT product_name, quantity, unit_price_cents, options FROM order_items WHERE order_id = ? ORDER BY id').all(rusty.id);
+  const sam = db.prepare("SELECT o.* FROM orders o JOIN customers c ON c.id = o.customer_id WHERE c.name = 'Sam Butcher'").get();
+  assert.equal(sam.pickup_date, '2025-12-23');   // TUE in that Christmas week
+  assert.equal(sam.status, 'picked_up');         // last year's
+  assert.equal(sam.taken_by, 'CKS');
+  assert.match(sam.notes, /Sides: P\.RIB/);
+  const items = db.prepare('SELECT product_name, quantity, unit_price_cents, options FROM order_items WHERE order_id = ? ORDER BY id').all(sam.id);
   assert.deepEqual(items.map((i) => [i.product_name, i.quantity]),
     [['Prime Rib Roast', 1], ['Whole Turkey', 1], ['Mashed Potatoes', 1], ['Gravy (pint)', 2]]);
   assert.equal(items[2].unit_price_cents, 1999);   // the menu's price for a small side

@@ -29,10 +29,10 @@ test('the website order export is imported like the live store connection, once'
   const base = { email: 'pat@example.com', bill_person_name: 'Pat Rib', bill_person_phone: ' +15715550101', payment_status: 'Paid',
     payment_status_code: 'ACCEPTED', shipping_method: 'Self Pickup', order_tax: '2.31', order_total: '230.93', surcharges: 'Payment fee:10.81' };
   const grid = parseCsv(csvOf([
-    { ...base, order_number: 'IIDBN', sku: '6', name: 'Bone in Prime Rib Roast', price: '230.93', quantity: '1',
+    { ...base, order_number: 'TEST1', sku: '6', name: 'Bone in Prime Rib Roast', price: '230.93', quantity: '1',
       options: 'Size:7lbs\nWould you like us to crack and tie your roast?:Yes\nSpecial Requests:', timestamp: 'Dec 1, 2026 06:51 PM',
       fulfillment_status_code: 'AWAITING_PROCESSING', 'Pickup date and time': '2026-12-23 12:00:00' },
-    { ...base, order_number: 'IIDBN', sku: '92', name: 'Fresh Whole Seasoned Turkey', price: '104.85', quantity: '2',
+    { ...base, order_number: 'TEST1', sku: '92', name: 'Fresh Whole Seasoned Turkey', price: '104.85', quantity: '2',
       options: 'Size:14-16lbs\nOptions:Spatchcocked', timestamp: 'Dec 1, 2026 06:51 PM',
       fulfillment_status_code: 'AWAITING_PROCESSING', 'Pickup date and time': '2026-12-23 12:00:00' },
     { ...base, order_number: 'OLD01', sku: '70', name: 'Quiche', price: '19.99', quantity: '1', options: 'Select Variety:9" Ham and Cheese',
@@ -48,7 +48,7 @@ test('the website order export is imported like the live store connection, once'
 
   const orders = db.prepare('SELECT * FROM orders ORDER BY id').all();
   const [rib, old, gone] = orders;
-  assert.equal(rib.import_key, 'ecwid:IIDBN');                    // the same key as the live store connection
+  assert.equal(rib.import_key, 'ecwid:TEST1');                    // the same key as the live store connection
   assert.equal(rib.pickup_date, '2026-12-23');
   assert.equal(rib.pickup_time, '12:00');
   assert.equal(rib.status, 'new');

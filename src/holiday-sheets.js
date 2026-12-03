@@ -93,7 +93,7 @@ function menuLine(key, picks = {}, qty = 1) {
   return { productId: null, name: m.name, unit: 'each', quantity, unitPriceCents: price, lineTotalCents: Math.round(price * quantity), cut: null, options };
 }
 
-// "ROESH, RUSTY" → "Rusty Roesh"
+// "BUTCHER, SAM" → "Sam Butcher"
 function displayName(raw) {
   const s = String(raw).replace(/\s+/g, ' ').trim();
   const [last, first] = s.includes(',') ? s.split(',').map((x) => x.trim()) : [s, ''];

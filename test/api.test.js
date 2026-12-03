@@ -158,7 +158,7 @@ test('holiday phone order: menu choices, initials, and scale prices for items wi
   assert.ok(menu.find((m) => m.key === 'wellington').fields[0].choices.every((c) => c.price > 0));
 
   const r = await req('/api/admin/orders', { method: 'POST', headers: AUTH, body: {
-    name: 'Brooks, Brian', phone: '571-555-0142', pickup_date: '2026-12-22', taken_by: 'sk',
+    name: 'Butcher, Sam', phone: '555-010-0142', pickup_date: '2026-12-22', taken_by: 'sk',
     items: [
       { name: 'Prime Rib Roast', quantity: 1, unit: 'each', unit_price_cents: 0, options: [
         { label: 'Ribs', value: '5', kind: 'choice' }, { label: 'Crack & tie', value: 'Yes', kind: 'yes' },
