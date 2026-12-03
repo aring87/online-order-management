@@ -23,7 +23,7 @@ async function workbook() {
     ['BUTCHER, SAM', '5550100171', 3, 'YES', 'TUE', 'CKS'],
     ['CLEAVER, JO', '5550100172', 2, 'NO', 'MON', 'SK/KL', '', 'FIRST 2 RIBS 5#S'],
     ['O ROAST, PAT', '5550100173', 4, 'YES', 'MON', 'MC', '', 'ONLINE #27'],
-    ['D SHANKS, LOU', '5550100174', 4, 'YES', 'WED', 'MC', '', 'DRY AGE & PAID #304'],
+    ['D SHANKS, LOU', '5550100174', 4, 'YES', 'WED', 'MC', '', 'DRY AGE & PAID #123'],
     ['Total', '', 5],
   ]);
   tab('Whole Turkey', ['NAME', 'PHONE NUMBER', 'FRESH', 'S/C', 'SEASONED', 'S/C', 'PICK UP DAY', 'INITALS', "P'ED UP", 'Notes'], [
@@ -76,5 +76,5 @@ test("the holiday workbook: each customer's rows on every tab become one order p
   // "D LAST, FIRST" = dry aged & paid: its own item, under the customer's own name, with the note.
   assert.deepEqual(rows['Dry Aged Prime Rib Roast (ribs)'], { '2025-12-24': 4 });
   const lou = db.prepare("SELECT o.notes FROM orders o JOIN customers c ON c.id = o.customer_id WHERE c.name = 'Lou Shanks'").get();
-  assert.match(lou.notes, /DRY AGE & PAID #304/);
+  assert.match(lou.notes, /DRY AGE & PAID #123/);
 });

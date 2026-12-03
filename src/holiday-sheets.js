@@ -150,7 +150,7 @@ function importHolidaySheets(db, { book, holiday, today = new Date() }) {
       if (/^O\s/.test(name)) { result.online_skipped++; return; }
       // Older sheets cross off picked-up orders with X's in front of the name.
       if (!hasPickedUp) name = name.replace(/^X+\s*(?=[A-Z])/i, '').trim();
-      // A one-letter code in front of "LAST, FIRST" ("D GEROCK, TROY" = dry-aged & paid): the note says what it
+      // A one-letter code in front of "LAST, FIRST" ("D SHANKS, LOU" = dry-aged & paid): the note says what it
       // means and stays on the order; the name is the customer's.
       const code = name.match(/^([A-Z])\s+(?=[^,]+,)/)?.[1] || '';
       name = name.replace(/^[A-Z]\s+(?=[^,]+,)/, '');

@@ -201,7 +201,7 @@ The holiday order workbooks (e.g. *2025 - Christmas - 4 day - PICK.xlsx*: a tab 
    - **"O … ONLINE #27" rows:** these were website orders typed in by hand. Import the store's export for those.
    - **"Total…" rows** at the bottom of a tab.
    - **X's in front of a name:** on older sheets these mark picked-up orders. They're removed from the name.
-   - **Other one-letter codes** ("D GEROCK, TROY") are dropped from the name. The row's note, such as "DRY AGE & PAID #304", stays on the order. A "D" row on the Prime Rib tab, and anything on the "Dry Aged Prime Rib (PP)" tab, becomes **Dry Aged Prime Rib**.
+   - **Other one-letter codes** ("D SHANKS, LOU") are dropped from the name. The row's note, such as "DRY AGE & PAID #123", stays on the order. A "D" row on the Prime Rib tab, and anything on the "Dry Aged Prime Rib (PP)" tab, becomes **Dry Aged Prime Rib**.
    - **Use the final version** of each workbook (e.g. "PICK FINAL - SORTED"). Rows already imported from an earlier copy are skipped, but changes to them aren't picked up.
 5. **Safe to repeat:** importing the same workbook again adds nothing.
 
