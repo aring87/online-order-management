@@ -65,11 +65,22 @@ How it behaves:
 - **Its own window:** the program opens in a window without browser tabs or an address bar.
 - **No black window:** it runs quietly in the background.
 - **To stop it:** Start menu → **Stop Butcher Shop Orders**. Your data stays saved.
-- **After updating** (`git pull`): stop the program, then open it again.
+- **To update it:** Start menu → **Update Butcher Shop Orders** (see *Updating* below).
 - **To remove the shortcuts:** double-click `uninstall-windows.bat`. Your data isn't touched.
 - **If the icon doesn't open the program:** run `start-windows.bat` to see what's wrong. The program's own messages are saved in `data\server-error.log`.
 
 The program opens straight to the orders. There's no login screen while no password is set, and only this computer can open the program.
+
+### Updating to the latest version
+
+One click gets the newest version. Your orders (the `data` folder) and settings (`.env`) are never touched.
+
+- **Windows:** Start menu → **Update Butcher Shop Orders**. The first time, double-click **`update-windows.bat`** in the program folder instead; it adds the Start-menu shortcut for next time.
+- **Mac:** close the program's Terminal window, then double-click **`update-mac.command`**.
+- **What it does:** stops the program, gets the latest version, installs what it needs, and opens the program again. On Windows it ends with a message showing the latest change.
+- **How it gets the new version:** with `git pull` if the folder was set up with git, otherwise by downloading it from GitHub.
+- **If the program runs in a black window** (`start-windows.bat`), close that window first. The update tells you if it's still running.
+- **If something goes wrong,** the program opens again with the version you had, and your orders are safe.
 
 ### Without installing (Windows or Mac)
 

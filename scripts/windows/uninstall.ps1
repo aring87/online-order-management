@@ -5,6 +5,7 @@ $links = @(
     "$([Environment]::GetFolderPath('Desktop'))\Butcher Shop Orders.lnk",
     "$([Environment]::GetFolderPath('Programs'))\Butcher Shop Orders.lnk",
     "$([Environment]::GetFolderPath('Programs'))\Stop Butcher Shop Orders.lnk",
+    "$([Environment]::GetFolderPath('Programs'))\Update Butcher Shop Orders.lnk",
     "$([Environment]::GetFolderPath('Startup'))\Butcher Shop Orders (background).lnk"
 )
 foreach ($l in $links) { if (Test-Path $l) { Remove-Item $l; Write-Host "  removed $l" } }
