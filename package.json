@@ -9,7 +9,8 @@
     "sample-data": "node scripts/make-sample-data.js",
     "demo-online-orders": "node scripts/demo-online-orders.js",
     "demo-stripe-orders": "node scripts/demo-stripe-orders.js",
-    "demo-ecwid-orders": "node scripts/demo-ecwid-orders.js"
+    "demo-ecwid-orders": "node scripts/demo-ecwid-orders.js",
+    "demo-holiday-orders": "node scripts/demo-holiday-orders.js"
   },
   "engines": {
     "node": ">=22.13"

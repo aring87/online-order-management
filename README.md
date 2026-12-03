@@ -260,6 +260,13 @@ It is laid out like a hand-kept sheet, to give the importer a realistic test:
 
 To make a fresh copy with dates around today, run `npm run sample-data`.
 
+**Fake holiday orders.** With the program open, double-click **`demo-holiday-orders.bat`** (or run `npm run demo-holiday-orders`) to see a holiday rush filled in.
+- **What it adds:** about 120 Christmas and 90 Thanksgiving phone orders for this year, entered with the holiday menu. Prime Rib by the rib with crack & tie, turkeys by size, hams, lamb, sides and pies, with initials and pickup days. Most pickups are on the busiest days.
+- **Where to look:** Prep list → tap **🎄 Christmas** or **🦃 Thanksgiving** → **📋 Summary**. Then try **By item** and **By cut**, the Prep board and the Counter.
+- **Marked as fake:** made-up names, 555 phone numbers, and "DEMO holiday order (fake)" in the notes.
+- **Removing them:** `demo-holiday-orders.bat --remove` (or `node scripts/demo-holiday-orders.js --remove`) deletes every one of them again and leaves real orders alone.
+- **Options:** `--christmas 200 --thanksgiving 0` changes how many of each.
+
 **Fake online orders (live demo).** With the program open on the **Online orders** tab, double-click **`demo-online-orders.bat`** (or run `npm run demo-online-orders`). It acts like customers ordering on the website: 3 orders arrive right away, then one about every 20 seconds, 10 in total. Each one pops up with an alert, the unread count, the **NEW** ribbon and a ticket on the prep board.
 - **Returning customers:** some of the fake online customers are also in the sample spreadsheet, so their history shows imported and online orders together.
 - **Options:** `node scripts/demo-online-orders.js --count 20 --now 5 --every 10`
