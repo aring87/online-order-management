@@ -12,7 +12,7 @@ const { createEcwid } = require('./ecwid');
 const { itemTotals } = require('./reports');
 const { listHolidays, saveHolidays, HolidayError } = require('./holidays');
 const { setActualWeight, setActualPrice } = require('./weigh');
-const { slotsFor, slotCount, configure: configureSlots, assignSlotNumber, backfillSlotNumbers, pickupProblem, hoursOn } = require('./slots');
+const { slotsFor, slotCount, configure: configureSlots, assignSlotNumber, backfillSlotNumbers, pickupProblem, hoursOn, noticeProblem } = require('./slots');
 
 // The shop's week (Sunday first): closed Monday, Sunday until 3 PM, otherwise the general hours.
 const DEFAULT_DAYS = [{ open: '10:00', close: '15:00' }, null, {}, {}, {}, {}, {}];
@@ -46,7 +46,8 @@ function validateOrder(body, db) {
   if (!name) throw new ValidationError('Name is required.');
   if (!EMAIL_RE.test(email)) throw new ValidationError('A valid email is required.');
   if (!phone) throw new ValidationError('Phone number is required.');
-  if (pickupDate && !/^\d{4}-\d{2}-\d{2}$/.test(pickupDate)) throw new ValidationError('Invalid date.');
+  if (!pickupDate) throw new ValidationError(fulfillment === 'delivery' ? 'Please choose a delivery date.' : 'Please choose a pickup date.');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(pickupDate) || Number.isNaN(Date.parse(pickupDate))) throw new ValidationError('Invalid date.');
   if (fulfillment === 'delivery' && !deliveryAddress) throw new ValidationError('Delivery address is required.');
   if (!Array.isArray(body.items) || body.items.length === 0) throw new ValidationError('Add at least one item.');
   if (body.items.length > 50) throw new ValidationError('Too many items.');
@@ -187,6 +188,7 @@ const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 function createApp(db, {
   adminPassword, sessionSecret = crypto.randomBytes(32).toString('hex'), stripe: stripeOpts = {},
   pickup = {}, ecwid: ecwidOpts = {}, chargeCheck = {}, tax = {},
+  now = () => new Date(),   // the clock (tests pass a fixed one)
 }) {
   // Sales tax added to orders taken in the program (phone/walk-in and the order page), e.g. VA Food Tax 1%.
   // Website/Stripe orders keep the exact tax they were charged.
@@ -205,6 +207,9 @@ function createApp(db, {
     // Most orders per slot that customers can book online (0 = no limit). Staff can still add more.
     slot_max: Number.isInteger(Number(pickup.slotMax)) && Number(pickup.slotMax) >= 0 && pickup.slotMax !== '' && pickup.slotMax != null
       ? Number(pickup.slotMax) : 10,
+    // Notice needed for online orders picked up today: a slot must start at least this many minutes from now.
+    lead_minutes: Number.isInteger(Number(pickup.leadMinutes)) && Number(pickup.leadMinutes) >= 0 && pickup.leadMinutes !== '' && pickup.leadMinutes != null
+      ? Math.min(Number(pickup.leadMinutes), 24 * 60) : 60,
   };
   // Per-day hours: 7 entries Sunday→Saturday, each { open, close } (missing = general hours) or null = closed.
   const days = Array.isArray(pickup.days) && pickup.days.length === 7 ? pickup.days : DEFAULT_DAYS;
@@ -254,11 +259,17 @@ function createApp(db, {
     const date = /^\d{4}-\d{2}-\d{2}$/.test(req.query.date) ? req.query.date : null;
     if (!date) return res.status(400).json({ error: 'date=YYYY-MM-DD required' });
     const r = slotsFor(db, date, pickupHours);
-    res.json({ ...r, no_time: r.no_time.length, slots: r.slots.map(({ orders, ...s }) => s) });
+    const t = now();
+    res.json({ ...r, no_time: r.no_time.length,
+      // Why this day can't be booked online (already passed, or too late today), if it can't.
+      notice: noticeProblem(date, '', pickupHours, t),
+      slots: r.slots.map(({ orders, ...s }) => ({ ...s, too_soon: Boolean(noticeProblem(date, s.start, pickupHours, t)) })) });
   });
 
   app.get('/api/products', (req, res) => {
-    res.json(db.prepare('SELECT id, name, category, unit, price_cents FROM products WHERE active = 1 ORDER BY category, name').all());
+    // In the butcher's counter order (Beef, Pork, Poultry, Lamb, then anything else), like the prep list.
+    res.json(db.prepare(`SELECT id, name, category, unit, price_cents FROM products WHERE active = 1
+      ORDER BY CASE category WHEN 'Beef' THEN 0 WHEN 'Pork' THEN 1 WHEN 'Poultry' THEN 2 WHEN 'Lamb' THEN 3 ELSE 4 END, category, name`).all());
   });
 
   app.post('/api/orders', (req, res) => {
@@ -267,7 +278,8 @@ function createApp(db, {
       // Online orders can't overbook a pickup slot (checked inside the transaction so two people
       // can't both take the last place).
       // Only real opening hours can be booked online (closed Mondays, Sundays until 3 PM…).
-      const problem = o.pickupDate ? pickupProblem(o.pickupDate, o.pickupTime, pickupHours) : null;
+      const problem = pickupProblem(o.pickupDate, o.pickupTime, pickupHours)
+        || noticeProblem(o.pickupDate, o.pickupTime, pickupHours, now());
       if (problem) throw new ValidationError(problem);
       if (o.pickupDate && o.pickupTime && pickupHours.slot_max > 0
           && slotCount(db, o.pickupDate, o.pickupTime, pickupHours.slot_minutes) >= pickupHours.slot_max) {

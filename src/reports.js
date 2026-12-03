@@ -20,6 +20,12 @@ function cleanName(name) {
   return String(name || '').replace(/\s*[(-]?\s*(per|\/)\s*(lb|pound)\s*\)?\s*$/i, '').replace(/\s+/g, ' ').trim();
 }
 const cleanCut = (cut) => String(cut || '').replace(/\s+/g, ' ').trim();
+// "2 × 8 lb packs; Crack & tie" → { cut: 'Crack & tie', packs: ['2 × 8 lb'] }
+function splitPacks(text) {
+  const parts = String(text || '').split(';').map(cleanCut).filter(Boolean);
+  const packs = parts.filter((x) => PACKS.test(x)).map((x) => x.replace(/\s*packs?$/i, ''));
+  return { cut: parts.filter((x) => !PACKS.test(x)).join('; '), packs };
+}
 
 /**
  * @param basis 'pickup' (prep list) or 'order' (sales)
@@ -112,12 +118,16 @@ function itemTotals(db, { basis = 'pickup', from, to, show = 'all', source = '',
     it.orders.add(r.order_id);
 
     for (const t of cutTags(r)) addCut(t.key, t.label, t.kind, r, name, t.note);
-    const cut = cleanCut(r.cut_instructions);
+    // The same cut adds up whatever packs it comes in: "2 × 8 lb packs; Crack & tie" and "Crack & tie" are one job
+    // (the pack sizes are listed beside it).
+    const { cut, packs } = splitPacks(r.cut_instructions);
     const ck = cut.toLowerCase();
-    if (!it.cuts.has(ck)) it.cuts.set(ck, { cut, lb: 0, each: 0, orders: new Set() });
+    if (!it.cuts.has(ck)) it.cuts.set(ck, { cut, count: 0, lb: 0, each: 0, orders: new Set(), packs: new Map() });
     const c = it.cuts.get(ck);
     c[unitKey] += r.quantity;
+    c.count += pieceCount(r);
     c.orders.add(r.order_id);
+    for (const pk of packs) c.packs.set(pk.toLowerCase(), pk);
   }
 
   const list = [...items.values()].map((it) => ({
@@ -133,7 +143,8 @@ function itemTotals(db, { basis = 'pickup', from, to, show = 'all', source = '',
     days: dayObj(it.days),
     // Special cuts first (most needed first), "no special cut" last.
     cuts: [...it.cuts.values()]
-      .map((c) => ({ cut: c.cut, lb: round(c.lb), each: round(c.each), orders: c.orders.size, order_refs: refsOf(c.orders) }))
+      .map((c) => ({ cut: c.cut, count: round(c.count), lb: round(c.lb), each: round(c.each), packs: [...c.packs.values()],
+        orders: c.orders.size, order_refs: refsOf(c.orders) }))
       .sort((a, b) => (!a.cut - !b.cut) || (b.lb + b.each) - (a.lb + a.each)),
   })).sort((a, b) => (CATEGORY_ORDER.indexOf(a.category) - CATEGORY_ORDER.indexOf(b.category))
     || a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));

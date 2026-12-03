@@ -562,7 +562,7 @@ button.install.primary-h:hover { background: #f4efe9; }
 .more-menu .menu a, .more-menu .menu button { display: block; text-align: left; padding: 9px 12px; border-radius: 7px; color: var(--text); text-decoration: none; background: none; border: 0; font: inherit; font-weight: 500; cursor: pointer; }
 .more-menu .menu a:hover, .more-menu .menu button:hover { background: var(--bg); }
 .more-menu .menu .hidden { display: none !important; }
-.board-new { background: #fff4d6; border: 1px solid #f1d58a; color: #5c4300; border-radius: 10px; padding: 10px 14px; margin-bottom: 12px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.board-new { background: #fff4d6; border: 1px solid #f1d58a; color: #5c4300; border-radius: 10px; padding: 10px 14px; margin-bottom: 12px; line-height: 1.6; }
 .board-new.hidden { display: none; }
 .mini-ribbon { background: #e8a317; color: #2b2420; font-weight: 800; font-size: .7rem; padding: 1px 6px; border-radius: 4px; letter-spacing: .06em; }
 .tabs .count + .count { margin-left: 4px; }
@@ -691,3 +691,28 @@ button.byday-chip:hover { background: #fbf3ef; }
 .hol-row .hol-name { width: 100%; }
 @media (max-width: 560px) { .hol-row { grid-template-columns: 1fr 1fr auto; } .hol-row .hol-name { grid-column: 1 / -1; } .hol-row .hol-to-label { display: none; } }
 .hol-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+
+/* ---------- Polish ---------- */
+/* Order numbers and slot counts never break across lines ("#1077", "0 / 10", "#11–20"). */
+.onum, .slot-count, .slot-range { white-space: nowrap; }
+/* How a cut's pounds are split into packages on the prep list: "in 2 × 8 lb, 2 × 6 lb packs" */
+.t-packs { color: var(--muted); font-size: .82rem; margin-left: 6px; white-space: nowrap; }
+@media print { .pl .t-packs { color: #333; } }
+/* Order page confirmation: when to come */
+.done-when { font-weight: 700; font-size: 1.1rem; margin: 10px 0 4px; }
+
+@media (max-width: 700px) {
+  /* Admin header on a phone: the shop name, then one row of compact buttons (the bell keeps its tooltip). */
+  body.admin header.top { padding-bottom: 12px; }
+  body.admin header.top .wrap { gap: 8px; }
+  body.admin .header-actions { width: 100%; flex-wrap: nowrap; }
+  body.admin .header-actions > * { flex: 0 0 auto; }
+  body.admin .header-actions button.install, body.admin .more-menu summary { padding: 6px 10px; font-size: .88rem; }
+  #alerts .lbl { display: none; }
+  /* The four main tabs as an even 2 × 2 grid instead of a ragged wrap. */
+  .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .tabs button { padding-left: 8px; padding-right: 8px; }
+}
+/* Slot cards: the time on top, its pickup numbers underneath, the same in every card. */
+.slot-head b { text-align: left; }
+.slot-card .slot-range { display: block; margin: 2px 0 0; }

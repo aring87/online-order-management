@@ -1,7 +1,7 @@
 'use strict';
 
 const $ = (sel) => document.querySelector(sel);
-const money = (cents) => `$${(cents / 100).toFixed(2)}`;
+const money = (cents) => `$${(cents / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 let products = [];
@@ -42,7 +42,7 @@ function updateTotal() {
   const items = selectedItems();
   const total = items.reduce((s, it) => s + Math.round(it.quantity * it.product.price_cents), 0);
   $('#total').textContent = money(total);
-  $('#item-count').textContent = items.length;
+  $('#item-count').textContent = items.length ? `${items.length} item${items.length === 1 ? '' : 's'} · estimated total` : 'No items chosen yet';
 }
 
 function showError(msg) {
@@ -63,7 +63,11 @@ $('#order-form').addEventListener('submit', async (e) => {
   showError('');
   const items = selectedItems();
   if (!items.length) return showError('Please enter a quantity for at least one item.');
-  if (closedDay) return showError(closedDay);
+  if (!$('#pickup_date').value) {
+    $('#pickup_date').focus();
+    return showError(`Please choose a ${$('#fulfillment').value === 'delivery' ? 'delivery' : 'pickup'} date.`);
+  }
+  if (dayProblem) return showError(dayProblem);
 
   const f = e.target;
   const payload = {
@@ -90,7 +94,11 @@ $('#order-form').addEventListener('submit', async (e) => {
     // Pickup number (by time slot) when there is one, otherwise the order number.
     $('#done-number').textContent = data.slot_number ?? data.id;
     $('#done-number-label').textContent = data.slot_number != null ? 'Your pickup number' : 'Your order number';
-    $('#done-msg').textContent = `${data.items.length} item(s) · estimated ${money(data.total_cents)}. We'll contact you at ${payload.email} if we have any questions.`;
+    // When to come: "Pickup: Thursday, December 3, 10:00 – 10:30 AM"
+    const slot = $('#pickup_time').selectedOptions[0];
+    const dayText = new Date(`${data.pickup_date}T00:00`).toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' });
+    $('#done-when').textContent = `${payload.fulfillment === 'delivery' ? 'Delivery' : 'Pickup'}: ${dayText}, ${slot?.value ? slot.text.replace(/ — .*$/, '') : 'any time we are open'}`;
+    $('#done-msg').textContent = `${data.items.length} item${data.items.length === 1 ? '' : 's'} · estimated ${money(data.total_cents)}. We'll contact you at ${payload.email} if we have any questions.`;
     saveDetails();
     f.classList.add('hidden');
     $('#done').classList.remove('hidden');
@@ -146,8 +154,9 @@ function slotOptions({ open = '10:00', close = '18:00', slot_minutes: step = 30 
 fetch('/api/settings').then((r) => r.json()).then((s) => { $('#pickup_time').innerHTML += slotOptions(s.pickup); })
   .catch(() => { $('#pickup_time').innerHTML += slotOptions(); });
 
-// Once a date is picked, show how many places are left in each slot; full slots can't be chosen.
-let closedDay = '';
+// Once a date is picked, show how many places are left in each slot; full slots can't be chosen,
+// and today's slots that are too soon to have the order ready aren't offered.
+let dayProblem = '';
 async function refreshSlots() {
   const date = $('#pickup_date').value;
   if (!date) return;
@@ -155,13 +164,13 @@ async function refreshSlots() {
   try { data = await (await fetch(`/api/slots?date=${date}`)).json(); } catch { return; }
   if (!data.slots) return;
   // Closed days (e.g. Mondays) can't be chosen; other days list only that day's slots (Sundays until 3 PM).
-  closedDay = data.closed ? `Sorry, we're closed on ${data.day}s. Please choose another day.` : '';
-  $('#date-note').textContent = closedDay;
-  $('#date-note').classList.toggle('hidden', !closedDay);
-  $('#pickup_time').disabled = Boolean(closedDay);
+  dayProblem = data.closed ? `Sorry, we're closed on ${data.day}s. Please choose another day.` : data.notice || '';
+  $('#date-note').textContent = dayProblem;
+  $('#date-note').classList.toggle('hidden', !dayProblem);
+  $('#pickup_time').disabled = Boolean(dayProblem);
   const nice = (t) => new Date(2000, 0, 1, Number(t.slice(0, 2)), Number(t.slice(3, 5))).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   const chosen = $('#pickup_time').value;
-  $('#pickup_time').innerHTML = '<option value="">Any time</option>' + data.slots.map((s) => {
+  $('#pickup_time').innerHTML = '<option value="">Any time</option>' + data.slots.filter((s) => !s.too_soon).map((s) => {
     const left = s.max ? s.max - s.count : null;
     const note = s.full ? ' — FULL' : left !== null && left <= 3 ? ` — only ${left} left` : '';
     return `<option value="${s.start}" ${s.full ? 'disabled' : ''}>${nice(s.start)} – ${nice(s.end)}${note}</option>`;

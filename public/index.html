@@ -35,6 +35,7 @@
         <h2 style="margin-top:0">Thanks! Your order has been placed.</h2>
         <div class="your-number"><span id="done-number-label" class="label">Your order number</span><span id="done-number"></span></div>
         <p>Please give this number when you pick up.</p>
+        <p id="done-when" class="done-when"></p>
         <p id="done-msg"></p>
         <p class="muted">Items priced by the pound are estimates — your final price is based on the actual weight.</p>
       </div>
@@ -44,7 +45,8 @@
     <form id="order-form" novalidate>
       <section class="card">
         <h2>1. Choose your cuts</h2>
-        <p class="muted">Enter a quantity for anything you'd like. Add cutting instructions (thickness, ground, trimmed, vacuum-packed, etc.).</p>
+        <p class="muted">Enter a quantity for anything you'd like. Add cutting instructions (thickness, ground, trimmed, vacuum-packed, etc.).
+          Meat sold by the pound is weighed when we cut it, so your final price is based on the actual weight.</p>
         <div id="products">Loading products…</div>
       </section>
 
@@ -64,7 +66,7 @@
               <option value="delivery">Delivery</option>
             </select>
           </div>
-          <div class="field"><label for="pickup_date" id="date-label">Pickup date</label><input id="pickup_date" name="pickup_date" type="date"><p id="date-note" class="date-note hidden"></p></div>
+          <div class="field"><label for="pickup_date"><span id="date-label">Pickup date</span> *</label><input id="pickup_date" name="pickup_date" type="date" required><p id="date-note" class="date-note hidden"></p></div>
           <div class="field"><label for="pickup_time">Pickup time</label><select id="pickup_time" name="pickup_time"><option value="">Any time</option></select></div>
         </div>
         <div class="field hidden" id="address-field">
@@ -81,7 +83,7 @@
         <div id="error" class="error hidden"></div>
         <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
           <div>
-            <div class="muted"><span id="item-count">0</span> item(s) · estimated total</div>
+            <div class="muted" id="item-count">No items chosen yet</div>
             <div class="total" id="total">$0.00</div>
           </div>
           <button type="submit" id="submit">Place order</button>

@@ -124,4 +124,31 @@ function pickupProblem(date, time, hours) {
   return null;
 }
 
-module.exports = { slotsFor, slotCount, slotStart, configure, assignSlotNumber, backfillSlotNumbers, numberRange, hoursOn, pickupProblem };
+// The shop's calendar date for a moment (the computer running the program is in the shop's time zone).
+const localDay = (d) => new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+const noticeText = (m) => (m === 60 ? 'an hour' : m % 60 === 0 ? `${m / 60} hours` : m > 60 ? `${Math.round(m / 6) / 10} hours` : `${m} minutes`);
+
+/**
+ * Online orders need notice: no days in the past, and for today only slots that start at least
+ * hours.lead_minutes from now (time to cut and pack the order). Why not, or null if it's fine.
+ * Without a time ("any time"), today is fine as long as a slot is still left after the notice.
+ */
+function noticeProblem(date, time, hours, now = new Date()) {
+  const today = localDay(now);
+  if (date < today) return 'That date has already passed. Please choose another day.';
+  if (date > today) return null;
+  const lead = hours.lead_minutes || 0;
+  const earliest = now.getHours() * 60 + now.getMinutes() + lead;
+  const step = hours.slot_minutes;
+  if (time) {
+    if (toMin(slotStart(time, step)) >= earliest) return null;
+    return lead ? `That time is too soon — we need ${noticeText(lead)} to prepare an order. Please choose a later time or another day.`
+      : 'That time has already passed. Please choose a later time.';
+  }
+  const h = hoursOn(date, hours);
+  if (h && earliest + step > toMin(h.close)) return "It's too late to order for pickup today. Please choose another day.";
+  return null;
+}
+
+module.exports = { slotsFor, slotCount, slotStart, configure, assignSlotNumber, backfillSlotNumbers, numberRange, hoursOn, pickupProblem,
+  noticeProblem, localDay };

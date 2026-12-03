@@ -27,13 +27,13 @@ Every order has an **order number** (#47). It's shown big on screen, on the prin
   - **🥩 By item / ✂ By cut:** *By item* groups by meat and item. *By cut* groups by **type of cut**, using the website's option answers and typed cut instructions, for example *Spatchcock × 8: Whole Chicken × 8*, *✓ Crack & tie × 3: Prime Rib × 3 (42 lb)*, *Thickness: 1.5" × 4: Ribeye × 2, NY Strip × 2*. **"× N" is how many pieces to cut** (chickens by the piece; for by-the-pound items, the number of packages, e.g. *3 × 1.5 lb packs* = 3, otherwise one per order line), with the pounds beside it. Pick a day with the day buttons to see the counts for just that day. Special requests are listed with their order numbers, and items with no special cut come last. The **Cut** dropdown shows just one cut (with its count), e.g. only Spatchcock. "No thanks" answers aren't counted as jobs.
   - **Always up to date:** the list is added up from the orders every time, so new website orders, cancellations and weight changes show up within seconds while it's open.
   - **⬇ Excel** downloads the totals as a spreadsheet.
-  - **Matching:** the same item spelled differently ("Ribeye Steak", "ribeye steak", "Ribeye Steak (per lb)") is counted together.
+  - **Matching:** the same item spelled differently ("Ribeye Steak", "ribeye steak", "Ribeye Steak (per lb)") is counted together, and so is the same cut whatever packs it comes in: *Trimmed for smoking 20.5 lb (2 orders) · in 2 × 8 lb packs*.
   - **Holidays (🦃 Thanksgiving, 🎄 Christmas):** tap a holiday button on the Prep list to total *everything* due for pickup over that holiday rush, so you know how much turkey, prime rib, etc. to order. A **Per day** row splits it by pickup day (tap a day to see just that day), and a **📅 Day by day** table below it shows every item (or, in *By cut*, every cut and how many to cut) with one column per day plus a total, so you can see what's needed each day of the rush. The same table appears on the printout and at the bottom of the Excel download. It shows whenever the list covers more than one day, including *Next 7 days*. Each holiday button shows its order count. Thanksgiving (the Sunday–Wednesday before) and Christmas (Dec 19–24) are filled in for last year, this year and next year; last year's are handy to see what sold. **✎ Edit holidays** changes the days, removes one, or adds others (Easter, New Year's…).
 - **New order:** enter phone or walk-in orders, with a pickup date and ready-by time. Start typing a name to pick an existing customer.
 - **Import from Excel:** load the existing spreadsheet (.xlsx or .csv). See below.
 - **Export to Excel:** download everything as a spreadsheet, one row per item.
 - **Stripe:** paid Stripe Checkout and Payment Link orders come in by themselves as online orders, marked **💳 Paid**. See "Connecting Stripe" below.
-- **Online order page** (`/`): customers pick cuts, add cutting instructions, and choose a pickup date and time. They're shown their order number when they're done.
+- **Online order page** (`/`): customers pick cuts (listed Beef, Pork, Poultry, Lamb, like the counter), add cutting instructions, and choose a pickup date and time. It tells them up front that meat sold by the pound is priced on its actual weight. A pickup date is required, and they can't pick a day that has passed or a time too soon to have the order ready (see *Notice for online orders* below). When they're done they see their pickup number and exactly when to come ("Pickup: Thursday, December 3, 10:30 AM – 11:00 AM").
 
 ## Going live: checklist
 
@@ -103,6 +103,12 @@ Orders with other times, from imports or Stripe, go into the slot they fall in (
 - **Imported and Stripe orders:** always accepted, since the customer has already paid. They do count toward the slot.
 - **Changing the limit:** set `PICKUP_SLOT_MAX` in `.env` (0 = no limit), then restart.
 
+**Notice for online orders:** a cut-to-order needs time, so the order page only offers pickups the shop can have ready.
+- **Past days** can't be booked.
+- **Today:** only slots starting at least **1 hour** from now. At 2:10 PM the first slot offered is 3:30 PM, and late in the day the page says *"It's too late to order for pickup today."*
+- **Changing it:** set `PICKUP_LEAD_MINUTES` in `.env` (default 60), then restart.
+- **Staff** entering an order with **New order** can still book any time, for walk-ins and regulars.
+
 **Opening hours:** pickups run **10:00 AM – 6:00 PM**, except:
 - **Mondays:** closed. Customers who pick a Monday see "Sorry, we're closed on Mondays".
 - **Sundays:** 10:00 AM – 3:00 PM, so the last slot is 2:30–3:00 PM, with pickup numbers #91–100.
@@ -113,6 +119,7 @@ The program re-checks this when an order is placed. Staff can still book a close
 - **Normal hours:** `PICKUP_OPEN=10:00` and `PICKUP_CLOSE=18:00` (24-hour clock).
 - **Closed days:** `PICKUP_CLOSED_DAYS=mon`, comma-separated. Leave it blank to open every day.
 - **One day's hours:** `PICKUP_HOURS_SUN=10:00-15:00`, and the same for any other day (`PICKUP_HOURS_SAT=09:00-17:00`…).
+- **Notice for same-day online orders:** `PICKUP_LEAD_MINUTES=60`.
 
 ## Importing the Excel spreadsheet
 

@@ -16,7 +16,7 @@ async function login(req, password = 'secret') {
 
 async function withServer(fn) {
   const db = openDb(':memory:');
-  const server = createApp(db, { adminPassword: 'secret' }).listen(0);
+  const server = createApp(db, { adminPassword: 'secret', now: () => new Date(2026, 10, 15, 8, 0) }).listen(0);
   await new Promise((r) => server.once('listening', r));
   const base = `http://127.0.0.1:${server.address().port}`;
   const req = async (path, { method = 'GET', body, headers = {} } = {}) => {

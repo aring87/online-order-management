@@ -7,7 +7,8 @@ const { createApp } = require('../src/app');
 
 async function withServer(fn) {
   const db = openDb(':memory:');
-  const server = createApp(db, { adminPassword: 'secret' }).listen(0);
+  // A fixed clock (Sunday Nov 15, 2026, 8 AM) so the dates below are always in the future for online orders.
+  const server = createApp(db, { adminPassword: 'secret', now: () => new Date(2026, 10, 15, 8, 0) }).listen(0);
   await new Promise((r) => server.once('listening', r));
   const base = `http://127.0.0.1:${server.address().port}`;
   const login = await fetch(base + '/api/admin/login', {
@@ -191,7 +192,7 @@ test('pickup slots: settings and item totals for one half-hour slot', async () =
   const post = (body) => fetch(base + '/api/admin/orders', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   try {
     const { days, ...general } = (await (await fetch(base + '/api/settings')).json()).pickup;
-    assert.deepEqual(general, { open: '09:00', close: '17:00', slot_minutes: 30, slot_max: 10 });
+    assert.deepEqual(general, { open: '09:00', close: '17:00', slot_minutes: 30, slot_max: 10, lead_minutes: 60 });
     assert.equal(days[1], null, 'closed Monday by default');
     assert.deepEqual(days[0], { open: '10:00', close: '15:00' }, 'Sunday until 3 PM by default');
     assert.deepEqual(days[2], { open: '09:00', close: '17:00' }, 'other days use the general hours');
@@ -459,4 +460,87 @@ test('prep list over several days: each item and cut has its own per-day amounts
   // Sales (by order date) doesn't split by pickup day.
   const { data: sales } = await req('/api/admin/reports/items?basis=order');
   assert.deepEqual(sales.items.find((i) => i.name === 'Whole Chicken').days, {});
+}));
+
+test('online orders need a pickup date, not in the past, with an hour\'s notice today', async () => {
+  // The shop's clock: Wednesday Dec 2, 2026, 2:10 PM (open 10-6, 30-minute slots, 60 minutes' notice by default).
+  const db = openDb(':memory:');
+  const server = createApp(db, { adminPassword: null, now: () => new Date(2026, 11, 2, 14, 10) }).listen(0, '127.0.0.1');
+  await new Promise((r) => server.once('listening', r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const place = async (o) => {
+    const res = await fetch(base + '/api/orders', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(online(o)) });
+    return { status: res.status, data: await res.json() };
+  };
+  try {
+    let r = await place({ pickup_date: '' });
+    assert.equal(r.status, 400);
+    assert.match(r.data.error, /choose a pickup date/);
+    assert.match((await place({ pickup_date: '', fulfillment: 'delivery', delivery_address: '1 Main St' })).data.error, /choose a delivery date/);
+
+    r = await place({ pickup_date: '2026-12-01', pickup_time: '15:00' });
+    assert.equal(r.status, 400, 'yesterday');
+    assert.match(r.data.error, /already passed/);
+
+    r = await place({ pickup_date: '2026-12-02', pickup_time: '15:00' });
+    assert.equal(r.status, 400, '3:00 today is only 50 minutes away');
+    assert.match(r.data.error, /too soon — we need an hour/);
+    assert.equal((await place({ pickup_date: '2026-12-02', pickup_time: '11:00' })).status, 400, 'this morning has gone by');
+    r = await place({ pickup_date: '2026-12-02', pickup_time: '15:30', email: 'a@example.com', phone: '555-0101' });
+    assert.equal(r.status, 201, '3:30 today is fine');
+    assert.equal((await place({ pickup_date: '2026-12-02', pickup_time: '', email: 'b@example.com', phone: '555-0102' })).status, 201,
+      '"any time" today is fine while slots are left');
+    assert.equal((await place({ pickup_date: '2026-12-03', pickup_time: '10:00', email: 'c@example.com', phone: '555-0103' })).status, 201, 'tomorrow morning');
+
+    // The order form is told which of today's slots are too soon, and when a day can't be booked at all.
+    const slots = async (d) => (await fetch(`${base}/api/slots?date=${d}`)).json();
+    const today = await slots('2026-12-02');
+    assert.equal(today.notice, null);
+    assert.deepEqual(today.slots.filter((s) => s.too_soon).map((s) => s.start).slice(-2), ['14:30', '15:00']);
+    assert.equal(today.slots.find((s) => s.start === '15:30').too_soon, false);
+    assert.match((await slots('2026-12-01')).notice, /already passed/);
+    assert.equal((await slots('2026-12-03')).slots.some((s) => s.too_soon), false);
+
+    // Staff can still book anything (a walk-in wanting it in 10 minutes, or a back-dated order).
+    const staff = await fetch(base + '/api/admin/orders', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'Walk-in', pickup_date: '2026-12-02', pickup_time: '14:30', items: [{ name: 'Bacon', quantity: 1 }] }) });
+    assert.equal(staff.status, 201);
+  } finally { server.closeAllConnections(); server.close(); }
+});
+
+test('late in the day, today can no longer be booked online', async () => {
+  const db = openDb(':memory:');
+  const server = createApp(db, { adminPassword: null, now: () => new Date(2026, 11, 2, 17, 5), pickup: { leadMinutes: '30' } }).listen(0, '127.0.0.1');
+  await new Promise((r) => server.once('listening', r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  try {
+    // 5:05 PM + 30 minutes = 5:35: the last slot (5:30-6:00) has started, so nothing is left today.
+    const day = await (await fetch(`${base}/api/slots?date=2026-12-02`)).json();
+    assert.match(day.notice, /too late to order for pickup today/);
+    const res = await fetch(base + '/api/orders', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(online({ pickup_date: '2026-12-02', pickup_time: '' })) });
+    assert.equal(res.status, 400);
+  } finally { server.closeAllConnections(); server.close(); }
+});
+
+test('the product list is in the butcher\'s counter order: beef, pork, poultry, lamb', () => withServer(async (req) => {
+  const { data } = await req('/api/products', { auth: false });
+  const cats = [...new Set(data.map((p) => p.category))];
+  assert.deepEqual(cats, ['Beef', 'Pork', 'Poultry', 'Lamb']);
+}));
+
+test('prep list by item: the same cut adds up whatever packs it comes in', () => withServer(async (req) => {
+  const mk = (name, cut, quantity) => req('/api/admin/orders', { method: 'POST',
+    body: { name, pickup_date: '2026-12-01', items: [{ name: 'Beef Brisket', quantity, unit: 'lb', unit_price_cents: 899, cut_instructions: cut }] } });
+  await mk('A', '2 × 8 lb packs; Trimmed for smoking', 16);
+  await mk('B', 'trimmed for smoking', 4.5);
+  await mk('C', 'flat only', 6);
+  await mk('D', '3 × 2 lb packs', 6);
+  const { data } = await req('/api/admin/reports/items?basis=pickup&from=2026-12-01&to=2026-12-01');
+  const cuts = data.items.find((i) => i.name === 'Beef Brisket').cuts;
+  assert.deepEqual(cuts.map((c) => [c.cut, c.lb, c.orders, c.count, c.packs]), [
+    ['Trimmed for smoking', 20.5, 2, 3, ['2 × 8 lb']],
+    ['flat only', 6, 1, 1, []],
+    ['', 6, 1, 3, ['3 × 2 lb']],
+  ]);
 }));

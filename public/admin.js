@@ -1,7 +1,8 @@
 'use strict';
 
 const $ = (s) => document.querySelector(s);
-const money = (c) => `$${((c || 0) / 100).toFixed(2)}`;
+const MONEY = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const money = (c) => `${c < 0 ? '−' : ''}$${MONEY.format(Math.abs(c || 0) / 100)}`;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const STATUSES = { new: 'New', preparing: 'Preparing', ready: 'Ready', picked_up: 'Picked up / Delivered', cancelled: 'Cancelled' };
 const when = (s) => s ? new Date(s.replace(' ', 'T') + 'Z').toLocaleDateString([], { dateStyle: 'medium' }) : '—';
@@ -670,6 +671,7 @@ function rangeDates(key) {
 
 function setMode(mode) {
   tPrefs.mode = mode; saveT();
+  $('#t-heading').textContent = mode === 'sales' ? 'Sales report' : 'Prep list';
   document.querySelectorAll('#t-mode [data-mode]').forEach((b) => {
     b.classList.toggle('active', b.dataset.mode === mode); b.setAttribute('aria-checked', b.dataset.mode === mode);
   });
@@ -848,6 +850,8 @@ async function loadTotals() {
   renderTotals();
 }
 
+// "in 2 × 8 lb, 2 × 6 lb packs": how the pounds for a cut are split into packages.
+const packsNote = (packs) => (packs?.length ? ` <span class="t-packs">in ${packs.map(esc).join(', ')} packs</span>` : '');
 function totalsHtml(data, print) {
   const sales = tPrefs.mode === 'sales';
   const cats = [...new Set(data.items.map((i) => i.category))];
@@ -861,13 +865,13 @@ function totalsHtml(data, print) {
         const special = it.cuts.filter((c) => c.cut);
         const rows = it.cuts.length > 1 || special.length ? it.cuts.map((c) => `<tr class="t-cut">
             <td class="t-check">${print ? '☐' : ''}</td>
-            <td class="t-name">${c.cut ? `<span class="cut-inline">✂ ${esc(c.cut)}</span>` : '<span class="muted">no special cut</span>'}</td>
+            <td class="t-name">${c.cut ? `<span class="cut-inline">✂ ${esc(c.cut)}</span>` : '<span class="muted">no special cut</span>'}${packsNote(c.packs)}</td>
             <td class="t-qty">${esc(fmtQty(c.lb, c.each))}</td>
             <td class="t-orders muted">${ordersLink(c.orders, c.order_refs, print)}</td>
             ${sales ? '<td></td>' : ''}</tr>`).join('') : '';
         return `<tr class="t-item">
             <td class="t-check">${print && !rows ? '☐' : ''}</td>
-            <td class="t-name"><b>${esc(it.name)}</b>${!print && !sales && it.packed_lines ? ` <span class="muted t-packed">${it.packed_lines}/${it.lines} packed</span>` : ''}</td>
+            <td class="t-name"><b>${esc(it.name)}</b>${rows ? '' : packsNote(it.cuts[0]?.packs)}${!print && !sales && it.packed_lines ? ` <span class="muted t-packed">${it.packed_lines}/${it.lines} packed</span>` : ''}</td>
             <td class="t-qty"><b>${esc(fmtQty(it.lb, it.each))}</b></td>
             <td class="t-orders">${ordersLink(it.orders, it.order_refs, print)}</td>
             ${sales ? `<td class="t-money">${money(it.revenue_cents)}</td>` : ''}</tr>${rows}`;
@@ -991,7 +995,9 @@ $('#t-csv').addEventListener('click', () => {
   } else for (const it of totalsData.items) {
     lines.push([it.category, it.name, 'ALL', it.lb, it.each, it.orders, (it.revenue_cents / 100).toFixed(2)]);
     if (it.cuts.length > 1 || it.cuts.some((c) => c.cut)) {
-      for (const c of it.cuts) lines.push([it.category, it.name, c.cut || '(no special cut)', c.lb, c.each, c.orders, '']);
+      for (const c of it.cuts) {
+        lines.push([it.category, it.name, `${c.cut || '(no special cut)'}${c.packs?.length ? ` (in ${c.packs.join(', ')} packs)` : ''}`, c.lb, c.each, c.orders, '']);
+      }
     }
   }
   const g = dayGridData(totalsData);
@@ -1357,7 +1363,7 @@ function weighBar(o, { detail = false } = {}) {
       return `<div class="wb-line wb-hold">💳 Card on hold: <b>${money(w.hold_cents)}</b>${by}</div>
         <div class="wb-note">${note}<br>💳 The final ${money(weighed ? Math.max(charge, w.actual_cents) : w.hold_cents)} is charged automatically when you mark the order <b>Ready</b>.</div>`;
     })(),
-    pay_at_pickup: `<div class="wb-line wb-due">💵 Due at pickup: <b>${amt}</b>${weighed ? '' : ' <span class="muted">(estimate — weigh to get the final price)</span>'}</div>
+    pay_at_pickup: `<div class="wb-line wb-due">💵 Due at pickup: <b>${amt}</b>${weighed ? '' : ' <span class="muted">(estimate — enter the scale prices for the final price)</span>'}</div>
       <div class="wb-btns">${btn('collected', `💵 Paid at pickup ${amt}`)}</div>`,
     refund_due: `<div class="wb-line wb-refund">Refund <b>${amt}</b> to the customer</div>
       <div class="wb-btns">${btn('refund', `↩ Refund ${amt}`)}${btn('waive', 'No refund', 'small link')}</div>`,
@@ -1722,7 +1728,7 @@ const alertsOn = () => { try { return localStorage.getItem('order-alerts') === '
 function updateAlertsButton() {
   const on = alertsOn() && audioCtx;
   $('#alerts').classList.toggle('hidden', !!on);
-  $('#alerts').textContent = alertsOn() ? '🔔 Click to re-enable sound' : '🔔 Turn on order alerts';
+  $('#alerts').innerHTML = `🔔 <span class="lbl">${alertsOn() ? 'Click to re-enable sound' : 'Turn on order alerts'}</span>`;
 }
 $('#alerts').addEventListener('click', async () => {
   audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();

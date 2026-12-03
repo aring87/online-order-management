@@ -78,6 +78,7 @@ const app = createApp(db, {
   pickup: {
     open: process.env.PICKUP_OPEN, close: process.env.PICKUP_CLOSE,
     slotMinutes: process.env.PICKUP_SLOT_MINUTES, slotMax: process.env.PICKUP_SLOT_MAX,
+    leadMinutes: process.env.PICKUP_LEAD_MINUTES,
     days: pickupDays(),
   },
 });

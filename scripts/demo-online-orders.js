@@ -64,8 +64,13 @@ function openSlot() {
     const d = new Date(Date.now() + offset * 864e5);
     const dow = d.getDay();
     if (dow === 1) continue;
-    const times = TIMES.filter((t) => dow !== 0 || t < '14:30' || t === '14:30');
-    return { pickup_date: isoDay(offset), pickup_time: Math.random() < 0.8 ? pick(times) : '' };
+    // Today: only times at least 90 minutes away (online orders need notice); otherwise try another day.
+    const now = new Date();
+    const cutoff = offset === 0 ? now.getHours() * 60 + now.getMinutes() + 90 : -1;   // minutes into today (may pass midnight)
+    const later = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5)) >= cutoff;
+    const times = TIMES.filter((t) => (dow !== 0 || t <= '14:30') && later(t));
+    if (!times.length) continue;
+    return { pickup_date: isoDay(offset), pickup_time: offset === 0 || Math.random() < 0.8 ? pick(times) : '' };
   }
 }
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
