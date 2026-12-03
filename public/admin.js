@@ -728,6 +728,7 @@ function setGroupBy(g) {
     b.classList.toggle('active', b.dataset.group === g); b.setAttribute('aria-checked', b.dataset.group === g);
   });
   $('#t-cut').classList.toggle('hidden', g !== 'cut');
+  $('#t-source').classList.toggle('hidden', g === 'summary');   // the Summary always counts every order
 }
 setGroupBy(tPrefs.group);
 $('#t-group').addEventListener('click', (e) => {
@@ -864,9 +865,10 @@ function totalsTitle() {
     : `${tPrefs.mode === 'prep' ? 'pickup ' : ''}${day(from)} – ${day(to)}`;
   const slot = tPrefs.mode === 'prep' && $('#t-slot').value ? ` · ${$('#t-slot').selectedOptions[0].text}` : '';
   const cutF = tPrefs.group === 'cut' ? ` · by cut${$('#t-cut').value ? `: ${$('#t-cut').value}` : ''}` : '';
-  return `${what} · ${when}${slot}${cutF} · ${$('#t-source').selectedOptions[0].text}${$('#t-show').value !== 'all' ? ` · ${$('#t-show').selectedOptions[0].text}` : ''}`;
+  return `${what} · ${when}${slot}${cutF} · ${tPrefs.group === 'summary' && tPrefs.mode === 'prep' ? 'All orders (online + in-store)' : $('#t-source').selectedOptions[0].text}${$('#t-show').value !== 'all' ? ` · ${$('#t-show').selectedOptions[0].text}` : ''}`;
 }
 
+let totalsSeq = 0;
 async function loadTotals() {
   const [from, to] = rangeDates($('#t-range').value);
   const p = new URLSearchParams({ basis: tPrefs.mode === 'prep' ? 'pickup' : 'order', show: $('#t-show').value });
@@ -877,9 +879,14 @@ async function loadTotals() {
   if (slot === 'none') p.set('notime', '1');
   else if (slot) { p.set('time_from', slot); p.set('time_to', hhmm(toMin(slot) + pickupHours.slot_minutes)); }
   const wantSummary = tPrefs.group === 'summary' && tPrefs.mode === 'prep' && from && to;
-  [totalsData, summaryData] = await Promise.all([api(`/api/admin/reports/items?${p}`),
-    wantSummary ? api(`/api/admin/reports/holiday-summary?${p}`).catch(() => null) : null,
+  const seq = ++totalsSeq;   // tapping quickly (a holiday, then Summary) starts two loads: only the newest counts
+  const [items, summary] = await Promise.all([api(`/api/admin/reports/items?${p}`),
+    // Like the holiday sheets' Summary: always phone and website orders together (the source filter doesn't apply).
+    wantSummary ? api(`/api/admin/reports/holiday-summary?${new URLSearchParams([...p].filter(([k]) => k !== 'source'))}`).catch(() => null) : null,
     loadPrepDays(from, to).catch(() => {}), loadHolidays().catch(() => {})]);
+  if (seq !== totalsSeq) return;
+  totalsData = items;
+  summaryData = summary;
   renderTotals();
 }
 
@@ -1017,7 +1024,8 @@ function summaryHtml(s, print) {
   const body = s.groups.map((g) => `<tr class="dg-cat"><th colspan="${span}">${esc(g.category)}</th></tr>${g.rows.map((r) => `<tr>
       <th scope="row">${esc(r.label)}</th>${s.days.map((d) => `<td>${num(r.days[d], r.unit)}</td>`).join('')}
       <td class="dg-total"><b>${num(r.total, r.unit)}</b></td></tr>`).join('')}`).join('');
-  return `<section class="dg sumgrid"><h3 class="dg-title">📋 Summary <small class="muted">${s.orders} order${s.orders === 1 ? '' : 's'} · phone and website together</small></h3>
+  return `<section class="dg sumgrid"><h3 class="dg-title">📋 Summary <small class="muted">${s.orders} order${s.orders === 1 ? '' : 's'} · phone and website together</small>
+    ${print ? '' : '<button type="button" class="secondary small" id="pick-lists" title="A page per item with every customer, like the holiday sheets\' tabs">🖨 Pick lists</button>'}</h3>
     <div class="dg-wrap"><table class="daygrid"><thead><tr><th>Item</th>${s.days.map((d) => `<th class="dg-day">${esc(shortDay(d))}</th>`).join('')}<th class="dg-total">Total</th></tr></thead>
     <tbody>${body}</tbody></table></div></section>`;
 }
@@ -1030,6 +1038,43 @@ $('#t-print').addEventListener('click', () => {
     ${tPrefs.group === 'summary' ? summaryHtml(summaryData, true) : `${dayGridHtml(totalsData, true)}
     ${tPrefs.group === 'cut' ? byCutHtml(totalsData, true) : totalsHtml(totalsData, true)}`}</div>`;
   window.print();
+});
+
+// 🖨 Pick lists: like the printed tabs of the holiday sheets. A page per item with every customer, their choices,
+// pickup day, initials, a box to tick when it's picked up, and the item's totals by day.
+// "Prime Rib Roast (ribs)" → "Ribs", "Filet Roast — Whole" → "Whole", "Prime Rib Roast · Crack & tie" → "Crack & tie".
+function pickTotalLabel(label, name) {
+  const rest = label.startsWith(name) ? label.slice(name.length).replace(/^\s*[—·]\s*/, '').trim() : label;
+  if (!rest) return 'All';
+  const inner = rest.match(/^\((.*)\)$/);
+  const t = inner ? inner[1] : rest;
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
+async function printPickLists() {
+  const [from, to] = prepHoliday ? [prepHoliday.from, prepHoliday.to] : rangeDates($('#t-range').value);
+  if (!from || !to) return;
+  const p = new URLSearchParams({ from, to, show: $('#t-show').value });   // every order, phone and website
+  const d = await api(`/api/admin/reports/holiday-picklists?${p}`);
+  if (!d.lists.length) { alert('No holiday items for these days yet.'); return; }
+  const title = totalsTitle();
+  const printed = new Date().toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+  const page = (l) => `<section class="pk">
+    <div class="pk-head"><span>${esc(title)}</span><span>As of ${esc(printed)}</span></div>
+    <h2>${esc(l.name)}${l.hint ? ` <small>${esc(l.hint)}</small>` : ''}</h2>
+    <table class="pk-t"><thead><tr><th></th><th>#</th><th>Name</th><th>Phone</th><th>Order</th><th>Pick up</th><th>Taken by</th><th>Notes</th></tr></thead>
+    <tbody>${l.entries.map((e) => `<tr class="${e.picked_up ? 'done' : ''}"><td class="pk-box">${e.picked_up ? '☑' : '☐'}</td><td>${e.number}</td>
+      <td><b>${esc(e.name)}</b>${e.online ? ' <small>(website)</small>' : ''}</td><td>${esc(e.phone)}</td>
+      <td><b>${e.qty > 1 ? `${e.qty} × ` : ''}${esc(e.choices || '—')}</b></td><td>${esc(shortDay(e.date))}${e.time ? ` ${esc(clock(e.time))}` : ''}</td>
+      <td>${esc(e.taken_by)}</td><td>${esc(e.note)}</td></tr>`).join('')}</tbody></table>
+    <table class="pk-tot"><thead><tr><th>Totals</th>${d.days.map((x) => `<th>${esc(shortDay(x))}</th>`).join('')}<th>Total</th></tr></thead>
+    <tbody>${l.totals.map((t) => `<tr><th>${esc(pickTotalLabel(t.label, l.name))}</th>${d.days.map((x) => `<td>${t.days[x] ? `${t.days[x]}${t.unit === 'lb' ? ' lb' : ''}` : ''}</td>`).join('')}
+      <td><b>${t.total}${t.unit === 'lb' ? ' lb' : ''}</b></td></tr>`).join('')}</tbody></table>
+  </section>`;
+  $('#print-area').innerHTML = `<div class="pl pks">${d.lists.map(page).join('')}</div>`;
+  window.print();
+}
+document.addEventListener('click', (e) => {
+  if (e.target.closest('#pick-lists')) printPickLists().catch((err) => { if (!(err instanceof AuthError)) alert(err.message); });
 });
 
 $('#t-csv').addEventListener('click', () => {
@@ -1242,7 +1287,7 @@ function heLineHtml(l) {
   const price = hePrice(l);
   const priceTxt = price ? `${money(price)}${l.qty > 1 ? ` × ${l.qty} = ${money(price * l.qty)}` : ''}` : 'priced at the scale';
   return `<div class="he-line" data-line="${l.id}">
-    <div class="he-lhead"><b>${esc(l.m.name)}</b><span class="muted he-price">${priceTxt}</span>
+    <div class="he-lhead"><b>${esc(l.m.name)}</b><span class="muted he-price">${priceTxt}${l.m.hint ? ` · ${esc(l.m.hint)}` : ''}</span>
       <span class="he-qty"><button type="button" data-he-q="-1" aria-label="One less">−</button><b>${l.qty}</b><button type="button" data-he-q="1" aria-label="One more">＋</button></span>
       <button type="button" class="link danger" data-he-remove aria-label="Remove ${esc(l.m.name)}">✕</button></div>
     ${(l.m.fields || []).map((f) => {

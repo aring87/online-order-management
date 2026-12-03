@@ -54,16 +54,11 @@ function picksFor(m, r, opts) {
 }
 
 function holidaySummary(db, { from, to, show = 'all', source = '' } = {}) {
-  const where = ["o.status != 'cancelled'", 'o.pickup_date >= ?', 'o.pickup_date <= ?'];
-  const params = [from, to];
-  if (show === 'open') where.push("o.status IN ('new', 'preparing', 'ready')");
-  if (show === 'done') where.push("o.status = 'picked_up'");
-  if (source === 'store') where.push("o.source IN ('manual', 'import')");
-  else if (['online', 'manual', 'import'].includes(source)) { where.push('o.source = ?'); params.push(source); }
+  const { where, params } = filters({ from, to, show, source });
   const lines = db.prepare(`
     SELECT i.product_name, i.unit, i.quantity, i.options, i.cut_instructions, o.pickup_date, o.id AS order_id
     FROM order_items i JOIN orders o ON o.id = i.order_id
-    WHERE ${where.join(' AND ')}`).all(...params);
+    WHERE ${where}`).all(...params);
 
   const days = [];
   for (let d = from; d <= to && days.length < 62; d = new Date(Date.parse(`${d}T12:00:00Z`) + 864e5).toISOString().slice(0, 10)) days.push(d);
@@ -127,6 +122,20 @@ function holidaySummary(db, { from, to, show = 'all', source = '' } = {}) {
     }
   }
 
+  // Prime Rib in one number: phone roasts in ribs plus website roasts (sold by the pound) at about 2.5 lb a rib.
+  HOLIDAY_MENU.forEach((m, index) => {
+    const ribs = rows.get(`${m.key}:sum`);
+    const lb = rows.get(`${m.key}:lb`);
+    if (!m.ribLb || !lb) return;
+    const all = { label: `${m.name} — all ribs (website at ${m.ribLb} lb a rib)`, category: m.category, sort: [index, 3], unit: '',
+      days: {}, total: 0, orders: new Set([...(ribs?.orders || []), ...lb.orders]) };
+    for (const d of days) {
+      const n = (ribs?.days[d] || 0) + Math.round((lb.days[d] || 0) / m.ribLb);
+      if (n) { all.days[d] = n; all.total += n; }
+    }
+    rows.set(`${m.key}:all`, all);
+  });
+
   const cmp = (a, b) => {
     for (let i = 0; i < Math.max(a.length, b.length); i++) {
       const x = a[i] ?? -1, y = b[i] ?? -1;
@@ -134,7 +143,7 @@ function holidaySummary(db, { from, to, show = 'all', source = '' } = {}) {
     }
     return 0;
   };
-  const list = [...rows.values()].sort((a, b) => cmp(a.sort, b.sort))
+  const list = [...rows.entries()].map(([key, row]) => ({ key, ...row })).sort((a, b) => cmp(a.sort, b.sort))
     .map(({ sort, orders, ...row }) => ({ ...row, orders: orders.size }));
   const groups = [];
   for (const row of list) {
@@ -145,4 +154,61 @@ function holidaySummary(db, { from, to, show = 'all', source = '' } = {}) {
   return { from, to, days, groups, orders: new Set(lines.map((l) => l.order_id)).size };
 }
 
-module.exports = { holidaySummary, picksFor, matches };
+// The orders' filters, shared by the Summary and the pick lists.
+function filters({ from, to, show, source }) {
+  const where = ["o.status != 'cancelled'", 'o.pickup_date >= ?', 'o.pickup_date <= ?'];
+  const params = [from, to];
+  if (show === 'open') where.push("o.status IN ('new', 'preparing', 'ready')");
+  if (show === 'done') where.push("o.status = 'picked_up'");
+  if (source === 'store') where.push("o.source IN ('manual', 'import')");
+  else if (['online', 'manual', 'import'].includes(source)) { where.push('o.source = ?'); params.push(source); }
+  return { where: where.join(' AND '), params };
+}
+
+/**
+ * Pick lists, like the tabs of the holiday sheets: for each holiday item, every customer who ordered it with
+ * their choices ("5 ribs · crack & tie"), pickup day, initials and note, and the item's totals by day.
+ */
+function holidayPickLists(db, opts = {}) {
+  const { where, params } = filters(opts);
+  const lines = db.prepare(`
+    SELECT i.product_name, i.unit, i.quantity, i.options, i.cut_instructions, o.id AS order_id, o.slot_number, o.pickup_date,
+           o.pickup_time, o.status, o.source, o.taken_by, c.name, c.phone
+    FROM order_items i JOIN orders o ON o.id = i.order_id JOIN customers c ON c.id = o.customer_id
+    WHERE ${where}`).all(...params);
+  const summary = holidaySummary(db, opts);
+  const totals = summary.groups.flatMap((g) => g.rows);
+  const lists = new Map();
+  for (const r of lines) {
+    const hit = byName.get(norm(r.product_name));
+    if (!hit) continue;
+    const { m, index } = hit;
+    const opts2 = parseOptions(r);
+    const picks = picksFor(m, r, opts2);
+    const choices = [];
+    for (const f of m.fields || []) {
+      const v = picks[f.key];
+      if (f.kind === 'yesno') { if (v === 'Yes') choices.push(f.label.toLowerCase()); continue; }
+      if (v == null || v === '') continue;
+      choices.push(f.kind === 'count' ? `${v} ${f.label.toLowerCase()}` : `${v}${/\(lb\)/i.test(f.label) ? ' lb' : ''}`);
+    }
+    if (r.unit === 'lb') choices.unshift(`${r.quantity} lb`);
+    const note = opts2.filter((o) => o.kind === 'note').map((o) => o.value).join('; ') || (opts2.length ? '' : r.cut_instructions || '');
+    if (!lists.has(m.key)) lists.set(m.key, { key: m.key, name: m.name, hint: m.hint || '', category: m.category, index, entries: [] });
+    lists.get(m.key).entries.push({
+      order_id: r.order_id, number: r.slot_number ?? r.order_id, name: r.name, phone: r.phone || '', date: r.pickup_date,
+      time: r.pickup_time || '', qty: pieceCount(r), choices: choices.join(' · '), note, taken_by: r.taken_by || '',
+      picked_up: r.status === 'picked_up', online: r.source === 'online',
+    });
+  }
+  return {
+    from: opts.from, to: opts.to, days: summary.days,
+    lists: [...lists.values()].sort((a, b) => a.index - b.index).map(({ index, ...l }) => ({
+      ...l,
+      entries: l.entries.sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time) || a.name.localeCompare(b.name)),
+      totals: totals.filter((t) => t.key === l.key || t.key.startsWith(`${l.key}:`)),
+    })),
+  };
+}
+
+module.exports = { holidaySummary, holidayPickLists, picksFor, matches };

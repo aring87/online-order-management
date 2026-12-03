@@ -7,7 +7,9 @@
 // choices as the holiday menu, so last year's numbers show in the prep list and the holiday Summary.
 //
 // Rows starting "O " are website orders typed in by hand ("ONLINE #27"): they come from the store's own
-// export instead, so they're skipped here. "Total…" rows at the bottom of a tab are skipped too.
+// export instead, so they're skipped here. "Total…" rows at the bottom of a tab are skipped too. Other
+// one-letter codes in front of a name ("D " = dry-aged & paid) are dropped from the name; the row's note,
+// which says what they mean, goes on the order.
 
 const { transaction, nameKey } = require('./db');
 const { findOrCreateCustomer, insertOrder } = require('./orders');
@@ -22,7 +24,9 @@ const WHOLE_HALF = { W: 'Whole', H: 'Half' };
 
 /** The choices on one row of a tab → [{ key, qty, picks }] (most tabs: one item; Sides / Desserts: several). */
 const TABS = {
-  'PRIME RIB': (c) => [{ key: 'prime-rib', picks: { ribs: num(c('# RIBS')), ct: yes(c('C&T')) ? 'Yes' : 'No' } }],
+  'PRIME RIB': (c, row, cols, code) => [{ key: code === 'D' ? 'dry-aged-prime-rib' : 'prime-rib',   // "D " in front = dry aged & paid
+    picks: { ribs: num(c('# RIBS')), ct: yes(c('C&T')) ? 'Yes' : 'No' } }],
+  'DRY AGED PRIME RIB (PP)': (c) => [{ key: 'dry-aged-prime-rib', picks: { ribs: num(c('# RIBS')), ct: yes(c('C&T')) ? 'Yes' : 'No' } }],
   'FILET ROAST': (c) => [{ key: 'filet-roast', picks: { size: letter(c('SIZE'), WHOLE_HALF) } }],
   'STEAMSHIP ROAST': (c) => [{ key: 'steamship', picks: { lbs: num(c('# LBS')) } }],
   'BEEF WELLINGTON': (c) => [{ key: 'wellington', picks: { size: letter(c('SIZE'), { W: 'Whole', H: 'Half', M: 'Mini' }) } }],
@@ -146,9 +150,13 @@ function importHolidaySheets(db, { book, holiday, today = new Date() }) {
       if (/^O\s/.test(name)) { result.online_skipped++; return; }
       // Older sheets cross off picked-up orders with X's in front of the name.
       if (!hasPickedUp) name = name.replace(/^X+\s*(?=[A-Z])/i, '').trim();
+      // A one-letter code in front of "LAST, FIRST" ("D GEROCK, TROY" = dry-aged & paid): the note says what it
+      // means and stays on the order; the name is the customer's.
+      const code = name.match(/^([A-Z])\s+(?=[^,]+,)/)?.[1] || '';
+      name = name.replace(/^[A-Z]\s+(?=[^,]+,)/, '');
       if (name.length < 2) return;
       const c = (col) => { const k = cols.indexOf(col); return k >= 0 ? row[k] ?? '' : ''; };
-      const items = build(c, row, cols).map((x) => menuLine(x.key, x.picks, x.qty || 1));
+      const items = build(c, row, cols, code).map((x) => menuLine(x.key, x.picks, x.qty || 1));
       if (!items.length) return;
       const phone = String(c('PHONE NUMBER')).replace(/\D/g, '').length >= 7 ? String(c('PHONE NUMBER')).trim() : '';
       const date = dateFor(c('PICK UP DAY'));

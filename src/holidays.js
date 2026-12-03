@@ -2,7 +2,7 @@
 
 // Holiday pickup windows (Thanksgiving, Christmas, and any the shop adds), so the prep list can
 // total everything due over a whole holiday rush in one tap.
-// Thanksgiving and Christmas are filled in automatically for last year, this year and next year;
+// Easter, Thanksgiving and Christmas are filled in automatically for last year, this year and next year;
 // the shop can change their dates, delete them or add its own (Easter, New Year's…).
 
 const { getSetting, setSetting } = require('./db');
@@ -16,10 +16,21 @@ function thanksgivingDay(y) {
   return 1 + ((4 - firstDow + 7) % 7) + 21;
 }
 
-// Default windows: the pickup days before the holiday.
+// Easter Sunday (Gregorian calendar, the "anonymous" method): [month 0-11, day].
+function easterSunday(y) {
+  const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4;
+  const f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30;
+  const i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const n = h + l - 7 * m + 114;
+  return [Math.floor(n / 31) - 1, (n % 31) + 1];
+}
+
+// Default windows: the pickup days before the holiday (Easter: Thursday–Saturday, like the shop's Easter sheets).
 function builtIns(y) {
   const t = thanksgivingDay(y);
+  const [em, ed] = easterSunday(y);
   return [
+    { key: `easter-${y}`, name: `🐣 Easter ${y}`, from: iso(y, em, ed - 3), to: iso(y, em, ed - 1) },
     { key: `thanksgiving-${y}`, name: `🦃 Thanksgiving ${y}`, from: iso(y, 10, t - 4), to: iso(y, 10, t - 1) },
     { key: `christmas-${y}`, name: `🎄 Christmas ${y}`, from: iso(y, 11, 19), to: iso(y, 11, 24) },
   ];

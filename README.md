@@ -38,20 +38,26 @@ Every order has an **order number** (#47). It's shown big on screen, on the prin
   - **Always up to date:** the list is added up from the orders every time, so new website orders, cancellations and weight changes show up within seconds while it's open.
   - **⬇ Excel** downloads the totals as a spreadsheet.
   - **Matching:** the same item spelled differently ("Ribeye Steak", "ribeye steak", "Ribeye Steak (per lb)") is counted together, and so is the same cut whatever packs it comes in: *Trimmed for smoking 20.5 lb (2 orders) · in 2 × 8 lb packs*.
-  - **Holidays (🦃 Thanksgiving, 🎄 Christmas):** tap a holiday button on the Prep list to total *everything* due for pickup over that holiday rush, so you know how much turkey, prime rib, etc. to order. A **Per day** row splits it by pickup day (tap a day to see just that day), and a **📅 Day by day** table below it shows every item (or, in *By cut*, every cut and how many to cut) with one column per day plus a total, so you can see what's needed each day of the rush. The same table appears on the printout and at the bottom of the Excel download. It shows whenever the list covers more than one day, including *Next 7 days*. Each holiday button shows its order count. Thanksgiving (the Sunday–Wednesday before) and Christmas (Dec 19–24) are filled in for last year, this year and next year; last year's are handy to see what sold. **✎ Edit holidays** changes the days, removes one, or adds others (Easter, New Year's…).
+  - **Holidays (🐣 Easter, 🦃 Thanksgiving, 🎄 Christmas):** tap a holiday button on the Prep list to total *everything* due for pickup over that holiday rush, so you know how much turkey, prime rib, etc. to order. A **Per day** row splits it by pickup day (tap a day to see just that day), and a **📅 Day by day** table below it shows every item (or, in *By cut*, every cut and how many to cut) with one column per day plus a total, so you can see what's needed each day of the rush. The same table appears on the printout and at the bottom of the Excel download. It shows whenever the list covers more than one day, including *Next 7 days*. Each holiday button shows its order count. Easter (the Thursday–Saturday before), Thanksgiving (the Sunday–Wednesday before) and Christmas (Dec 19–24) are filled in for last year, this year and next year; last year's are handy to see what sold. **✎ Edit holidays** changes the days, removes one, or adds others (Valentine's, New Year's…).
 - **New order:** enter phone or walk-in orders, with a pickup date and ready-by time. Start typing a name to pick an existing customer.
 - **Holiday phone orders** (instead of the holiday sheets): in the weeks before Thanksgiving and Christmas, **New order** shows the holiday menu, the same items and choices as the sheets. Each order is typed once, and the prep list, tickets and counter all use it.
   - **Pickup day:** tap one of the holiday days (Sat, Dec 19 … Thu, Dec 24).
   - **Items:** tap the item, then its choices. Examples: Prime Rib → **5** ribs, **Crack & tie: Yes**; Whole Turkey → **14-16**, **Seasoned: Yes**, Spatchcock; Filet Roast → Whole/Half; Ham → Spiral/Smoked/Fresh and Whole/Half; Leg of Lamb → Whole/Half and As-is/Butterfly/Boned/Rolled; sides Small/Large; pies 6"/9". **＋ / −** for more than one, and a note per item ("first 2 ribs").
   - **Prices:** fixed-price items (sides, pies, quiche, Wellington, Turducken) use the website's prices. Meat is priced at the scale: the ticket has a price box for it, like by-the-pound items.
+  - **Size notes:** each item shows what to tell the customer, from the holiday sheets: "1 rib = about 2.5 lb", "Whole about 6–7 lb · Half about 3–4 lb", "All pre-paid"…
   - **Taken by:** your initials go on the order and the ticket (✎ SK). This computer remembers them.
   - **Missing a choice:** if a must-have choice is missing (how many ribs, the turkey size), the order isn't saved until it's picked.
 - **📋 Summary** (Prep list → tap the holiday → **📋 Summary**): the holiday sheets' Summary tab, worked out by the program. Every holiday item by pickup day, phone and website orders counted together:
-  - **Prime Rib:** total **ribs** from phone orders, **lb** from website orders (sold by the pound there), and how many to crack & tie.
+  - **Prime Rib:** total **ribs** from phone orders, **lb** from website orders (sold by the pound there), and an **all ribs** line that counts website roasts at about 2.5 lb a rib. Plus how many to crack & tie. **Dry Aged Prime Rib** (pre-paid) has its own lines.
   - **One line per choice:** Filet Roast Whole / Half, Wellington Whole / Half / Mini, Ham Spiral / Smoked / Fresh, Leg of Lamb Whole / Half, sides Small / Large, pies 6" / 9", quiche Ham & Cheese / Spinach & Mushroom.
   - **Turkeys:** by size, seasoned or not, plus how many to spatchcock.
   - **Everything else** (steaks, sausage…) is listed at the end, so nothing is missed.
   - **🖨 Print** and **⬇ Excel** work as on the rest of the prep list.
+  - **Every order counts:** the Summary always counts phone and website orders together, whatever the "Which orders" filter says.
+- **🖨 Pick lists** (the button next to 📋 Summary): the printed tabs of the holiday sheets, worked out by the program.
+  - **A page per item** (Prime Rib, Filet Roast, Whole Turkey…), with every customer who ordered it, sorted by pickup day: pickup number, name, phone, what they ordered ("5 ribs · crack & tie"), the day and time, initials, notes, and a ☐ to tick when it's picked up.
+  - **Totals by day** at the bottom of each item ("Ribs", "Crack & tie", "Whole", "Half"…).
+  - **Website orders** are on it too, marked "(website)".
 - **Import from Excel:** load the existing spreadsheet (.xlsx or .csv). See below.
 - **Export to Excel:** download everything as a spreadsheet, one row per item.
 - **Stripe:** paid Stripe Checkout and Payment Link orders come in by themselves as online orders, marked **💳 Paid**. See "Connecting Stripe" below.
@@ -186,7 +192,7 @@ The website store's own export can be imported to bring in every past online ord
 The holiday order workbooks (e.g. *2025 - Christmas - 4 day - PICK.xlsx*: a tab per item, one row per customer) can be imported too. Last year's phone orders then show in the prep list and the 📋 Summary next to the website's.
 
 1. **Choose the workbook:** ⋯ More → **Import from Excel**, then choose the workbook. It's recognized: every tab is read, with no columns to match up.
-2. **Pick the holiday:** check which holiday it's for. The program guesses from the file name ("2025 … Christmas"). The sheet's pickup days (SUN, MON…) become that holiday's dates. For an older holiday (Easter 2024…), add it first under Prep list → ✎ Edit holidays.
+2. **Pick the holiday:** check which holiday it's for. The program guesses from the file name ("2025 … Christmas"). The sheet's pickup days (SUN, MON…) become that holiday's dates. Easter, Thanksgiving and Christmas are already there for last year, this year and next year; for an older one (Easter 2024…), add it first under Prep list → ✎ Edit holidays.
 3. **What comes in:**
    - **One order per customer per pickup day,** gathered from every tab (Prime Rib + Sides + Desserts). Each item gets the holiday menu's choices: ribs and crack & tie, Whole/Half, turkey size and seasoned or spatchcock, and so on.
    - **Initials and notes:** the initials become **Taken by**, and the notes go on the order.
@@ -195,6 +201,8 @@ The holiday order workbooks (e.g. *2025 - Christmas - 4 day - PICK.xlsx*: a tab 
    - **"O … ONLINE #27" rows:** these were website orders typed in by hand. Import the store's export for those.
    - **"Total…" rows** at the bottom of a tab.
    - **X's in front of a name:** on older sheets these mark picked-up orders. They're removed from the name.
+   - **Other one-letter codes** ("D GEROCK, TROY") are dropped from the name. The row's note, such as "DRY AGE & PAID #304", stays on the order. A "D" row on the Prime Rib tab, and anything on the "Dry Aged Prime Rib (PP)" tab, becomes **Dry Aged Prime Rib**.
+   - **Use the final version** of each workbook (e.g. "PICK FINAL - SORTED"). Rows already imported from an earlier copy are skipped, but changes to them aren't picked up.
 5. **Safe to repeat:** importing the same workbook again adds nothing.
 
 ## Connecting the website store (Ecwid, the "My e-Shop" orders)

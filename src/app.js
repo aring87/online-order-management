@@ -12,7 +12,7 @@ const { createEcwid } = require('./ecwid');
 const { itemTotals } = require('./reports');
 const { listHolidays, saveHolidays, HolidayError } = require('./holidays');
 const { holidayMenu } = require('./holiday-menu');
-const { holidaySummary } = require('./holiday-summary');
+const { holidaySummary, holidayPickLists } = require('./holiday-summary');
 const { importHolidaySheets } = require('./holiday-sheets');
 const { setActualWeight, setActualPrice } = require('./weigh');
 const { slotsFor, slotCount, configure: configureSlots, assignSlotNumber, backfillSlotNumbers, pickupProblem, hoursOn, noticeProblem } = require('./slots');
@@ -455,6 +455,18 @@ function createApp(db, {
       return res.status(400).json({ error: 'Choose the pickup days (from and to).' });
     }
     res.json(holidaySummary(db, {
+      from: req.query.from, to: req.query.to,
+      show: ['open', 'done'].includes(req.query.show) ? req.query.show : 'all',
+      source: ['online', 'store', 'manual', 'import'].includes(req.query.source) ? req.query.source : '',
+    }));
+  });
+  // Pick lists (like the holiday sheets' tabs): every customer for each holiday item, to print.
+  app.get('/api/admin/reports/holiday-picklists', (req, res) => {
+    const isDate = (d) => /^\d{4}-\d{2}-\d{2}$/.test(d || '') && !Number.isNaN(Date.parse(d));
+    if (!isDate(req.query.from) || !isDate(req.query.to) || req.query.from > req.query.to) {
+      return res.status(400).json({ error: 'Choose the pickup days (from and to).' });
+    }
+    res.json(holidayPickLists(db, {
       from: req.query.from, to: req.query.to,
       show: ['open', 'done'].includes(req.query.show) ? req.query.show : 'all',
       source: ['online', 'store', 'manual', 'import'].includes(req.query.source) ? req.query.source : '',

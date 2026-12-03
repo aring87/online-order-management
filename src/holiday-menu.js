@@ -13,6 +13,8 @@
 //            added up in the summary, e.g. ribs)
 //   summary  how the holiday summary counts it: 'sum:<field>' (e.g. total ribs) or 'by:<field>[,<field>]'
 //            (one line per choice, e.g. Filet Roast Whole / Half); default one line for the item.
+//   hint     what staff tell the customer on the phone (from the holiday sheets: "1 rib = about 2.5 lb")
+//   ribLb    pounds per rib, so website roasts sold by the pound count as ribs too
 // Prices are the website's latest (Nov 2026).
 
 const WH = ['Whole', 'Half'];
@@ -31,16 +33,24 @@ const pie = (name, sizes, extra = {}) => ({
 const HOLIDAY_MENU = [
   // ---- Beef ----
   { key: 'prime-rib', name: 'Prime Rib Roast', category: 'Beef', scale: true, also: ['Bone in Prime Rib Roast'],
+    hint: '1 rib = about 2.5 lb', ribLb: 2.5,
     fields: [
       { key: 'ribs', label: 'Ribs', kind: 'count', required: true, choices: ['2', '3', '4', '5', '6', '7'] },
       { key: 'ct', label: 'Crack & tie', kind: 'yesno' },
     ],
     summary: 'sum:ribs' },
-  { key: 'filet-roast', name: 'Filet Roast', category: 'Beef', scale: true, also: ['Prime Tenderloin'],
+  { key: 'dry-aged-prime-rib', name: 'Dry Aged Prime Rib Roast', category: 'Beef', scale: true,
+    hint: 'Pre-paid · 1 rib = about 2.5 lb', ribLb: 2.5,
+    fields: [
+      { key: 'ribs', label: 'Ribs', kind: 'count', required: true, choices: ['2', '3', '4', '5', '6', '7'] },
+      { key: 'ct', label: 'Crack & tie', kind: 'yesno' },
+    ],
+    summary: 'sum:ribs' },
+  { key: 'filet-roast', name: 'Filet Roast', category: 'Beef', scale: true, also: ['Prime Tenderloin'], hint: 'Whole about 6–7 lb · Half about 3–4 lb',
     fields: [{ key: 'size', label: 'Size', kind: 'choice', required: true, choices: WH }], summary: 'by:size' },
   { key: 'steamship', name: 'Steamship Roast', category: 'Beef', scale: true, also: ['Steamship (Rump)'],
     fields: [{ key: 'lbs', label: 'Pounds', kind: 'count', choices: ['10', '15', '20', '25'] }], summary: 'sum:lbs' },
-  { key: 'wellington', name: 'Beef Wellington', category: 'Beef',
+  { key: 'wellington', name: 'Beef Wellington', category: 'Beef', hint: 'All pre-paid',
     fields: [{ key: 'size', label: 'Size', kind: 'choice', required: true,
       choices: [{ v: 'Whole', price: 32999 }, { v: 'Half', price: 21999 }, { v: 'Mini', price: 15999 }] }],
     summary: 'by:size' },
@@ -48,7 +58,7 @@ const HOLIDAY_MENU = [
     fields: [{ key: 'ribs', label: 'Ribs', kind: 'count', choices: ['1', '2', '3'] }] },
 
   // ---- Pork ----
-  { key: 'ham', name: 'Ham', category: 'Pork', scale: true, also: ['Fresh Ham', 'Smoked Ham', 'Spiral Sliced Ham'],
+  { key: 'ham', name: 'Ham', category: 'Pork', scale: true, also: ['Fresh Ham', 'Smoked Ham', 'Spiral Sliced Ham'], hint: 'Spiral 8–10 lb · Whole about 20 lb',
     fields: [
       { key: 'type', label: 'Type', kind: 'choice', required: true, choices: ['Spiral', 'Smoked', 'Fresh'] },
       { key: 'size', label: 'Size', kind: 'choice', choices: WH },
@@ -62,7 +72,7 @@ const HOLIDAY_MENU = [
     fields: [{ key: 'stuffed', label: 'Stuffed', kind: 'yesno' }], summary: 'by:stuffed' },
 
   // ---- Lamb & veal ----
-  { key: 'leg-of-lamb', name: 'Leg of Lamb', category: 'Lamb & veal', scale: true, also: ['Bone in Leg of Lamb'],
+  { key: 'leg-of-lamb', name: 'Leg of Lamb', category: 'Lamb & veal', scale: true, also: ['Bone in Leg of Lamb'], hint: 'Whole about 8 lb · Half about 4 lb',
     fields: [
       { key: 'size', label: 'Size', kind: 'choice', required: true, choices: WH },
       { key: 'type', label: 'Type', kind: 'choice', choices: ['As-is', 'Butterfly', 'Boned', 'Rolled'] },
@@ -87,13 +97,13 @@ const HOLIDAY_MENU = [
       { key: 'seasoned', label: 'Seasoned', kind: 'yesno' },
     ],
     summary: 'by:size' },
-  { key: 'turducken', name: 'Turducken', category: 'Poultry', also: ['Turduckin'],
+  { key: 'turducken', name: 'Turducken', category: 'Poultry', also: ['Turduckin'], hint: 'All pre-paid',
     fields: [{ key: 'size', label: 'Size', kind: 'choice', required: true,
       choices: [{ v: 'Large', price: 19999 }, { v: 'Small', price: 18999 }, { v: 'Breast', price: 14999 }] }],
     summary: 'by:size' },
   { key: 'turkey-leg', name: 'Turkey Leg', category: 'Poultry', scale: true, also: ['Turkey Legs'] },
-  { key: 'duck', name: 'Whole Duck', category: 'Poultry', price: 3995 },
-  { key: 'goose', name: 'Goose', category: 'Poultry', scale: true, also: ['Whole Goose'] },
+  { key: 'duck', name: 'Whole Duck', category: 'Poultry', price: 3995, hint: 'About 5 lb' },
+  { key: 'goose', name: 'Goose', category: 'Poultry', scale: true, also: ['Whole Goose'], hint: 'About 10 lb' },
   { key: 'cornish-hen', name: 'Cornish Hen', category: 'Poultry', scale: true, also: ['Cornish Game Hen'] },
 
   // ---- Sides ----

@@ -23,6 +23,7 @@ async function workbook() {
     ['BUTCHER, SAM', '5550100171', 3, 'YES', 'TUE', 'CKS'],
     ['CLEAVER, JO', '5550100172', 2, 'NO', 'MON', 'SK/KL', '', 'FIRST 2 RIBS 5#S'],
     ['O ROAST, PAT', '5550100173', 4, 'YES', 'MON', 'MC', '', 'ONLINE #27'],
+    ['D SHANKS, LOU', '5550100174', 4, 'YES', 'WED', 'MC', '', 'DRY AGE & PAID #304'],
     ['Total', '', 5],
   ]);
   tab('Whole Turkey', ['NAME', 'PHONE NUMBER', 'FRESH', 'S/C', 'SEASONED', 'S/C', 'PICK UP DAY', 'INITALS', "P'ED UP", 'Notes'], [
@@ -46,14 +47,14 @@ test("the holiday workbook: each customer's rows on every tab become one order p
   assert.equal(sheet.kind, 'holiday-sheets');
   assert.deepEqual(sheet.days, ['SUN', 'MON', 'TUE', 'WED']);
   assert.equal(sheet.online, 1);
-  assert.equal(sheet.count, 4);   // Sam ×3 tabs + Jo (not the Total rows)
+  assert.equal(sheet.count, 5);   // Sam ×3 tabs + Jo + Lou (not the Total rows)
 
   const db = openDb(':memory:');
   const holiday = { key: 'christmas-2025', name: 'Christmas 2025', from: '2025-12-19', to: '2025-12-24' };
   const r = importHolidaySheets(db, { book: sheet.book, holiday, today: new Date(2026, 11, 3) });
-  assert.equal(r.orders_created, 2);          // Sam (Tuesday: prime rib + turkey + sides) and Jo (Monday)
+  assert.equal(r.orders_created, 3);          // Sam (Tuesday: prime rib + turkey + sides), Jo (Monday), Lou (Wednesday)
   assert.equal(r.online_skipped, 1);
-  assert.equal(importHolidaySheets(db, { book: sheet.book, holiday, today: new Date(2026, 11, 3) }).duplicates, 2);
+  assert.equal(importHolidaySheets(db, { book: sheet.book, holiday, today: new Date(2026, 11, 3) }).duplicates, 3);
 
   const sam = db.prepare("SELECT o.* FROM orders o JOIN customers c ON c.id = o.customer_id WHERE c.name = 'Sam Butcher'").get();
   assert.equal(sam.pickup_date, '2025-12-23');   // TUE in that Christmas week
@@ -72,4 +73,8 @@ test("the holiday workbook: each customer's rows on every tab become one order p
   assert.deepEqual(rows['Whole Turkey — 14-16 lb, seasoned'], { '2025-12-23': 1 });
   assert.deepEqual(rows['Whole Turkey · Spatchcock'], { '2025-12-23': 1 });
   assert.deepEqual(rows['Gravy (pint)'], { '2025-12-23': 2 });
+  // "D LAST, FIRST" = dry aged & paid: its own item, under the customer's own name, with the note.
+  assert.deepEqual(rows['Dry Aged Prime Rib Roast (ribs)'], { '2025-12-24': 4 });
+  const lou = db.prepare("SELECT o.notes FROM orders o JOIN customers c ON c.id = o.customer_id WHERE c.name = 'Lou Shanks'").get();
+  assert.match(lou.notes, /DRY AGE & PAID #304/);
 });
