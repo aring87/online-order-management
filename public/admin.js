@@ -663,7 +663,9 @@ $('#sl-days').addEventListener('click', (e) => {
 const tPrefs = (() => { try { return JSON.parse(localStorage.getItem('totals-view') || '{}'); } catch { return {}; } })();
 const saveT = () => { try { localStorage.setItem('totals-view', JSON.stringify(tPrefs)); } catch { /* ignore */ } };
 tPrefs.mode ||= 'prep';
-tPrefs.source_prep ??= tPrefs.source ?? 'online';
+tPrefs.source_prep ??= tPrefs.source ?? '';
+// Phone orders now live in the program too, so the prep list shows every order unless someone chooses otherwise.
+if (!tPrefs.allOrders) { tPrefs.source_prep = ''; tPrefs.allOrders = true; saveT(); }
 tPrefs.source_sales ??= '';
 delete tPrefs.source;
 let prepDay = null;   // a day picked with the day buttons (prep list)
@@ -759,21 +761,43 @@ $('#t-days').addEventListener('click', (e) => {
 });
 // Holiday buttons: everything due over a whole holiday rush (e.g. Thanksgiving Sun–Wed).
 const shortDay = (s) => new Date(s + 'T00:00').toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+// Holidays as a grid: a row per holiday (in calendar order), a column per year, so this year's Christmas sits
+// right next to last year's. Each cell: the pickup days and how many orders (phone + website).
 function renderHolidays() {
   const t = todayISO();
-  // This year's and upcoming holidays first, then past ones (handy to see what sold last year).
-  const list = [...holidays.filter((h) => h.to >= shiftDay(t, -30)), ...holidays.filter((h) => h.to < shiftDay(t, -30)).reverse()];
-  $('#t-holidays').innerHTML = `<span class="hol-label">Holidays</span>${list.map((h) => `
-    <button type="button" class="hol-chip ${prepHoliday?.key === h.key ? 'active' : ''} ${h.to < t ? 'past' : ''}" data-hol="${esc(h.key)}">
-      <span class="dc-label">${esc(h.name)}</span>
-      <span class="dc-count">${esc(shortDay(h.from))} – ${esc(shortDay(h.to))} · ${h.orders} order${h.orders === 1 ? '' : 's'}</span></button>`).join('')}
-    <button type="button" class="link small" id="hol-edit">✎ Edit holidays</button>`;
+  const kind = (h) => h.name.replace(/\b(19|20)\d{2}\b/g, '').replace(/\s+/g, ' ').trim() || h.name;
+  const kindKey = (h) => kind(h).toLowerCase().replace(/[^a-z]/g, '') || h.key;
+  const years = [...new Set(holidays.map((h) => h.from.slice(0, 4)))].sort().slice(-4);
+  const rows = new Map();
+  for (const h of holidays) {
+    if (!years.includes(h.from.slice(0, 4))) continue;
+    if (!rows.has(kindKey(h))) rows.set(kindKey(h), { label: kind(h), byYear: {} });
+    rows.get(kindKey(h)).byYear[h.from.slice(0, 4)] = h;
+  }
+  const md = (s, o) => new Date(`${s}T00:00`).toLocaleDateString([], o);
+  const days = (h) => (h.from.slice(5, 7) === h.to.slice(5, 7)
+    ? `${md(h.from, { month: 'short' })} ${Number(h.from.slice(8))}–${Number(h.to.slice(8))}` : `${md(h.from, { month: 'short', day: 'numeric' })} – ${md(h.to, { month: 'short', day: 'numeric' })}`);
+  const next = holidays.filter((h) => h.to >= t).sort((a, b) => a.from.localeCompare(b.from))[0];
+  const cell = (h) => (!h ? '<span class="hg-empty"></span>' : `<button type="button" class="hg-cell ${h.to < t ? 'past' : ''} ${next?.key === h.key ? 'next' : ''} ${prepHoliday?.key === h.key ? 'active' : ''}"
+      data-hol="${esc(h.key)}" title="${esc(h.name)}: pickups ${esc(shortDay(h.from))} – ${esc(shortDay(h.to))}">${next?.key === h.key ? '<span class="hg-tag">Next</span>' : ''}
+      <b>${esc(days(h))}</b><small>${esc(md(h.from, { weekday: 'short' }))}–${esc(md(h.to, { weekday: 'short' }))} · ${h.orders ? `${h.orders} order${h.orders === 1 ? '' : 's'}` : 'no orders'}</small></button>`);
+  // Calendar order: Easter, Thanksgiving, Christmas (and any added ones where they fall).
+  const list = [...rows.values()].sort((a, b) => Object.values(a.byYear)[0].from.slice(5).localeCompare(Object.values(b.byYear)[0].from.slice(5)));
+  $('#t-holidays').innerHTML = `<div class="hol-grid" style="grid-template-columns: auto repeat(${years.length}, minmax(124px, 1fr))">
+    <span class="hol-label">Holidays</span>${years.map((y) => `<span class="hg-year ${y === t.slice(0, 4) ? 'now' : ''}">${y}</span>`).join('')}
+    ${list.map((r) => `<span class="hg-name">${esc(r.label)}</span>${years.map((y) => cell(r.byYear[y])).join('')}`).join('')}
+  </div><button type="button" class="link small" id="hol-edit">✎ Edit holidays</button>`;
+  // On a narrow screen the grid slides sideways: show the chosen holiday (or the next one) the first time.
+  const wrap = $('#t-holidays');
+  const focus = wrap.querySelector('.hg-cell.active') || wrap.querySelector('.hg-cell.next');
+  if (focus && !wrap.dataset.scrolled && wrap.scrollWidth > wrap.clientWidth) {
+    wrap.scrollLeft = Math.max(0, focus.offsetLeft - (wrap.clientWidth - focus.offsetWidth) / 2);
+    wrap.dataset.scrolled = '1';
+  }
 }
 async function loadHolidays() {
   if (tPrefs.mode !== 'prep') return;
-  const p = new URLSearchParams();
-  if ($('#t-source').value) p.set('source', $('#t-source').value);
-  holidays = await api(`/api/admin/holidays?${p}`);
+  holidays = await api('/api/admin/holidays');   // counts every order, phone and website
   if (prepHoliday) prepHoliday = holidays.find((h) => h.key === prepHoliday.key) || null;
   renderHolidays();
 }
@@ -865,7 +889,7 @@ function totalsTitle() {
     : `${tPrefs.mode === 'prep' ? 'pickup ' : ''}${day(from)} – ${day(to)}`;
   const slot = tPrefs.mode === 'prep' && $('#t-slot').value ? ` · ${$('#t-slot').selectedOptions[0].text}` : '';
   const cutF = tPrefs.group === 'cut' ? ` · by cut${$('#t-cut').value ? `: ${$('#t-cut').value}` : ''}` : '';
-  return `${what} · ${when}${slot}${cutF} · ${tPrefs.group === 'summary' && tPrefs.mode === 'prep' ? 'All orders (online + in-store)' : $('#t-source').selectedOptions[0].text}${$('#t-show').value !== 'all' ? ` · ${$('#t-show').selectedOptions[0].text}` : ''}`;
+  return `${what} · ${when}${slot}${cutF} · ${tPrefs.group === 'summary' && tPrefs.mode === 'prep' ? 'All orders (phone + website)' : $('#t-source').selectedOptions[0].text}${$('#t-show').value !== 'all' ? ` · ${$('#t-show').selectedOptions[0].text}` : ''}`;
 }
 
 let totalsSeq = 0;
