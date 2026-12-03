@@ -1365,7 +1365,7 @@ async function previewFile(file, sheetName) {
 }
 
 function renderMapping() {
-  $('#import-file-info').textContent = `${importFile.name}${sheet.sheet ? ` — sheet "${sheet.sheet}"` : ''} · ${sheet.rows.length} rows`;
+  $('#import-file-info').textContent = `${importFile.name}${sheet.sheet ? ` — sheet "${sheet.sheet}"` : ''}${sheet.kind === 'holiday-sheets' ? '' : ` · ${sheet.rows.length} rows`}`;
   $('#sheet-field').classList.toggle('hidden', (sheet.sheets || []).length < 2);
   $('#import-sheet').innerHTML = (sheet.sheets || []).map((s) => `<option ${s === sheet.sheet ? 'selected' : ''}>${esc(s)}</option>`).join('');
   const colOptions = (sel) => `<option value="">— not in sheet —</option>` +
@@ -1376,15 +1376,29 @@ function renderMapping() {
       <select data-field="${f.key}">${colOptions(sheet.mapping[f.key])}</select>
     </label>`).join('');
   $('#import-rowcount').textContent = sheet.rows.length;
-  // The website store's own order export: nothing to match up, it's read like the live store connection.
+  // The website store's own order export, or the shop's holiday workbook: nothing to match up.
   const ecwid = sheet.kind === 'ecwid';
-  document.querySelectorAll('#import-step2 .imp-map').forEach((el) => el.classList.toggle('hidden', ecwid));
-  $('#import-ecwid').classList.toggle('hidden', !ecwid);
+  const book = sheet.kind === 'holiday-sheets';
+  document.querySelectorAll('#import-step2 .imp-map').forEach((el) => el.classList.toggle('hidden', ecwid || book));
+  $('#import-ecwid').classList.toggle('hidden', !ecwid && !book);
+  $('#import-holiday-field').classList.toggle('hidden', !book);
   $('#import-ecwid').innerHTML = ecwid ? `🛍 <b>The website store's order export:</b> ${sheet.orders.toLocaleString()} orders.
     They come in like website orders do: items with their choices (sizes, crack &amp; tie…), pickup days and times, paid or not.
-    Past orders are marked picked up. An order already in the program is skipped, so it's never counted twice, even once the store is connected.` : '';
-  $('#import-go').innerHTML = ecwid ? `Import ${sheet.orders.toLocaleString()} orders` : `Import <span id="import-rowcount">${sheet.rows.length}</span> rows`;
-  if (!ecwid) renderPreview();
+    Past orders are marked picked up. An order already in the program is skipped, so it's never counted twice, even once the store is connected.`
+    : book ? `🎄 <b>A holiday order workbook:</b> ${sheet.count} rows on ${sheet.tabs.length} tabs (${esc(sheet.tabs.slice(0, 6).join(', '))}${sheet.tabs.length > 6 ? '…' : ''}),
+    pickup days ${esc(sheet.days.join(', ') || '—')}. Each customer's rows on all the tabs become one order per pickup day, with the same items
+    and choices as the holiday menu.${sheet.online ? ` The ${sheet.online} "O … ONLINE" rows are skipped: website orders come from the store's own export.` : ''}` : '';
+  $('#import-go').innerHTML = ecwid ? `Import ${sheet.orders.toLocaleString()} orders` : book ? `Import ${sheet.count} rows`
+    : `Import <span id="import-rowcount">${sheet.rows.length}</span> rows`;
+  if (book) {
+    api('/api/admin/holidays').then((hols) => {
+      // Guess the holiday from the file name ("2025 - Christmas - 4 day…").
+      const f = importFile.name.toLowerCase();
+      const guess = hols.find((h) => f.includes(h.from.slice(0, 4)) && f.includes(h.name.replace(/[^a-z ]/gi, '').trim().split(' ')[0].toLowerCase()));
+      $('#import-holiday').innerHTML = '<option value="">Choose…</option>' + hols.map((h) => `<option value="${esc(h.key)}" ${guess?.key === h.key ? 'selected' : ''}>${esc(h.name)} · ${esc(shortDay(h.from))} – ${esc(shortDay(h.to))}</option>`).join('');
+    }).catch(() => {});
+  }
+  if (!ecwid && !book) renderPreview();
 }
 
 function cellDisplay(v) {
@@ -1430,14 +1444,17 @@ $('#import-go').addEventListener('click', async () => {
   btn.disabled = true;
   btn.firstChild.textContent = 'Importing… ';
   try {
-    const r = await api('/api/admin/import', jsonOpts('POST', {
-      headers: sheet.headers, rows: sheet.rows, mapping: sheet.mapping, status: $('#import-status').value,
-    }));
+    if (sheet.kind === 'holiday-sheets' && !$('#import-holiday').value) throw new Error('Choose which holiday this workbook is for.');
+    const r = await api('/api/admin/import', jsonOpts('POST', sheet.kind === 'holiday-sheets'
+      ? { kind: sheet.kind, book: sheet.book, holiday: $('#import-holiday').value }
+      : { headers: sheet.headers, rows: sheet.rows, mapping: sheet.mapping, status: $('#import-status').value }));
     const parts = [
       `<b>${r.orders_created}</b> order${r.orders_created === 1 ? '' : 's'} imported (${r.items_created} items)`,
       `<b>${r.customers_created}</b> new customer${r.customers_created === 1 ? '' : 's'}`,
     ];
     if (r.duplicates) parts.push(`${r.duplicates} already imported before — skipped`);
+    if (r.online_skipped) parts.push(`${r.online_skipped} website rows ("O … ONLINE") skipped: they come from the store's export`);
+    if (r.no_date) parts.push(`${r.no_date} without a pickup day on the sheet`);
     $('#import-result').innerHTML = `<h3 style="margin-top:0;color:inherit">Import finished</h3><p style="margin:0">${parts.join(' · ')}</p>`;
     $('#import-skipped').innerHTML = r.skipped.length ? `
       <h3>${r.skipped.length} row${r.skipped.length === 1 ? '' : 's'} not imported</h3>
@@ -1450,6 +1467,7 @@ $('#import-go').addEventListener('click', async () => {
   } finally {
     btn.disabled = false;
     if (sheet?.kind === 'ecwid') btn.textContent = `Import ${sheet.orders.toLocaleString()} orders`;
+    else if (sheet?.kind === 'holiday-sheets') btn.textContent = `Import ${sheet.count} rows`;
     else btn.firstChild.textContent = 'Import ';
   }
 });

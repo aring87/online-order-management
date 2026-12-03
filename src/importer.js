@@ -2,6 +2,7 @@
 
 const crypto = require('node:crypto');
 const { isEcwidExport, importEcwidExport, countOrders } = require('./ecwid-export');
+const { isHolidayWorkbook, describeWorkbook } = require('./holiday-sheets');
 const ExcelJS = require('exceljs');
 const { transaction, nameKey, phoneKey } = require('./db');
 const { findOrCreateCustomer, insertOrder } = require('./orders');
@@ -78,6 +79,20 @@ async function readSpreadsheet(buffer, filename, sheetName) {
   } else if (ext === 'xlsx' || ext === 'xlsm') {
     const wb = new ExcelJS.Workbook();
     try { await wb.xlsx.load(buffer); } catch { throw new ImportError('Could not read that Excel file. Try saving it again as .xlsx.'); }
+    // The shop's holiday order workbook (a tab per item): every tab is read, nothing to match up.
+    if (isHolidayWorkbook(wb.worksheets.map((w) => w.name))) {
+      const book = {};
+      for (const w of wb.worksheets) {
+        const g = [];
+        w.eachRow({ includeEmpty: false }, (r) => {
+          const vals = [];
+          r.eachCell({ includeEmpty: true }, (cell, col) => { vals[col - 1] = cellText(cell.value); });
+          g.push(Array.from(vals, (v) => (v === undefined || v === null ? '' : v instanceof Date ? v.toISOString().slice(0, 10) : String(v))));
+        });
+        book[w.name] = g;
+      }
+      return { kind: 'holiday-sheets', book, ...describeWorkbook(book), sheets: [], sheet: null, headers: [], rows: [], mapping: {} };
+    }
     const ws = wb.worksheets.filter((w) => w.state !== 'hidden');
     sheets = ws.map((w) => w.name);
     const chosen = ws.find((w) => w.name === sheetName) || ws.find((w) => w.actualRowCount > 1) || ws[0];

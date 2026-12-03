@@ -293,6 +293,12 @@
             <select id="import-sheet" style="max-width:320px"></select>
           </div>
           <p class="success hidden" id="import-ecwid"></p>
+          <div class="field hidden" id="import-holiday-field" style="max-width:420px">
+            <label for="import-holiday">Which holiday is this workbook for?</label>
+            <select id="import-holiday"></select>
+            <p class="muted" style="margin:6px 0 0;font-size:.85rem">The sheet's pickup days (SUN, MON…) become that holiday's dates.
+              Not in the list? Add it first: Prep list → ✎ Edit holidays.</p>
+          </div>
           <h3 class="imp-map">Which column is which?</h3>
           <p class="muted imp-map">We've guessed from your column headings — check and fix anything that's wrong. Leave a field as "not in sheet" if you don't have it.</p>
           <div class="mapping imp-map" id="mapping"></div>

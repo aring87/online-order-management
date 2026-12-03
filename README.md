@@ -181,6 +181,22 @@ The website store's own export can be imported to bring in every past online ord
    - **Status:** past orders are marked picked up, and refunded or cancelled ones are cancelled. None show as NEW.
 4. **Safe to repeat:** an order already in the program is skipped. It uses the same order key as the live store connection, so connecting the store later never adds an order twice.
 
+## Importing last year's holiday sheets
+
+The holiday order workbooks (e.g. *2025 - Christmas - 4 day - PICK.xlsx*: a tab per item, one row per customer) can be imported too. Last year's phone orders then show in the prep list and the 📋 Summary next to the website's.
+
+1. **Choose the workbook:** ⋯ More → **Import from Excel**, then choose the workbook. It's recognized: every tab is read, with no columns to match up.
+2. **Pick the holiday:** check which holiday it's for. The program guesses from the file name ("2025 … Christmas"). The sheet's pickup days (SUN, MON…) become that holiday's dates. For an older holiday (Easter 2024…), add it first under Prep list → ✎ Edit holidays.
+3. **What comes in:**
+   - **One order per customer per pickup day,** gathered from every tab (Prime Rib + Sides + Desserts). Each item gets the holiday menu's choices: ribs and crack & tie, Whole/Half, turkey size and seasoned or spatchcock, and so on.
+   - **Initials and notes:** the initials become **Taken by**, and the notes go on the order.
+   - **Status:** last year's orders are marked picked up.
+4. **Skipped:**
+   - **"O … ONLINE #27" rows:** these were website orders typed in by hand. Import the store's export for those.
+   - **"Total…" rows** at the bottom of a tab.
+   - **X's in front of a name:** on older sheets these mark picked-up orders. They're removed from the name.
+5. **Safe to repeat:** importing the same workbook again adds nothing.
+
 ## Connecting the website store (Ecwid, the "My e-Shop" orders)
 
 The website (springfieldbutcher.com) runs on **Duda**, and its online shop is an **Ecwid** store, **ID 113477012**. Once connected, every new website order appears on the **Online orders** tab within a minute, with no retyping.

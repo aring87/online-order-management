@@ -13,6 +13,7 @@ const { itemTotals } = require('./reports');
 const { listHolidays, saveHolidays, HolidayError } = require('./holidays');
 const { holidayMenu } = require('./holiday-menu');
 const { holidaySummary } = require('./holiday-summary');
+const { importHolidaySheets } = require('./holiday-sheets');
 const { setActualWeight, setActualPrice } = require('./weigh');
 const { slotsFor, slotCount, configure: configureSlots, assignSlotNumber, backfillSlotNumbers, pickupProblem, hoursOn, noticeProblem } = require('./slots');
 
@@ -794,6 +795,15 @@ function createApp(db, {
 
   app.post('/api/admin/import', express.json({ limit: '50mb' }), (req, res) => {
     const { headers, rows, mapping, status } = req.body || {};
+    if (req.body?.kind === 'holiday-sheets') {
+      // The shop's holiday order workbook, for the holiday chosen on screen.
+      const holiday = listHolidays(db).find((h) => h.key === req.body.holiday);
+      if (!holiday) return res.status(400).json({ error: 'Choose which holiday this workbook is for.' });
+      if (!req.body.book || typeof req.body.book !== 'object') return res.status(400).json({ error: 'Nothing to import.' });
+      const result = importHolidaySheets(db, { book: req.body.book, holiday, today: now() });
+      if (result.orders_created) changed('import');
+      return res.json(result);
+    }
     const result = importRows(db, {
       headers, rows, mapping: mapping || {},
       status: STATUSES.includes(status) ? status : 'picked_up',
