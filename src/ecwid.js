@@ -41,8 +41,10 @@ function mapItem(it) {
     const text = optionText(o);
     if (!text) continue;
     const lb = text.match(/(\d+(?:\.\d+)?)\s*(lb|lbs|pound|pounds|#)\b/i) || text.match(/^(\d+(?:\.\d+)?)\s*(oz)\b/i);
+    // A range ("14-16lbs") is priced at its middle weight on the website, so that's the estimate here too.
+    const range = text.match(/(\d+(?:\.\d+)?)\s*-\s*(\d+(?:\.\d+)?)\s*(lb|lbs|pound|pounds)\b/i);
     if (perPackageLb == null && lb && (o.type !== 'TEXT' || /amount|weight|size|package/i.test(o.name || ''))) {
-      perPackageLb = lb[2].toLowerCase() === 'oz' ? Number(lb[1]) / 16 : Number(lb[1]);
+      perPackageLb = range ? (Number(range[1]) + Number(range[2])) / 2 : lb[2].toLowerCase() === 'oz' ? Number(lb[1]) / 16 : Number(lb[1]);
       options.push({ ...classifyOption('Size', text, 'CHOICE'), question: o.name || 'Size' });
       continue;
     }

@@ -41,9 +41,12 @@ function classifyOption(name, rawValue, type) {
   const value = String(rawValue ?? '').trim();
   const label = shortLabel(name);
   if (label === 'Size') {
-    const lb = value.match(/(\d+(?:\.\d+)?)\s*(lb|lbs|pound|pounds|#)\b/i);
-    const oz = value.match(/(\d+(?:\.\d+)?)\s*oz\b/i);
-    return { label, value: lb ? `${Number(lb[1])} lb` : oz ? `${Number(oz[1])} oz` : value, kind: 'size' };
+    // A plain weight ("6lbs") is tidied to "6 lb"; a range or words keep their meaning ("18-20 lb", "Half 10-12 lb",
+    // "Small 2 lb"): the turkey size, Whole / Half and Small / Large matter to the prep list and the holiday summary.
+    const plain = value.match(/^(\d+(?:\.\d+)?)\s*(lb|lbs|pound|pounds|#|oz)\b/i);   // "2lb average per pack" → "2 lb"
+    const tidy = plain ? `${Number(plain[1])} ${plain[2].toLowerCase() === 'oz' ? 'oz' : 'lb'}`
+      : value.replace(/\s*-\s*(?=\d)/g, '-').replace(/(\d)\s*(lbs|lb|pounds|pound)\b/gi, '$1 lb').replace(/\s+/g, ' ');
+    return { label, value: tidy, kind: 'size' };
   }
   if (label === 'Special requests' || type === 'TEXT' || type === 'TEXTAREA' || value.length > 40) {
     return { label, value, kind: 'note' };

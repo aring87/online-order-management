@@ -168,6 +168,19 @@ How the spreadsheet is read:
 - **Re-importing:** importing the same file again won't create duplicates. If the sheet has new rows, only the new orders are added.
 - **Skipped rows:** rows with no customer or no item are listed after the import so you can check them.
 
+## Importing the website store's order history
+
+The website store's own export can be imported to bring in every past online order, with its customers. It also gives the prep list and the holiday Summary last year's numbers.
+
+1. **Export from the store:** in Ecwid (My e-Shop) go to My Sales → Orders → Export, and download all orders as a .csv.
+2. **Import it:** in the program, ⋯ More → **Import from Excel**, and choose that file. It's recognized as the store's export, so there are no columns to match up.
+3. **What comes in:**
+   - **Items with their choices:** sizes such as "14-16 lb" or "Half 10-12 lb", crack & tie, special requests.
+   - **Pickup or delivery,** with the pickup day and time.
+   - **Payment:** paid or not, tax and the payment fee.
+   - **Status:** past orders are marked picked up, and refunded or cancelled ones are cancelled. None show as NEW.
+4. **Safe to repeat:** an order already in the program is skipped. It uses the same order key as the live store connection, so connecting the store later never adds an order twice.
+
 ## Connecting the website store (Ecwid, the "My e-Shop" orders)
 
 The website (springfieldbutcher.com) runs on **Duda**, and its online shop is an **Ecwid** store, **ID 113477012**. Once connected, every new website order appears on the **Online orders** tab within a minute, with no retyping.

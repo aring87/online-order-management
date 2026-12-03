@@ -1,6 +1,7 @@
 'use strict';
 
 const crypto = require('node:crypto');
+const { isEcwidExport, importEcwidExport, countOrders } = require('./ecwid-export');
 const ExcelJS = require('exceljs');
 const { transaction, nameKey, phoneKey } = require('./db');
 const { findOrCreateCustomer, insertOrder } = require('./orders');
@@ -104,6 +105,7 @@ async function readSpreadsheet(buffer, filename, sheetName) {
   const width = Math.max(...grid.map((r) => r.length));
   const headers = Array.from({ length: width }, (_, i) => String(grid[h][i] ?? '').trim() || `Column ${i + 1}`);
   const rows = grid.slice(h + 1).map((r) => Array.from({ length: width }, (_, i) => r[i] ?? ''));
+  if (isEcwidExport(headers)) return { sheets, sheet, headers, rows, mapping: {}, kind: 'ecwid', orders: countOrders(headers, rows) };
   return { sheets, sheet, headers, rows, mapping: guessMapping(headers) };
 }
 
@@ -207,6 +209,8 @@ function toUnit(v) {
  */
 function importRows(db, { headers, rows, mapping, status = 'picked_up' }) {
   if (!Array.isArray(rows) || !Array.isArray(headers)) throw new ImportError('Nothing to import.');
+  // The website store's own order export: read as the live store connection reads orders.
+  if (isEcwidExport(headers)) return importEcwidExport(db, { headers, rows });
   const col = (row, field) => (mapping[field] == null || mapping[field] === '' ? '' : row[Number(mapping[field])] ?? '');
   const text = (row, field) => {
     const v = col(row, field);

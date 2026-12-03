@@ -1376,7 +1376,15 @@ function renderMapping() {
       <select data-field="${f.key}">${colOptions(sheet.mapping[f.key])}</select>
     </label>`).join('');
   $('#import-rowcount').textContent = sheet.rows.length;
-  renderPreview();
+  // The website store's own order export: nothing to match up, it's read like the live store connection.
+  const ecwid = sheet.kind === 'ecwid';
+  document.querySelectorAll('#import-step2 .imp-map').forEach((el) => el.classList.toggle('hidden', ecwid));
+  $('#import-ecwid').classList.toggle('hidden', !ecwid);
+  $('#import-ecwid').innerHTML = ecwid ? `🛍 <b>The website store's order export:</b> ${sheet.orders.toLocaleString()} orders.
+    They come in like website orders do: items with their choices (sizes, crack &amp; tie…), pickup days and times, paid or not.
+    Past orders are marked picked up. An order already in the program is skipped, so it's never counted twice, even once the store is connected.` : '';
+  $('#import-go').innerHTML = ecwid ? `Import ${sheet.orders.toLocaleString()} orders` : `Import <span id="import-rowcount">${sheet.rows.length}</span> rows`;
+  if (!ecwid) renderPreview();
 }
 
 function cellDisplay(v) {
@@ -1441,7 +1449,8 @@ $('#import-go').addEventListener('click', async () => {
     if (!(err instanceof AuthError)) showError($('#import-error2'), err.message);
   } finally {
     btn.disabled = false;
-    btn.firstChild.textContent = 'Import ';
+    if (sheet?.kind === 'ecwid') btn.textContent = `Import ${sheet.orders.toLocaleString()} orders`;
+    else btn.firstChild.textContent = 'Import ';
   }
 });
 
