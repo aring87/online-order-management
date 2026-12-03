@@ -532,6 +532,15 @@ function createApp(db, {
 
   // ---------- Prep board ----------
   // Open orders with items, soonest pickup first (orders with no date go last, oldest first).
+  // The front counter: every open order (any day, so an early or late customer is found too) and the
+  // orders handed over today, for Undo.
+  app.get('/api/admin/counter', (req, res) => {
+    const t = now();
+    const midnight = new Date(t.getFullYear(), t.getMonth(), t.getDate()).toISOString().replace('T', ' ').slice(0, 19);
+    res.json(listOrdersWithItems(db, `o.status IN ('new', 'preparing', 'ready') OR (o.status = 'picked_up' AND o.picked_up_at >= ?)`,
+      [midnight], 'o.pickup_date IS NULL, o.pickup_date, o.pickup_time IS NULL, o.pickup_time, o.id', 1000));
+  });
+
   app.get('/api/admin/board', (req, res) => {
     res.json(listOrdersWithItems(db, `o.status IN (${OPEN_STATUSES.map(() => '?').join(',')})`, OPEN_STATUSES,
       `o.pickup_date IS NULL, o.pickup_date, o.pickup_time IS NULL, o.pickup_time, o.created_at, o.id`, 500));
@@ -817,10 +826,20 @@ function createApp(db, {
 
   app.patch('/api/admin/orders/:id', async (req, res) => {
     const { status } = req.body || {};
+    const id = Number(req.params.id);
+    // The shelf the packed order waits on ("Cooler 2"), typed on the ticket and shown at the counter.
+    if (status === undefined && 'shelf' in (req.body || {})) {
+      const r = db.prepare('UPDATE orders SET shelf = ? WHERE id = ?').run(str(req.body.shelf, 30) || null, id);
+      if (r.changes === 0) return res.status(404).json({ error: 'Order not found' });
+      changed('order', { id });
+      return res.json(getOrderWithItems(db, id));
+    }
     if (!STATUSES.includes(status)) return res.status(400).json({ error: 'Invalid status' });
+    const stamp = now().toISOString().replace('T', ' ').slice(0, 19);
     const result = db.prepare(`UPDATE orders SET status = ?,
-      seen_at = CASE WHEN ? != 'new' THEN COALESCE(seen_at, datetime('now')) ELSE seen_at END WHERE id = ?`)   // Start = seen
-      .run(status, status, Number(req.params.id));
+      seen_at = CASE WHEN ? != 'new' THEN COALESCE(seen_at, datetime('now')) ELSE seen_at END,   -- Start = seen
+      picked_up_at = CASE WHEN ? = 'picked_up' THEN COALESCE(picked_up_at, ?) ELSE NULL END WHERE id = ?`)
+      .run(status, status, status, stamp, id);
     if (result.changes === 0) return res.status(404).json({ error: 'Order not found' });
     // Cancelling frees the pickup number; un-cancelling gives it one again.
     const cur = db.prepare('SELECT slot_number FROM orders WHERE id = ?').get(Number(req.params.id));

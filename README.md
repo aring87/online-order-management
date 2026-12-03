@@ -12,6 +12,16 @@ Every order has an **order number** (#47). It's shown big on screen, on the prin
   - **🖨 Print** gives a ticket with a big number and a checklist to go with the meat or onto the bag.
   - **⛶ Full screen** suits a screen or tablet in the back.
 - **New online orders** (website store, Stripe, or the program's own order page) appear **on the Prep board straight away**, marked **NEW**. You also get a pop-up, a count on the Prep board tab, and (after **🔔 Turn on alerts**) a chime and desktop notification. Press **Start ▶** on an order to begin it; that also clears its NEW mark.
+- **🧾 Counter** (for the front, taking and handing over orders): no re-typing orders into the register.
+  - **Find the order:** type the pickup number, name or phone ("21", "alvarez", "0108"). Every open order, any day, can be found, so an early customer is too.
+  - **Ready for pickup:** each order shows its shelf (📍 Cooler 2), what's in the bag, and **✓ Paid** or **Due $48.20**.
+  - **Due at pickup:** ring **one line** on the register, *"Pre-order #21 · $48.20"* (items + tax shown underneath), take the money, then tap **💵 Paid · picked up**.
+  - **Paid online:** just tap **✓ Picked up**.
+  - **Confirming:** money and hand-over buttons ask for a second tap, so a slip doesn't hand over the wrong order. **Picked up today** has **Undo**.
+  - **Not final yet:** an order still missing a scale price says so, since its amount isn't final. Refunds, card problems and payment links show their usual buttons first.
+  - **Still being cut:** today's orders not ready yet, with how many items are packed.
+  - **The counter computer:** tick **Open this screen first on this computer** and that computer always opens on Counter.
+  - **📍 Shelf:** once an order is being cut, its ticket on the Prep board has a **Shelf** box ("Cooler 2"). Type where the packed bag goes and the counter sees it.
 - **Customers:** the customer list is on the left. Click a name to see their full order history. The search box finds customers by name, phone, email **or item** (type "brisket" to see everyone who has ordered brisket).
 - **Orders:** every order, organized the way he chooses with the **Organize by** switch. The program remembers his choice.
   - **👤 Customer:** each customer with all of their orders and items underneath.

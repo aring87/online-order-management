@@ -750,3 +750,36 @@ button.byday-chip:hover { background: #fbf3ef; }
 /* ---- 📋 Summary (holiday sheets' Summary tab) ---- */
 .sumgrid .dg-title small { font-weight: 500; font-size: .85rem; margin-left: 6px; }
 .sumgrid .daygrid td { min-width: 64px; }
+
+/* ---- 🧾 Front counter ---- */
+.c-top { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 14px; }
+#c-search { flex: 1; min-width: 240px; font-size: 1.3rem; padding: 12px 14px; }
+.c-home { font-size: .85rem; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; margin: 0; }
+.c-home input[type=checkbox] { width: auto; margin: 0; }
+.c-sec { margin: 16px 0; }
+.c-sec h3 { display: flex; align-items: center; gap: 8px; }
+.c-count { background: var(--accent); color: #fff; border-radius: 999px; padding: 1px 9px; font-size: .8rem; letter-spacing: 0; }
+.cc { display: grid; grid-template-columns: auto 1fr minmax(220px, 300px); gap: 14px; align-items: start; background: #fff;
+  border: 1px solid var(--border); border-left: 6px solid #3f9b5c; border-radius: 12px; padding: 14px; margin-bottom: 10px; }
+.cc-name { font-size: 1.15rem; font-weight: 700; }
+.cc-name a { color: var(--text); text-decoration: none; }
+.cc-meta { margin: 4px 0; }
+.cc-shelf { color: #22663a; }
+.cc-items { color: var(--muted); font-size: .92rem; }
+.cc-pay { text-align: right; }
+.cc-paid { font-size: 1.2rem; font-weight: 800; color: #22663a; margin-bottom: 8px; }
+.cc-due { font-size: 1.3rem; margin-bottom: 4px; }
+.cc-due b { font-size: 1.5rem; }
+.cc-ring { font-size: .85rem; margin-bottom: 8px; }
+.cc-warn { color: var(--accent-dark, #8a1f1f); font-weight: 700; font-size: .88rem; margin: 4px 0; }
+.cc-pay .weigh-bar { text-align: left; }
+.cc-btn { font-size: 1.05rem; padding: 12px 16px; width: 100%; }
+.cc-btn.armed { background: #e8a317; border-color: #e8a317; color: #2b2420; }
+.cr { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; margin-bottom: 6px; }
+.c-done .cr { opacity: .75; }
+.t-shelf { display: flex; align-items: center; gap: 6px; margin: 6px 0 0; font-size: .88rem; }
+.t-shelf input { flex: 1; padding: 5px 8px; }
+@media (max-width: 700px) {
+  .cc { grid-template-columns: auto 1fr; }
+  .cc-pay { grid-column: 1 / -1; text-align: left; }
+}

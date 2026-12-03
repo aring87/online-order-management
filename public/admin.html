@@ -50,10 +50,20 @@
     <div id="app" class="hidden">
       <nav class="tabs">
         <button data-view="board" class="active">Prep board <span class="count alert" id="count-online" title="New online orders"></span><span class="count" id="count-open" title="Open orders"></span></button>
+        <button data-view="counter">🧾 Counter</button>
         <button data-view="slots">🕐 Pickup slots</button>
         <button data-view="totals">🔪 Prep list</button>
         <button data-view="customers">Customers</button>
       </nav>
+
+      <!-- Front counter: find the order, see Paid or Due, hand it over. No re-typing at the register. -->
+      <section id="view-counter" class="hidden">
+        <div class="card c-top">
+          <input id="c-search" type="search" placeholder="🔎 Pickup number, name or phone" autocomplete="off" aria-label="Find an order by pickup number, name or phone">
+          <label class="c-home"><input type="checkbox" id="c-home"> Open this screen first on this computer</label>
+        </div>
+        <div id="c-out"></div>
+      </section>
 
       <!-- Prep board: open orders as numbered tickets, in New / Preparing / Ready columns -->
       <section id="view-board" class="hidden">

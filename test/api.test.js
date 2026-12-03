@@ -178,3 +178,23 @@ test('holiday phone order: menu choices, initials, and scale prices for items wi
   assert.equal(priced.data.weigh.all_weighed, true);
   assert.equal(priced.data.weigh.items_actual_cents, 16495 + 3998);
 }));
+
+test('counter: shelf, picked-up time, and the counter list (open orders + handed over today)', () => withServer(async (req) => {
+  const make = (name, pickup_date) => req('/api/admin/orders', { method: 'POST', headers: AUTH,
+    body: { name, pickup_date, items: [{ name: 'Gravy (pint)', quantity: 1, unit: 'each', unit_price_cents: 799 }] } });
+  const a = (await make('Ann Counter', '2026-11-15')).data;
+  const b = (await make('Bob Counter', '2026-11-20')).data;
+  const shelf = await req(`/api/admin/orders/${a.id}`, { method: 'PATCH', headers: AUTH, body: { shelf: 'Cooler 2' } });
+  assert.equal(shelf.data.shelf, 'Cooler 2');
+  assert.equal(shelf.data.status, 'new');                       // a shelf alone doesn't change the status
+  const done = await req(`/api/admin/orders/${a.id}`, { method: 'PATCH', headers: AUTH, body: { status: 'picked_up' } });
+  assert.equal(done.data.picked_up_at, new Date(2026, 10, 15, 8, 0).toISOString().replace('T', ' ').slice(0, 19));   // the test clock
+  let list = (await req('/api/admin/counter', { headers: AUTH })).data;
+  assert.deepEqual(list.map((o) => [o.customer_name, o.status]), [['Ann Counter', 'picked_up'], ['Bob Counter', 'new']]);
+  // Undo: back to Ready clears the picked-up time.
+  const undo = await req(`/api/admin/orders/${a.id}`, { method: 'PATCH', headers: AUTH, body: { status: 'ready' } });
+  assert.equal(undo.data.picked_up_at, null);
+  list = (await req('/api/admin/counter', { headers: AUTH })).data;
+  assert.deepEqual(list.map((o) => o.status), ['ready', 'new']);
+  assert.equal((await req('/api/admin/counter')).status, 401);
+}));

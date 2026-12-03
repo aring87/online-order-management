@@ -166,6 +166,9 @@ function openDb(file) {
   ensureColumn(db, 'order_items', 'actual_line_total_cents', 'INTEGER');
   // Initials of whoever took a phone / walk-in order (like the INITIALS column on the holiday sheets).
   ensureColumn(db, 'orders', 'taken_by', 'TEXT');
+  // Where the packed order waits ("Cooler 2"), so the counter finds it at once; and when it was handed over.
+  ensureColumn(db, 'orders', 'shelf', 'TEXT');
+  ensureColumn(db, 'orders', 'picked_up_at', 'TEXT');
   db.exec(`
     CREATE TABLE IF NOT EXISTS adjustments (
       id           INTEGER PRIMARY KEY AUTOINCREMENT,

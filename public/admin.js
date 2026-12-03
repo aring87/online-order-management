@@ -158,7 +158,7 @@ $('#logout').addEventListener('click', async () => {
 });
 
 // ================= Views & routing =================
-const VIEWS = ['board', 'connections', 'customers', 'orders', 'slots', 'totals', 'new', 'import'];
+const VIEWS = ['board', 'counter', 'connections', 'customers', 'orders', 'slots', 'totals', 'new', 'import'];
 function show(view) {
   for (const v of VIEWS) $(`#view-${v}`).classList.toggle('hidden', v !== view);
   document.querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('active', b.dataset.view === view));
@@ -187,6 +187,7 @@ async function route({ quiet = false } = {}) {
     } else if (h === 'orders') { show('orders'); await loadOrders(); }
     else if (h === 'totals') { if (!quiet && !stayInSales) setMode('prep'); stayInSales = false; show('totals'); await loadTotals(); }
     else if (h === 'slots') { show('slots'); await loadSlots(); }
+    else if (h === 'counter') { show('counter'); await loadCounter(); }
     else if (h.startsWith('new')) { show('new'); if (!quiet) startNewOrder(new URLSearchParams(h.split('?')[1]).get('customer')); }
     else if (h === 'import') { show('import'); }
     else { location.hash = ''; }
@@ -1579,6 +1580,8 @@ function ticketCard(o, { online = false } = {}) {
     ${o.notes ? `<p class="t-notes">📝 ${esc(o.notes)}</p>` : ''}
     ${o.delivery_address ? `<p class="t-notes">🚚 ${esc(o.delivery_address)}</p>` : ''}
     ${online ? '' : weighBar(o)}
+    ${!online && (o.status === 'preparing' || o.status === 'ready') ? `<div class="t-shelf">📍 <input data-shelf="${o.id}" value="${esc(o.shelf || '')}" maxlength="30"
+      placeholder="Shelf, e.g. Cooler 2" aria-label="Shelf for order ${pickupNo(o)}"></div>` : ''}
     <footer>
       ${online
         ? `<span class="muted">${o.items.length} item${o.items.length === 1 ? '' : 's'} · ${money(orderTotal(o))}</span>`
@@ -1667,6 +1670,119 @@ document.addEventListener('click', async (e) => {
   }
   const pr = e.target.closest('[data-print]');
   if (pr) printTicket(pr.dataset.print);
+});
+
+// 📍 Shelf: where the packed order waits, so the counter finds it at once.
+document.addEventListener('change', async (e) => {
+  const input = e.target.closest('input[data-shelf]');
+  if (!input) return;
+  try { updateOrderEverywhere(await api(`/api/admin/orders/${input.dataset.shelf}`, jsonOpts('PATCH', { shelf: input.value.trim() }))); }
+  catch (err) { if (!(err instanceof AuthError)) alert(`Could not save the shelf: ${err.message}`); }
+});
+
+// ================= Front counter =================
+// Find the order (pickup number, name or phone), see Paid or the one amount Due, hand it over.
+let counterOrders = [];
+const homeView = () => { try { return localStorage.getItem('home-view') || ''; } catch { return ''; } };
+$('#c-home').checked = homeView() === 'counter';
+$('#c-home').addEventListener('change', (e) => {
+  try { if (e.target.checked) localStorage.setItem('home-view', 'counter'); else localStorage.removeItem('home-view'); } catch { /* ignore */ }
+});
+async function loadCounter() {
+  counterOrders = await api('/api/admin/counter');
+  renderCounter();
+}
+const digitsOf = (s) => String(s || '').replace(/\D/g, '');
+function counterMatch(o, q) {
+  const t = q.trim().toLowerCase().replace(/^#/, '');
+  if (!t) return true;
+  const d = digitsOf(t);
+  const phone = d.length >= 4 && digitsOf(o.customer_phone).includes(d);
+  if (/^\d+$/.test(t)) return String(o.slot_number) === t || String(o.id) === t || phone;
+  return o.customer_name.toLowerCase().includes(t) || phone;
+}
+// "Prime Rib Roast (5 ribs, crack & tie)": what's in the bag, short.
+const bagLine = (it) => {
+  const o = (it.options || []).filter((x) => ['choice', 'yes'].includes(x.kind))
+    .map((x) => (x.kind === 'yes' ? x.label.toLowerCase() : /^ribs$/i.test(x.label) ? `${x.value} ribs` : x.value));
+  return `${it.unit === 'lb' ? `${it.quantity} lb` : it.quantity > 1 ? `${it.quantity} ×` : ''} ${it.product_name}${o.length ? ` (${o.join(', ')})` : ''}`.trim();
+};
+function counterCard(o) {
+  const w = o.weigh;
+  const d = due(o);
+  const st = w.pending_link ? 'link' : w.pay_state;
+  const noPrice = w.items_to_weigh && !w.all_weighed ? w.items_to_weigh - w.items_weighed : 0;
+  const amt = money(Math.max(0, w.outstanding_cents));
+  let pay;
+  if (o.charge_error || ['refund_due', 'link', 'on_hold'].includes(st) || (st === 'owes' && w.paid_online)) {
+    pay = `<div class="cc-warn">⚠ Settle this first</div>${weighBar(o)}`;   // the usual refund / charge buttons
+  } else if (w.outstanding_cents > 0) {
+    pay = `<div class="cc-due">Due <b>${amt}</b></div>
+      <div class="cc-ring">Ring up one line: <b>Pre-order #${pickupNo(o)} · ${amt}</b>${w.tax_actual_cents
+        ? `<br><span class="muted">items ${money(w.items_actual_cents)} + ${esc(taxLabel)} ${money(w.tax_actual_cents)}</span>` : ''}</div>
+      <button type="button" class="cc-btn" data-cc="paid" data-id="${o.id}">💵 Paid ${amt} · picked up</button>`;
+  } else {
+    pay = `<div class="cc-paid">✓ Paid${w.paid_online ? ' online' : ''}</div>
+      <button type="button" class="cc-btn" data-cc="done" data-id="${o.id}">✓ Picked up</button>`;
+  }
+  return `<article class="cc">
+    <div class="cc-num">${num(o, 'big')}</div>
+    <div class="cc-main">
+      <div class="cc-name"><a href="#customer/${o.customer_id}">${esc(o.customer_name)}</a>${o.customer_phone ? ` <span class="muted">${esc(o.customer_phone)}</span>` : ''}</div>
+      <div class="cc-meta"><span class="due-txt ${d.cls}">${esc(d.text)}</span>${o.shelf ? ` · <b class="cc-shelf">📍 ${esc(o.shelf)}</b>` : ''}${o.taken_by ? ` · ✎ ${esc(o.taken_by)}` : ''}</div>
+      <div class="cc-items">${o.items.map((it) => esc(bagLine(it))).join(' · ')}</div>
+      ${noPrice ? `<div class="cc-warn">⚠ No scale price yet for ${noPrice} item${noPrice === 1 ? '' : 's'}, so the amount isn't final</div>` : ''}
+    </div>
+    <div class="cc-pay">${pay}</div>
+  </article>`;
+}
+const counterRow = (o, extra = '') => `<div class="cr">${num(o)} <b>${esc(o.customer_name)}</b>
+  <span class="due-txt ${due(o).cls}">${esc(due(o).text)}</span> ${badge(o.status)}${o.status !== 'picked_up'
+    ? ` <span class="muted">${o.items.filter((i) => i.packed).length}/${o.items.length} packed</span>` : ''}${extra}</div>`;
+function renderCounter() {
+  const q = $('#c-search').value;
+  const list = counterOrders.filter((o) => counterMatch(o, q));
+  const today = todayISO();
+  const ready = list.filter((o) => o.status === 'ready');
+  // Still being cut: today's (and late ones) — or, when searching, any day, so an early customer is found too.
+  const cutting = list.filter((o) => ['new', 'preparing'].includes(o.status) && (q.trim() || !o.pickup_date || o.pickup_date <= today));
+  const done = list.filter((o) => o.status === 'picked_up');
+  const section = (title, n, body, cls = '') => (n ? `<section class="c-sec ${cls}"><h3>${title} <span class="c-count">${n}</span></h3>${body}</section>` : '');
+  $('#c-out').innerHTML = (q.trim() && !list.length
+    ? `<p class="empty">No open order matches "${esc(q.trim())}". <a href="#orders">Search all orders</a></p>` : '')
+    + section('Ready for pickup', ready.length, ready.map(counterCard).join(''))
+    + section('Still being cut', cutting.length, cutting.map((o) => counterRow(o)).join(''), 'c-cut')
+    + section('Picked up today', done.length, done.map((o) => counterRow(o, ` <button type="button" class="link" data-cc="undo" data-id="${o.id}">Undo</button>`)).join(''), 'c-done')
+    + (!q.trim() && !ready.length && !cutting.length ? '<p class="empty">Nothing waiting at the counter right now.</p>' : '');
+}
+$('#c-search').addEventListener('input', renderCounter);
+// Enter with one order showing: go straight to its button.
+$('#c-search').addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter') return;
+  const btns = $('#c-out').querySelectorAll('.cc-btn');
+  if (btns.length === 1) btns[0].focus();
+});
+$('#c-out').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-cc]');
+  if (!b) return;
+  // Money and hand-over: tap twice (the first tap asks), so a slip of the finger doesn't hand over the wrong order.
+  if (b.dataset.cc !== 'undo' && !b.classList.contains('armed')) {
+    b.dataset.label = b.textContent;
+    b.classList.add('armed');
+    b.textContent = 'Tap again to confirm';
+    setTimeout(() => { if (b.isConnected && b.classList.contains('armed')) { b.classList.remove('armed'); b.textContent = b.dataset.label; } }, 4000);
+    return;
+  }
+  b.disabled = true;
+  const id = b.dataset.id;
+  try {
+    if (b.dataset.cc === 'paid') await api(`/api/admin/orders/${id}/settle`, jsonOpts('POST', { action: 'collected' }));
+    await api(`/api/admin/orders/${id}`, jsonOpts('PATCH', { status: b.dataset.cc === 'undo' ? 'ready' : 'picked_up' }));
+    if (b.dataset.cc !== 'undo') $('#c-search').value = '';
+    await loadCounter();
+    refreshCounts();
+    $('#c-search').focus();
+  } catch (err) { if (!(err instanceof AuthError)) alert(err.message); b.disabled = false; }
 });
 
 // ================= Online orders =================
@@ -1773,6 +1889,8 @@ $('#copy-link').addEventListener('click', async () => {
 
 // ================= Weighing =================
 function updateOrderEverywhere(o) {
+  const k = counterOrders.findIndex((x) => x.id === o.id);
+  if (k >= 0) { counterOrders[k] = o; renderCounter(); }
   const i = boardOrders.findIndex((x) => x.id === o.id);
   if (i >= 0) { boardOrders[i] = o; renderBoard(); }
   const j = browseOrders.findIndex((x) => x.id === o.id);
@@ -1984,7 +2102,8 @@ fetch('/api/admin/session').then(async (r) => {
   const s = await r.json().catch(() => ({}));
   showApp();
   if (s.login === false) $('#logout').classList.add('hidden');   // no password set: nothing to log out of
-  route();
+  if (!location.hash && homeView() === 'counter') location.hash = 'counter';   // hashchange then shows it
+  else route();
 }).catch(() => {
   $('#view-login').classList.remove('hidden');
   showError($('#login-error'), 'Could not reach the server. Is the program running?');
