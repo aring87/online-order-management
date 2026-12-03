@@ -293,6 +293,30 @@ document.addEventListener('click', (e) => {
   document.querySelectorAll('details.orders-pop[open]').forEach((d) => { if (!d.contains(e.target) || a) d.open = false; });
 });
 
+// An "N orders" list opens over the page, under its link, or above it when there's no room below,
+// so it's never hidden inside the box it sits in.
+function placePop(d) {
+  const pop = d.querySelector('.pop');
+  pop.classList.remove('placed');
+  const s = d.querySelector('summary').getBoundingClientRect();
+  const w = pop.offsetWidth, h = pop.offsetHeight, vw = window.innerWidth, vh = window.innerHeight;
+  let y = s.bottom + 4;
+  if (y + h > vh - 8) y = s.top - 4 - h;
+  pop.style.top = `${Math.max(8, Math.min(y, vh - h - 8))}px`;
+  pop.style.left = `${Math.max(8, Math.min(s.right - w, vw - w - 8))}px`;
+  pop.classList.add('placed');
+}
+document.addEventListener('toggle', (e) => {
+  if (e.target instanceof Element && e.target.matches('details.orders-pop') && e.target.open) placePop(e.target);
+}, true);
+// It stays where it opened, so close it when the page scrolls or the window changes size.
+const closePops = (e) => {
+  if (e?.target instanceof Element && e.target.closest('.pop')) return;
+  document.querySelectorAll('details.orders-pop[open]').forEach((d) => { d.open = false; });
+};
+window.addEventListener('scroll', closePops, true);
+window.addEventListener('resize', closePops);
+
 async function loadCustomer(id, { quiet = false } = {}) {
   selectedId = id;
   $('#view-customers').classList.add('has-selection');

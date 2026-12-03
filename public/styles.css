@@ -637,7 +637,9 @@ button.install.primary-h:hover { background: #f4efe9; }
 .orders-pop { position: relative; display: inline-block; }
 .orders-pop > summary { list-style: none; }
 .orders-pop > summary::-webkit-details-marker { display: none; }
-.orders-pop .pop { position: absolute; right: 0; top: calc(100% + 4px); z-index: 30; min-width: 240px; background: #fff; border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.15); padding: 6px; text-align: left; }
+/* Fixed, placed by admin.js beside its link: the prep list boxes clip anything that sticks out of them. */
+.orders-pop .pop { position: fixed; z-index: 1000; min-width: 240px; max-height: min(60vh, 420px); overflow-y: auto; visibility: hidden; background: #fff; border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.15); padding: 6px; text-align: left; }
+.orders-pop .pop.placed { visibility: visible; }
 .orders-pop .pop a { display: block; padding: 7px 10px; border-radius: 6px; color: var(--text); text-decoration: none; font-weight: 600; white-space: nowrap; }
 .orders-pop .pop a:hover { background: var(--bg); }
 .order.flash { animation: flash 2.5s ease-out; }
