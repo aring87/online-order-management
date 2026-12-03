@@ -169,6 +169,8 @@ function openDb(file) {
   // Where the packed order waits ("Cooler 2"), so the counter finds it at once; and when it was handed over.
   ensureColumn(db, 'orders', 'shelf', 'TEXT');
   ensureColumn(db, 'orders', 'picked_up_at', 'TEXT');
+  // Priced at the scale although it has a price: the price is an estimate (a holiday prime rib: 5 ribs ≈ $412).
+  ensureColumn(db, 'order_items', 'by_scale', 'INTEGER NOT NULL DEFAULT 0');
   db.exec(`
     CREATE TABLE IF NOT EXISTS adjustments (
       id           INTEGER PRIMARY KEY AUTOINCREMENT,

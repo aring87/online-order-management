@@ -13,7 +13,7 @@
 
 const { transaction, nameKey } = require('./db');
 const { findOrCreateCustomer, insertOrder } = require('./orders');
-const { HOLIDAY_MENU, choiceValue } = require('./holiday-menu');
+const { HOLIDAY_MENU, choiceValue, estimateCents } = require('./holiday-menu');
 
 const MENU = new Map(HOLIDAY_MENU.map((m) => [m.key, m]));
 const H = (s) => String(s ?? '').replace(/\s+/g, ' ').trim().toUpperCase();
@@ -94,7 +94,8 @@ function menuLine(key, picks = {}, qty = 1) {
     options.push(f.kind === 'yesno' ? { label: f.label, value: v, kind: v === 'Yes' ? 'yes' : 'no' } : { label: f.label, value: String(v), kind: 'choice' });
   }
   const quantity = qty > 0 ? qty : 1;
-  return { productId: null, name: m.name, unit: 'each', quantity, unitPriceCents: price, lineTotalCents: Math.round(price * quantity), cut: null, options };
+  if (m.scale) price = estimateCents(m, picks);   // meat: the estimate until it's weighed
+  return { productId: null, name: m.name, unit: 'each', quantity, unitPriceCents: price, lineTotalCents: Math.round(price * quantity), cut: null, options, byScale: Boolean(m.scale) };
 }
 
 // "BUTCHER, SAM" → "Sam Butcher"

@@ -57,7 +57,7 @@ function paid(o) {
 }
 const qty = (it) => it.unit === 'lb' ? `${it.quantity} lb` : `${it.quantity}`;
 // Priced at the scale: sold by the pound, or with no price yet (a holiday prime rib by the rib, a turkey by size).
-const byScale = (it) => it.unit === 'lb' || !it.unit_price_cents;
+const byScale = (it) => it.unit === 'lb' || Boolean(it.by_scale) || !it.unit_price_cents;
 const todayISO = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
 const SOURCES = { online: 'Online', manual: 'Entered by staff', import: 'Imported from Excel' };
 const clock = (t) => { if (!t) return ''; const [h, m] = t.split(':').map(Number); return new Date(2000, 0, 1, h, m).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); };
@@ -1235,8 +1235,9 @@ function updateNewTotal() {
     if (it.name) total += line;
   }
   for (const it of heItems()) total += it.quantity * it.unit_price_cents;
-  const scale = heLines.some((l) => !hePrice(l));
-  $('#n-total').textContent = `${money(total)}${scale ? ' + scale prices' : ''}`;
+  const noEstimate = heLines.some((l) => !hePrice(l));
+  const estimate = heLines.some((l) => l.m.scale && hePrice(l));
+  $('#n-total').textContent = `${estimate ? '≈ ' : ''}${money(total)}${noEstimate ? ' + scale prices' : estimate ? ' (until weighed)' : ''}`;
 }
 
 // ================= Holiday items (phone orders) =================
@@ -1245,7 +1246,25 @@ let holidayMenuData = null;
 let heLines = [];      // { id, m: menu item, qty, picks: { field: value }, note, tried }
 let heSeq = 0;
 const YESNO = [{ v: 'Yes' }, { v: 'No' }];
+// The estimate for meat priced at the scale (same rules as src/holiday-menu.js estimateCents): 5 ribs ≈ $412.
+function estimateCents(m, picks = {}) {
+  const e = m?.est;
+  if (!e) return 0;
+  const part = (spec, fallback) => {
+    if (spec == null) return fallback;
+    if (typeof spec === 'number') return spec;
+    const [field, rule] = Object.entries(spec)[0];
+    const v = picks[field] ?? (rule && typeof rule === 'object' ? ('No' in rule ? 'No' : '*' in rule ? '*' : null) : null);
+    if (v == null || v === '') return null;
+    if (rule === 'range') { const [a, b] = String(v).split('-').map(Number); return b ? (a + b) / 2 : a || null; }
+    if (typeof rule === 'number') return Number(v) * rule || null;
+    return rule[v] ?? null;
+  };
+  const [a, b] = e.each != null ? [part(e.each), part(e.times, 1)] : [part(e.lb), part(e.perLb)];
+  return a == null || b == null ? 0 : Math.round(a * b);
+}
 const hePrice = (l) => {
+  if (l.m.scale) return estimateCents(l.m, l.picks);   // meat: an estimate until the scale price is typed
   for (const f of l.m.fields || []) {
     const c = (f.choices || []).find((x) => x.v === l.picks[f.key]);
     if (c?.price != null) return c.price;
@@ -1255,7 +1274,7 @@ const hePrice = (l) => {
 const heMissingField = (l) => (l.m.fields || []).find((f) => f.required && !l.picks[f.key]);
 function heItems() {
   return heLines.map((l) => ({
-    name: l.m.name, quantity: l.qty, unit: 'each', unit_price_cents: hePrice(l), cut_instructions: '',
+    name: l.m.name, quantity: l.qty, unit: 'each', unit_price_cents: hePrice(l), by_scale: Boolean(l.m.scale), cut_instructions: '',
     options: [
       ...(l.m.fields || []).filter((f) => l.picks[f.key]).map((f) => (f.kind === 'yesno'
         ? { label: f.label, value: l.picks[f.key], kind: l.picks[f.key] === 'Yes' ? 'yes' : 'no' }
@@ -1285,7 +1304,8 @@ async function setupHoliday() {
 const markHeDay = () => document.querySelectorAll('[data-he-day]').forEach((b) => b.classList.toggle('on', b.dataset.heDay === $('#n-pickup').value));
 function heLineHtml(l) {
   const price = hePrice(l);
-  const priceTxt = price ? `${money(price)}${l.qty > 1 ? ` × ${l.qty} = ${money(price * l.qty)}` : ''}` : 'priced at the scale';
+  const each = `${money(price)}${l.qty > 1 ? ` × ${l.qty} = ${money(price * l.qty)}` : ''}`;
+  const priceTxt = l.m.scale ? (price ? `≈ ${each} · priced at the scale` : 'priced at the scale') : price ? each : 'price at pickup';
   return `<div class="he-line" data-line="${l.id}">
     <div class="he-lhead"><b>${esc(l.m.name)}</b><span class="muted he-price">${priceTxt}${l.m.hint ? ` · ${esc(l.m.hint)}` : ''}</span>
       <span class="he-qty"><button type="button" data-he-q="-1" aria-label="One less">−</button><b>${l.qty}</b><button type="button" data-he-q="1" aria-label="One more">＋</button></span>

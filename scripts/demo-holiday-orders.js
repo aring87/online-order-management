@@ -83,7 +83,25 @@ function line(key, picks = {}, qty = 1, note = '') {
     options.push(f.kind === 'yesno' ? { label: f.label, value: v, kind: v === 'Yes' ? 'yes' : 'no' } : { label: f.label, value: String(v), kind: 'choice' });
   }
   if (note) options.push({ label: 'Special requests', value: note, kind: 'note' });
-  return { name: m.name, quantity: qty, unit: 'each', unit_price_cents: price, options };
+  if (m.scale) price = estimate(m, picks);   // meat: the estimate until the scale price is typed
+  return { name: m.name, quantity: qty, unit: 'each', unit_price_cents: price, by_scale: Boolean(m.scale), options };
+}
+// Same rules as src/holiday-menu.js estimateCents (5 ribs of prime rib ≈ 5 × 2.5 lb × $32.99).
+function estimate(m, picks) {
+  const e = m.est;
+  if (!e) return 0;
+  const part = (spec, fallback) => {
+    if (spec == null) return fallback;
+    if (typeof spec === 'number') return spec;
+    const [field, rule] = Object.entries(spec)[0];
+    const v = picks[field] ?? (rule && typeof rule === 'object' ? ('No' in rule ? 'No' : '*' in rule ? '*' : null) : null);
+    if (v == null || v === '') return null;
+    if (rule === 'range') { const [a, b] = String(v).split('-').map(Number); return b ? (a + b) / 2 : a || null; }
+    if (typeof rule === 'number') return Number(v) * rule || null;
+    return rule[v] ?? null;
+  };
+  const [a, b] = e.each != null ? [part(e.each), part(e.times, 1)] : [part(e.lb), part(e.perLb)];
+  return a == null || b == null ? 0 : Math.round(a * b);
 }
 const yn = (p) => (chance(p) ? 'Yes' : 'No');
 const TURKEY = [['10-12', 10], ['12-14', 18], ['14-16', 22], ['16-18', 18], ['18-20', 15], ['20-22', 9], ['22-24', 5], ['24-26', 3]];

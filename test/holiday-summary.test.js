@@ -95,3 +95,16 @@ test('pick lists: every customer for each holiday item, with their choices and t
     ['Prime Rib Roast (ribs)', 5], ['Prime Rib Roast (website, lb)', 6],
     ['Prime Rib Roast — all ribs (website at 2.5 lb a rib)', 7], ['Prime Rib Roast · Crack & tie', 1]]);
 });
+
+test('estimates for meat priced at the scale, from the holiday menu choices', () => {
+  const { HOLIDAY_MENU, estimateCents } = require('../src/holiday-menu');
+  const m = (key) => HOLIDAY_MENU.find((x) => x.key === key);
+  assert.equal(estimateCents(m('prime-rib'), { ribs: '5' }), 41238);                      // 5 × 2.5 lb × $32.99
+  assert.equal(estimateCents(m('prime-rib'), {}), 0);                                      // no ribs yet: no estimate
+  assert.equal(estimateCents(m('filet-roast'), { size: 'Half' }), 15047);                  // 3.5 lb × $42.99
+  assert.equal(estimateCents(m('turkey'), { size: '14-16' }), 8985);                       // 15 lb × $5.99, as the website
+  assert.equal(estimateCents(m('turkey'), { size: '14-16', seasoned: 'Yes' }), 10485);     // seasoned $6.99
+  assert.equal(estimateCents(m('ham'), { type: 'Spiral', size: 'Whole' }), 12598);
+  assert.equal(estimateCents(m('ham'), { type: 'Fresh' }), 5489);                          // no size: a half
+  assert.equal(estimateCents(m('dry-aged-prime-rib'), { ribs: '4' }), 0);                  // price not known yet
+});

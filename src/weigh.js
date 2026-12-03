@@ -5,8 +5,9 @@
 // (Stripe refund, a Stripe payment link for the extra, collected at the counter, or waived).
 // (A weight can still be typed instead; the price is then worked out at the same price per lb.)
 
-// Priced at the scale: sold by the pound, or with no price yet (a holiday prime rib by the rib, a turkey by size).
-const byScale = (i) => i.unit === 'lb' || !i.unit_price_cents;
+// Priced at the scale: sold by the pound, marked as weighed (its price is an estimate, e.g. a holiday prime rib by
+// the rib), or with no price yet.
+const byScale = (i) => i.unit === 'lb' || Boolean(i.by_scale) || !i.unit_price_cents;
 
 /** Weighing summary for an order (adds `weigh` to it). Needs order.items. */
 function weighSummary(db, order) {

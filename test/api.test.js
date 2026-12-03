@@ -198,3 +198,18 @@ test('counter: shelf, picked-up time, and the counter list (open orders + handed
   assert.deepEqual(list.map((o) => o.status), ['ready', 'new']);
   assert.equal((await req('/api/admin/counter')).status, 401);
 }));
+
+test('a holiday roast with an estimate still waits for its scale price', () => withServer(async (req) => {
+  const r = await req('/api/admin/orders', { method: 'POST', headers: AUTH, body: {
+    name: 'Sam Butcher', phone: '555-010-0150', pickup_date: '2026-12-22',
+    items: [{ name: 'Prime Rib Roast', quantity: 1, unit: 'each', unit_price_cents: 41238, by_scale: true,
+      options: [{ label: 'Ribs', value: '5', kind: 'choice' }] }] } });
+  assert.equal(r.status, 201);
+  assert.equal(r.data.items[0].by_scale, 1);
+  assert.equal(r.data.weigh.items_to_weigh, 1);
+  assert.equal(r.data.weigh.all_weighed, false);
+  assert.equal(r.data.weigh.items_estimated_cents, 41238);
+  const w = await req(`/api/admin/items/${r.data.items[0].id}/weight`, { method: 'PATCH', headers: AUTH, body: { actual_price: 405.12 } });
+  assert.equal(w.data.weigh.all_weighed, true);
+  assert.equal(w.data.weigh.items_actual_cents, 40512);
+}));

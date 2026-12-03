@@ -169,6 +169,7 @@ function validateManualOrder(body, db) {
       lineTotalCents: Math.round(quantity * unitPriceCents),
       cut: str(it.cut_instructions, 300),
       options: optionsOf(it.options),
+      byScale: Boolean(it.by_scale),   // priced at the scale: the price is an estimate until it's weighed
     };
   });
   return {

@@ -44,6 +44,13 @@ Every order has an **order number** (#47). It's shown big on screen, on the prin
   - **Pickup day:** tap one of the holiday days (Sat, Dec 19 … Thu, Dec 24).
   - **Items:** tap the item, then its choices. Examples: Prime Rib → **5** ribs, **Crack & tie: Yes**; Whole Turkey → **14-16**, **Seasoned: Yes**, Spatchcock; Filet Roast → Whole/Half; Ham → Spiral/Smoked/Fresh and Whole/Half; Leg of Lamb → Whole/Half and As-is/Butterfly/Boned/Rolled; sides Small/Large; pies 6"/9". **＋ / −** for more than one, and a note per item ("first 2 ribs").
   - **Prices:** fixed-price items (sides, pies, quiche, Wellington, Turducken) use the website's prices. Meat is priced at the scale: the ticket has a price box for it, like by-the-pound items.
+  - **Estimates for meat:** as soon as the choices are tapped, meat shows an estimate, e.g. *5 ribs ≈ $412.38*. The estimates come from the website's prices and the sheets' notes:
+    - Prime Rib: 2.5 lb a rib at $32.99/lb.
+    - Filet Roast: Whole about 6.5 lb, Half about 3.5 lb, at $42.99/lb.
+    - Turkey: the middle of its size range, at $5.99/lb, or $6.99/lb seasoned.
+    - Ham, Leg of Lamb and the other meats: the website's prices.
+  - **Where the estimate shows:** beside the ticket's scale-price box (*est. $412.38*), and in the amount due until the real price is typed. Typing the scale's price shows the difference straight away (*−$7.26*).
+  - **Not yet estimated:** Dry Aged Prime Rib, Turkey Leg and Cornish Hen, until their prices are set.
   - **Size notes:** each item shows what to tell the customer, from the holiday sheets: "1 rib = about 2.5 lb", "Whole about 6–7 lb · Half about 3–4 lb", "All pre-paid"…
   - **Taken by:** your initials go on the order and the ticket (✎ SK). This computer remembers them.
   - **Missing a choice:** if a must-have choice is missing (how many ribs, the turkey size), the order isn't saved until it's picked.
