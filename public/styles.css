@@ -801,22 +801,42 @@ button.byday-chip:hover { background: #fbf3ef; }
   .pks .pk-tot td { text-align: right; min-width: 52px; }
 }
 
-/* ---- Holidays as a grid: a row per holiday, a column per year ---- */
-.hol-wrap { overflow-x: auto; padding: 2px 0 10px; margin-bottom: 4px; }
-.hol-grid { display: grid; gap: 6px 8px; align-items: stretch; min-width: max-content; }
-.hol-grid .hol-label { align-self: end; }
-.hg-year { align-self: end; font-size: .78rem; font-weight: 800; letter-spacing: .04em; color: var(--muted); padding-left: 4px; }
-.hg-year.now { color: var(--text); }
-.hg-name { align-self: center; font-weight: 700; white-space: nowrap; padding-right: 6px; }
-.hg-cell { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; cursor: pointer;
-  background: #fff7ea; color: var(--text); border: 1px solid #f0d9b5; border-radius: 10px; padding: 7px 12px; font-weight: 700; }
-.hg-cell:hover { background: #fdeccd; }
-.hg-cell small { font-size: .78rem; font-weight: 500; color: var(--muted); white-space: nowrap; }
-.hg-cell.past { background: #faf6f1; border-color: var(--border); }
-.hg-cell.next { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
-.hg-tag { position: absolute; top: -8px; right: 8px; background: var(--accent); color: #fff; font-size: .62rem; font-weight: 800;
+/* ---- Prep list tabs: 🔪 Prep list · 🎄 Holidays · 💵 Sales ---- */
+#t-tabs button { font-size: .95rem; }
+.day-chip.range { border-style: dashed; }
+.hol-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 0 0 12px; }
+.hol-when { font-size: .95rem; }
+.hg-tag { display: inline-block; vertical-align: 2px; margin-left: 6px; background: var(--accent); color: #fff; font-size: .62rem; font-weight: 800;
   letter-spacing: .05em; text-transform: uppercase; padding: 1px 7px; border-radius: 999px; }
-.hg-cell.active { background: var(--accent); border-color: var(--accent); color: #fff; }
-.hg-cell.active small { color: rgba(255, 255, 255, .9); }
-.hg-cell.active .hg-tag { background: #fff; color: var(--accent); }
-#hol-edit { margin-top: 6px; }
+#hol-edit { margin-left: auto; }
+.t-spacer { flex: 1; }
+.t-filters { position: relative; }
+.t-filters > summary { list-style: none; cursor: pointer; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--border); background: #fff; font-weight: 600; white-space: nowrap; }
+.t-filters > summary::-webkit-details-marker { display: none; }
+.t-filters.on > summary { border-color: var(--accent); color: var(--accent); }
+.t-fpanel { position: absolute; right: 0; top: calc(100% + 6px); z-index: 40; display: grid; gap: 10px; min-width: 270px; background: #fff;
+  border: 1px solid var(--border); border-radius: 12px; padding: 14px; box-shadow: 0 10px 30px rgba(0,0,0,.15); }
+.t-fpanel label { display: grid; gap: 4px; font-size: .8rem; font-weight: 700; color: var(--muted); }
+.t-fpanel select { width: 100%; }
+@media (max-width: 700px) {
+  #t-tabs { width: 100%; }
+  #t-tabs button { flex: 1; padding-left: 6px; padding-right: 6px; }
+  .t-spacer { display: none; }
+  .t-fpanel { left: 0; right: auto; }
+  #hol-edit { margin-left: 0; }
+}
+.daygrid .dg-last { color: var(--muted); border-left: 1px dashed var(--border); }
+.daygrid th.dg-last small { display: block; font-weight: 500; text-transform: none; letter-spacing: 0; }
+/* Prep list tabs on a phone: every row of buttons on one line, nothing breaking mid-word */
+@media (max-width: 700px) {
+  #t-tabs, .hol-pick .seg, #t-group { display: flex; flex-wrap: nowrap; width: 100%; }
+  #t-tabs button, .hol-pick .seg button, #t-group button { flex: 1 1 0; min-width: 0; white-space: nowrap; padding: 8px 4px; font-size: .86rem; }
+  .hol-pick { gap: 8px; }
+  .hol-when { width: 100%; font-size: .9rem; }
+  #view-totals .toolbar { gap: 8px; }
+  #view-totals .toolbar > .secondary, .t-filters > summary { padding: 8px 10px; font-size: .9rem; }
+}
+@media (max-width: 700px) {
+  /* Holiday names differ in length: each button as wide as its name ("🦃 Thanksgiving" never cut off). */
+  .hol-pick .seg[aria-label="Holiday"] button { flex: 1 1 auto; padding: 8px 6px; font-size: .82rem; }
+}

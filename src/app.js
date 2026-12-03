@@ -455,8 +455,10 @@ function createApp(db, {
     if (!isDate(req.query.from) || !isDate(req.query.to) || req.query.from > req.query.to) {
       return res.status(400).json({ error: 'Choose the pickup days (from and to).' });
     }
+    const compare = isDate(req.query.cfrom) && isDate(req.query.cto) && req.query.cfrom <= req.query.cto
+      ? { from: req.query.cfrom, to: req.query.cto } : null;   // last year's same holiday, beside this year's
     res.json(holidaySummary(db, {
-      from: req.query.from, to: req.query.to,
+      from: req.query.from, to: req.query.to, compare,
       show: ['open', 'done'].includes(req.query.show) ? req.query.show : 'all',
       source: ['online', 'store', 'manual', 'import'].includes(req.query.source) ? req.query.source : '',
     }));

@@ -108,3 +108,16 @@ test('estimates for meat priced at the scale, from the holiday menu choices', ()
   assert.equal(estimateCents(m('ham'), { type: 'Fresh' }), 5489);                          // no size: a half
   assert.equal(estimateCents(m('dry-aged-prime-rib'), { ribs: '4' }), 0);                  // price not known yet
 });
+
+test("last year's holiday beside this year's: its totals, and what it sold that nobody has ordered yet", () => {
+  const { db, order } = setup();
+  order('2025-12-23', 'manual', [line('Prime Rib Roast', { options: [opt('Ribs', '5')] }), line('Goose')]);
+  order('2025-12-24', 'manual', [line('Prime Rib Roast', { options: [opt('Ribs', '4')] })]);
+  order('2026-12-22', 'manual', [line('Prime Rib Roast', { options: [opt('Ribs', '3')] })]);
+  const s = holidaySummary(db, { from: '2026-12-19', to: '2026-12-24', compare: { from: '2025-12-19', to: '2025-12-24' } });
+  const rows = Object.fromEntries(s.groups.flatMap((g) => g.rows).map((r) => [r.label, [r.total, r.last]]));
+  assert.deepEqual(rows['Prime Rib Roast (ribs)'], [3, 9]);
+  assert.deepEqual(rows.Goose, [0, 1]);              // sold last year, nobody has ordered one yet
+  assert.equal(s.compare.orders, 2);
+  assert.equal(s.orders, 1);
+});

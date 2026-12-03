@@ -179,13 +179,13 @@ async function route({ quiet = false } = {}) {
     if (h === '') { show('board'); await loadBoard(); }
     else if (h === 'online') { location.hash = ''; }                       // online orders now live on the Prep board
     else if (h === 'connections') { show('connections'); await loadConnections(); }
-    else if (h === 'totals-sales') { setMode('sales'); stayInSales = true; location.hash = 'totals'; }
+    else if (h === 'totals-sales') { setTab('sales'); stayInSales = true; location.hash = 'totals'; }
     else if (m || h === 'customers') {
       show('customers');
       await loadCustomers();
       if (m) await loadCustomer(m[1], { quiet }); else clearCustomer();
     } else if (h === 'orders') { show('orders'); await loadOrders(); }
-    else if (h === 'totals') { if (!quiet && !stayInSales) setMode('prep'); stayInSales = false; show('totals'); await loadTotals(); }
+    else if (h === 'totals') { if (!quiet && !stayInSales) { if (tPrefs.tab === 'sales') setTab('day'); if (tPrefs.tab === 'day') cuttingDay(); }; stayInSales = false; show('totals'); await loadTotals(); }
     else if (h === 'slots') { show('slots'); await loadSlots(); }
     else if (h === 'counter') { show('counter'); await loadCounter(); }
     else if (h.startsWith('new')) { show('new'); if (!quiet) startNewOrder(new URLSearchParams(h.split('?')[1]).get('customer')); }
@@ -699,25 +699,44 @@ function rangeDates(key) {
 }
 
 function setMode(mode) {
-  tPrefs.mode = mode; saveT();
-  $('#t-heading').textContent = mode === 'sales' ? 'Sales report' : 'Prep list';
-  document.querySelectorAll('#t-mode [data-mode]').forEach((b) => {
-    b.classList.toggle('active', b.dataset.mode === mode); b.setAttribute('aria-checked', b.dataset.mode === mode);
-  });
+  tPrefs.mode = mode;
   $('#t-range').innerHTML = RANGES[mode].map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
   const saved = tPrefs[`range_${mode}`];
   $('#t-range').value = RANGES[mode].some(([k]) => k === saved) ? saved : RANGES[mode][0][0];
   $('#t-show').value = tPrefs[`show_${mode}`] || 'all';
   $('#t-source').value = tPrefs[`source_${mode}`] ?? '';
-  $('#t-days').classList.toggle('hidden', mode !== 'prep');
-  $('#t-holidays').classList.toggle('hidden', mode !== 'prep');
-  prepDay = null; prepHoliday = null;
-  $('#t-slot').classList.toggle('hidden', mode !== 'prep');
+  prepDay = null;
+}
+// Three tabs, each with only what it needs: 🔪 Prep list (pickup days), 🎄 Holidays, 💵 Sales (by order date).
+const TAB_NAMES = { day: 'Prep list', holiday: 'Holidays', sales: 'Sales report' };
+function setTab(tab) {
+  tPrefs.tab = tab;
+  setMode(tab === 'sales' ? 'sales' : 'prep');
+  saveT();
+  $('#t-heading').textContent = TAB_NAMES[tab];
+  document.querySelectorAll('#t-tabs [data-tab]').forEach((b) => {
+    b.classList.toggle('active', b.dataset.tab === tab); b.setAttribute('aria-selected', b.dataset.tab === tab);
+  });
+  $('#t-days').classList.toggle('hidden', tab !== 'day');
+  $('#t-holidays').classList.toggle('hidden', tab !== 'holiday');
+  $('#t-holdays').classList.toggle('hidden', tab !== 'holiday');
+  $('#t-range').classList.toggle('hidden', tab !== 'sales');
+  $('#t-picklists').classList.toggle('hidden', tab !== 'holiday');
+  document.querySelector('#t-group [data-group="summary"]').classList.toggle('hidden', tab !== 'holiday');
+  document.querySelector('.t-fslot').classList.toggle('hidden', tab === 'sales');
+  setGroupBy(tPrefs[`group_${tab}`] || (tab === 'holiday' ? 'summary' : 'item'));
   updateCustom();
 }
+// The day the butcher is cutting for: mornings today's pickups, afternoons tomorrow's (until a day is picked).
+let dayChosen = false;
+function cuttingDay() {
+  if (dayChosen) return;
+  prepDay = null;
+  $('#t-range').value = new Date().getHours() < 13 ? 'today' : 'tomorrow';
+}
 function updateCustom() {
-  const custom = $('#t-range').value === 'custom';
-  $('#t-custom').classList.toggle('hidden', !custom || !!prepDay || !!prepHoliday);
+  const custom = tPrefs.tab !== 'holiday' && $('#t-range').value === 'custom';
+  $('#t-custom').classList.toggle('hidden', !custom || !!prepDay);
   if (custom && !$('#t-from').value) {
     const [f, t] = tPrefs.mode === 'prep' ? [addDays(1), addDays(1)] : [addDays(-6), addDays(0)];
     $('#t-from').value = f; $('#t-to').value = t;
@@ -725,14 +744,22 @@ function updateCustom() {
 }
 tPrefs.group ||= 'item';
 function setGroupBy(g) {
-  tPrefs.group = g; saveT();
+  if (g === 'summary' && tPrefs.tab !== 'holiday') g = 'item';
+  tPrefs.group = g; tPrefs[`group_${tPrefs.tab}`] = g; saveT();
   document.querySelectorAll('#t-group [data-group]').forEach((b) => {
     b.classList.toggle('active', b.dataset.group === g); b.setAttribute('aria-checked', b.dataset.group === g);
   });
   $('#t-cut').classList.toggle('hidden', g !== 'cut');
-  $('#t-source').classList.toggle('hidden', g === 'summary');   // the Summary always counts every order
+  document.querySelector('.t-fsource').classList.toggle('hidden', g === 'summary');   // the Summary always counts every order
+  updateFilterCount();
 }
-setGroupBy(tPrefs.group);
+// ⚙ Filters: how many are on, so nothing is hidden by surprise.
+function updateFilterCount() {
+  const n = [tPrefs.tab !== 'sales' && $('#t-slot').value, tPrefs.group !== 'summary' && $('#t-source').value, $('#t-show').value !== 'all']
+    .filter(Boolean).length;
+  $('#t-fcount').textContent = n ? ` · ${n}` : '';
+  $('#t-filters').classList.toggle('on', n > 0);
+}
 $('#t-group').addEventListener('click', (e) => {
   const b = e.target.closest('[data-group]');
   if (!b) return;
@@ -741,74 +768,99 @@ $('#t-group').addEventListener('click', (e) => {
   else if (totalsData) renderTotals();
 });
 $('#t-cut').addEventListener('change', () => { if (totalsData) renderTotals(); });
-setMode(tPrefs.mode);
-
-$('#t-mode').addEventListener('click', (e) => {
-  const b = e.target.closest('[data-mode]');
-  if (b) { setMode(b.dataset.mode); loadTotals().catch(() => {}); }
+$('#t-tabs').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-tab]');
+  if (!b || b.dataset.tab === tPrefs.tab) return;
+  setTab(b.dataset.tab);
+  if (b.dataset.tab === 'day') cuttingDay();
+  loadTotals().catch(() => {});
 });
-$('#t-range').addEventListener('change', () => { prepDay = null; prepHoliday = null; tPrefs[`range_${tPrefs.mode}`] = $('#t-range').value; saveT(); updateCustom(); loadTotals().catch(() => {}); });
-$('#t-show').addEventListener('change', () => { tPrefs[`show_${tPrefs.mode}`] = $('#t-show').value; saveT(); loadTotals().catch(() => {}); });
-$('#t-slot').addEventListener('change', () => loadTotals().catch(() => {}));
-$('#t-source').addEventListener('change', () => { tPrefs[`source_${tPrefs.mode}`] = $('#t-source').value; saveT(); loadTotals().catch(() => {}); });
-// Day buttons on the prep list: one tap shows everything to prep for that pickup day.
+$('#t-range').addEventListener('change', () => { prepDay = null; tPrefs[`range_${tPrefs.mode}`] = $('#t-range').value; saveT(); updateCustom(); loadTotals().catch(() => {}); });
+$('#t-show').addEventListener('change', () => { tPrefs[`show_${tPrefs.mode}`] = $('#t-show').value; saveT(); updateFilterCount(); loadTotals().catch(() => {}); });
+$('#t-slot').addEventListener('change', () => { updateFilterCount(); loadTotals().catch(() => {}); });
+$('#t-source').addEventListener('change', () => { tPrefs[`source_${tPrefs.mode}`] = $('#t-source').value; saveT(); updateFilterCount(); loadTotals().catch(() => {}); });
+document.addEventListener('click', (e) => { const f = $('#t-filters'); if (f.open && !f.contains(e.target)) f.open = false; });
+setTab(tPrefs.tab === 'holiday' ? 'holiday' : 'day');
+cuttingDay();
+// Prep list tab: tap a pickup day; or "Next 7 days"; or "Pick dates…".
 $('#t-days').addEventListener('click', (e) => {
+  const r = e.target.closest('[data-range]');
   const b = e.target.closest('[data-day]');
-  if (!b) return;
-  prepDay = b.dataset.day; prepHoliday = null;
-  $('#t-range').value = 'custom'; $('#t-from').value = prepDay; $('#t-to').value = prepDay;
+  if (!r && !b) return;
+  dayChosen = true;
+  if (r) { prepDay = null; $('#t-range').value = r.dataset.range; }
+  else { prepDay = b.dataset.day; $('#t-range').value = 'custom'; $('#t-from').value = prepDay; $('#t-to').value = prepDay; }
   updateCustom(); loadTotals().catch(() => {});
 });
 // Holiday buttons: everything due over a whole holiday rush (e.g. Thanksgiving Sun–Wed).
 const shortDay = (s) => new Date(s + 'T00:00').toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
-// Holidays as a grid: a row per holiday (in calendar order), a column per year, so this year's Christmas sits
-// right next to last year's. Each cell: the pickup days and how many orders (phone + website).
+// Holidays tab: which holiday (Easter / Thanksgiving / Christmas…) and which year, then all its days or one of them.
+let holDay = null;   // one pickup day of the holiday, or null = all of them
+const holKind = (h) => h.name.replace(/\b(19|20)\d{2}\b/g, '').replace(/\s+/g, ' ').trim() || h.name;
+const holKindKey = (h) => holKind(h).toLowerCase().replace(/[^a-z]/g, '') || h.key;
+const nextHoliday = () => holidays.filter((h) => h.to >= todayISO()).sort((a, b) => a.from.localeCompare(b.from))[0] || holidays.at(-1) || null;
+const ordersTxt = (n) => `${n} order${n === 1 ? '' : 's'}`;
 function renderHolidays() {
-  const t = todayISO();
-  const kind = (h) => h.name.replace(/\b(19|20)\d{2}\b/g, '').replace(/\s+/g, ' ').trim() || h.name;
-  const kindKey = (h) => kind(h).toLowerCase().replace(/[^a-z]/g, '') || h.key;
-  const years = [...new Set(holidays.map((h) => h.from.slice(0, 4)))].sort().slice(-4);
-  const rows = new Map();
+  if (!prepHoliday) prepHoliday = nextHoliday();
+  if (!prepHoliday) {
+    $('#t-holidays').innerHTML = '<span class="muted">No holidays yet.</span> <button type="button" class="link small" id="hol-edit">✎ Add one</button>';
+    return;
+  }
+  const kinds = new Map();
   for (const h of holidays) {
-    if (!years.includes(h.from.slice(0, 4))) continue;
-    if (!rows.has(kindKey(h))) rows.set(kindKey(h), { label: kind(h), byYear: {} });
-    rows.get(kindKey(h)).byYear[h.from.slice(0, 4)] = h;
+    if (!kinds.has(holKindKey(h))) kinds.set(holKindKey(h), { label: holKind(h), list: [] });
+    kinds.get(holKindKey(h)).list.push(h);
   }
-  const md = (s, o) => new Date(`${s}T00:00`).toLocaleDateString([], o);
-  const days = (h) => (h.from.slice(5, 7) === h.to.slice(5, 7)
-    ? `${md(h.from, { month: 'short' })} ${Number(h.from.slice(8))}–${Number(h.to.slice(8))}` : `${md(h.from, { month: 'short', day: 'numeric' })} – ${md(h.to, { month: 'short', day: 'numeric' })}`);
-  const next = holidays.filter((h) => h.to >= t).sort((a, b) => a.from.localeCompare(b.from))[0];
-  const cell = (h) => (!h ? '<span class="hg-empty"></span>' : `<button type="button" class="hg-cell ${h.to < t ? 'past' : ''} ${next?.key === h.key ? 'next' : ''} ${prepHoliday?.key === h.key ? 'active' : ''}"
-      data-hol="${esc(h.key)}" title="${esc(h.name)}: pickups ${esc(shortDay(h.from))} – ${esc(shortDay(h.to))}">${next?.key === h.key ? '<span class="hg-tag">Next</span>' : ''}
-      <b>${esc(days(h))}</b><small>${esc(md(h.from, { weekday: 'short' }))}–${esc(md(h.to, { weekday: 'short' }))} · ${h.orders ? `${h.orders} order${h.orders === 1 ? '' : 's'}` : 'no orders'}</small></button>`);
-  // Calendar order: Easter, Thanksgiving, Christmas (and any added ones where they fall).
-  const list = [...rows.values()].sort((a, b) => Object.values(a.byYear)[0].from.slice(5).localeCompare(Object.values(b.byYear)[0].from.slice(5)));
-  $('#t-holidays').innerHTML = `<div class="hol-grid" style="grid-template-columns: auto repeat(${years.length}, minmax(124px, 1fr))">
-    <span class="hol-label">Holidays</span>${years.map((y) => `<span class="hg-year ${y === t.slice(0, 4) ? 'now' : ''}">${y}</span>`).join('')}
-    ${list.map((r) => `<span class="hg-name">${esc(r.label)}</span>${years.map((y) => cell(r.byYear[y])).join('')}`).join('')}
-  </div><button type="button" class="link small" id="hol-edit">✎ Edit holidays</button>`;
-  // On a narrow screen the grid slides sideways: show the chosen holiday (or the next one) the first time.
-  const wrap = $('#t-holidays');
-  const focus = wrap.querySelector('.hg-cell.active') || wrap.querySelector('.hg-cell.next');
-  if (focus && !wrap.dataset.scrolled && wrap.scrollWidth > wrap.clientWidth) {
-    wrap.scrollLeft = Math.max(0, focus.offsetLeft - (wrap.clientWidth - focus.offsetWidth) / 2);
-    wrap.dataset.scrolled = '1';
-  }
+  const order = [...kinds.entries()].sort((a, b) => a[1].list[0].from.slice(5).localeCompare(b[1].list[0].from.slice(5)));
+  const years = kinds.get(holKindKey(prepHoliday)).list.sort((a, b) => a.from.localeCompare(b.from)).slice(-4);
+  const h = prepHoliday;
+  const tag = nextHoliday()?.key === h.key ? ' <span class="hg-tag">Next</span>' : h.to < todayISO() ? ' <span class="muted">· done</span>' : '';
+  $('#t-holidays').innerHTML = `
+    <div class="seg" role="radiogroup" aria-label="Holiday">${order.map(([k, v]) => `<button type="button" role="radio" data-hkind="${esc(k)}"
+      class="${k === holKindKey(h) ? 'active' : ''}" aria-checked="${k === holKindKey(h)}">${esc(v.label)}</button>`).join('')}</div>
+    <div class="seg seg-sm" role="radiogroup" aria-label="Year">${years.map((x) => `<button type="button" role="radio" data-hol="${esc(x.key)}"
+      class="${x.key === h.key ? 'active' : ''}" aria-checked="${x.key === h.key}">${x.from.slice(0, 4)}</button>`).join('')}</div>
+    <span class="hol-when"><b>${esc(shortDay(h.from))} – ${esc(shortDay(h.to))}</b> · ${ordersTxt(h.orders)}${tag}</span>
+    <button type="button" class="link small" id="hol-edit">✎ Edit holidays</button>`;
 }
 async function loadHolidays() {
-  if (tPrefs.mode !== 'prep') return;
+  if (tPrefs.tab !== 'holiday') return;
   holidays = await api('/api/admin/holidays');   // counts every order, phone and website
   if (prepHoliday) prepHoliday = holidays.find((h) => h.key === prepHoliday.key) || null;
   renderHolidays();
 }
+// The holiday's own days, each with its orders: "All days" or one day (its prep list, pick lists…).
+async function loadHolidayDays() {
+  const h = prepHoliday;
+  if (tPrefs.tab !== 'holiday' || !h) { $('#t-holdays').innerHTML = ''; return; }
+  const n = Math.round((Date.parse(h.to) - Date.parse(h.from)) / 864e5) + 1;
+  const days = await api(`/api/admin/slots/days?from=${h.from}&days=${Math.min(n, 31)}`);
+  $('#t-holdays').innerHTML = `<button type="button" class="day-chip ${!holDay ? 'active' : ''} has" data-hday="">
+      <span class="dc-label">All days</span><span class="dc-count">${ordersTxt(h.orders)}</span></button>`
+    + days.map((d) => `<button type="button" class="day-chip ${holDay === d.date ? 'active' : ''} ${d.count ? 'has' : ''}" data-hday="${d.date}">
+      <span class="dc-label">${esc(shortDay(d.date))}</span><span class="dc-count">${ordersTxt(d.count)}</span></button>`).join('');
+}
 $('#t-holidays').addEventListener('click', (e) => {
   if (e.target.closest('#hol-edit')) { openHolidayEditor(); return; }
-  const b = e.target.closest('[data-hol]');
+  const kind = e.target.closest('[data-hkind]');
+  const year = e.target.closest('[data-hol]');
+  if (kind) {
+    // The same year of that holiday if there is one, otherwise its next one (or the latest).
+    const list = holidays.filter((h) => holKindKey(h) === kind.dataset.hkind).sort((a, b) => a.from.localeCompare(b.from));
+    const y = prepHoliday?.from.slice(0, 4);
+    prepHoliday = list.find((h) => h.from.startsWith(y)) || list.find((h) => h.to >= todayISO()) || list.at(-1);
+  } else if (year) {
+    prepHoliday = holidays.find((h) => h.key === year.dataset.hol);
+  } else return;
+  holDay = null;
+  renderHolidays();
+  loadTotals().catch(() => {});
+});
+$('#t-holdays').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-hday]');
   if (!b) return;
-  prepHoliday = holidays.find((h) => h.key === b.dataset.hol);
-  prepDay = null;
-  $('#t-range').value = 'custom'; $('#t-from').value = prepHoliday.from; $('#t-to').value = prepHoliday.to;
-  updateCustom(); loadTotals().catch(() => {});
+  holDay = b.dataset.hday || null;
+  loadTotals().catch(() => {});
 });
 // Holiday editor
 const holRow = (h = {}) => `<div class="hol-row" data-key="${esc(h.key || '')}">
@@ -830,14 +882,10 @@ $('#hol-form').addEventListener('submit', async (e) => {
     key: r.dataset.key || undefined, name: r.querySelector('.hol-name').value, from: r.querySelector('.hol-from').value, to: r.querySelector('.hol-to').value,
   })).filter((h) => h.name.trim() || h.from || h.to);
   try {
-    const p = new URLSearchParams();
-    if ($('#t-source').value) p.set('source', $('#t-source').value);
-    holidays = await api(`/api/admin/holidays?${p}`, jsonOpts('PUT', { holidays: list }));
+    holidays = await api('/api/admin/holidays', jsonOpts('PUT', { holidays: list }));
     $('#hol-dialog').close();
-    if (prepHoliday) {
-      prepHoliday = holidays.find((h) => h.key === prepHoliday.key) || null;
-      if (prepHoliday) { $('#t-from').value = prepHoliday.from; $('#t-to').value = prepHoliday.to; }
-    }
+    if (prepHoliday) prepHoliday = holidays.find((h) => h.key === prepHoliday.key) || null;
+    holDay = null;
     renderHolidays(); loadTotals().catch(() => {});
   } catch (err) {
     if (err instanceof AuthError) return;
@@ -848,15 +896,17 @@ $('#hol-form').addEventListener('submit', async (e) => {
 const pickOneDay = (e) => {
   const b = e.target.closest('[data-day]');
   if (!b) return;
-  prepDay = b.dataset.day; prepHoliday = null;
-  $('#t-from').value = prepDay; $('#t-to').value = prepDay;
+  if (tPrefs.tab === 'holiday') { holDay = b.dataset.day; loadTotals().catch(() => {}); return; }
+  dayChosen = true;
+  prepDay = b.dataset.day;
+  $('#t-range').value = 'custom'; $('#t-from').value = prepDay; $('#t-to').value = prepDay;
   updateCustom(); loadTotals().catch(() => {});
 };
 $('#t-byday').addEventListener('click', pickOneDay);
 $('#t-daygrid').addEventListener('click', pickOneDay);
 
 async function loadPrepDays(from, to) {
-  if (tPrefs.mode !== 'prep') return;
+  if (tPrefs.tab !== 'day') return;
   const t = todayISO();
   const p = new URLSearchParams({ from: t, days: 7 });
   if ($('#t-source').value) p.set('source', $('#t-source').value);
@@ -867,7 +917,10 @@ async function loadPrepDays(from, to) {
       : new Date(d.date + 'T00:00').toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
     return `<button type="button" class="day-chip ${d.date === one ? 'active' : ''} ${d.closed ? 'closed' : ''} ${d.count ? 'has' : ''}" data-day="${d.date}">
       <span class="dc-label">${label}</span><span class="dc-count">${d.closed && !d.count ? 'Closed' : `${d.count} order${d.count === 1 ? '' : 's'}`}</span></button>`;
-  }).join('');
+  }).join('') + `<button type="button" class="day-chip range ${$('#t-range').value === 'week' ? 'active' : ''}" data-range="week">
+      <span class="dc-label">Next 7 days</span><span class="dc-count">${days.reduce((n, d) => n + d.count, 0)} orders</span></button>
+    <button type="button" class="day-chip range ${$('#t-range').value === 'custom' && !one ? 'active' : ''}" data-range="custom">
+      <span class="dc-label">📅 Pick dates</span><span class="dc-count">any days</span></button>`;
 }
 for (const id of ['#t-from', '#t-to']) $(id).addEventListener('change', () => loadTotals().catch(() => {}));
 
@@ -882,9 +935,14 @@ function ordersLink(n, refs, print) {
 
 const fmtQty = (lb, each) => [lb ? `${lb} lb` : '', each ? `${each}${lb ? ' each' : ''}` : ''].filter(Boolean).join(' + ') || '0';
 const dLong = (s) => new Date(s + 'T00:00').toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' });
+// The pickup (or order) days shown: the holiday (or one of its days), else the chosen days.
+function currentRange() {
+  if (tPrefs.tab === 'holiday') return prepHoliday ? (holDay ? [holDay, holDay] : [prepHoliday.from, prepHoliday.to]) : [null, null];
+  return rangeDates($('#t-range').value);
+}
 function totalsTitle() {
-  const [from, to] = rangeDates($('#t-range').value);
-  const what = tPrefs.mode === 'prep' ? `Prep list${prepHoliday ? ` · ${prepHoliday.name}` : ''}` : 'Sales';
+  const [from, to] = currentRange();
+  const what = tPrefs.tab === 'holiday' ? (prepHoliday ? prepHoliday.name : 'Holidays') : tPrefs.mode === 'prep' ? 'Prep list' : 'Sales';
   const when = !from && !to ? 'all time' : from === to ? (tPrefs.mode === 'prep' ? `pickup ${dLong(from)}` : dLong(from))
     : `${tPrefs.mode === 'prep' ? 'pickup ' : ''}${day(from)} – ${day(to)}`;
   const slot = tPrefs.mode === 'prep' && $('#t-slot').value ? ` · ${$('#t-slot').selectedOptions[0].text}` : '';
@@ -892,9 +950,20 @@ function totalsTitle() {
   return `${what} · ${when}${slot}${cutF} · ${tPrefs.group === 'summary' && tPrefs.mode === 'prep' ? 'All orders (phone + website)' : $('#t-source').selectedOptions[0].text}${$('#t-show').value !== 'all' ? ` · ${$('#t-show').selectedOptions[0].text}` : ''}`;
 }
 
+// The Summary's request: every order (phone + website), and last year's same holiday beside it (whole holiday only).
+function summaryParams(p) {
+  const q = new URLSearchParams([...p].filter(([k]) => k !== 'source'));
+  const h = prepHoliday;
+  if (tPrefs.tab === 'holiday' && h && !holDay) {
+    const prev = holidays.find((x) => holKindKey(x) === holKindKey(h) && Number(x.from.slice(0, 4)) === Number(h.from.slice(0, 4)) - 1);
+    if (prev) { q.set('cfrom', prev.from); q.set('cto', prev.to); }
+  }
+  return q;
+}
 let totalsSeq = 0;
 async function loadTotals() {
-  const [from, to] = rangeDates($('#t-range').value);
+  if (tPrefs.tab === 'holiday' && !holidays.length) await loadHolidays().catch(() => {});
+  const [from, to] = currentRange();
   const p = new URLSearchParams({ basis: tPrefs.mode === 'prep' ? 'pickup' : 'order', show: $('#t-show').value });
   if (from) p.set('from', from);
   if (to) p.set('to', to);
@@ -906,8 +975,9 @@ async function loadTotals() {
   const seq = ++totalsSeq;   // tapping quickly (a holiday, then Summary) starts two loads: only the newest counts
   const [items, summary] = await Promise.all([api(`/api/admin/reports/items?${p}`),
     // Like the holiday sheets' Summary: always phone and website orders together (the source filter doesn't apply).
-    wantSummary ? api(`/api/admin/reports/holiday-summary?${new URLSearchParams([...p].filter(([k]) => k !== 'source'))}`).catch(() => null) : null,
+    wantSummary ? api(`/api/admin/reports/holiday-summary?${summaryParams(p)}`).catch(() => null) : null,
     loadPrepDays(from, to).catch(() => {}), loadHolidays().catch(() => {})]);
+  await loadHolidayDays().catch(() => {});
   if (seq !== totalsSeq) return;
   totalsData = items;
   summaryData = summary;
@@ -1018,13 +1088,14 @@ function renderTotals() {
     + (d.by_cut.some((c) => c.kind === 'request') ? '<option value="Special requests">Special requests</option>' : '');
   if ([...$('#t-cut').options].some((o) => o.value === picked)) $('#t-cut').value = picked;
   $('#t-title').textContent = totalsTitle();
-  const multiDay = tPrefs.mode === 'prep' && (d.by_day || []).length > 1;
+  const multiDay = tPrefs.tab === 'day' && (d.by_day || []).length > 1;
   $('#t-byday').classList.toggle('hidden', !multiDay);
   $('#t-byday').innerHTML = multiDay ? `<span class="hol-label">Per day</span>${d.by_day.map((x) => x.date
     ? `<button type="button" class="byday-chip" data-day="${x.date}"><b>${esc(shortDay(x.date))}</b> ${x.orders} order${x.orders === 1 ? '' : 's'} · ${esc(fmtQty(x.lb, x.each))}</button>`
     : `<span class="byday-chip">No date: ${x.orders} order${x.orders === 1 ? '' : 's'}</span>`).join('')}` : '';
-  $('#t-empty').classList.toggle('hidden', d.items.length > 0);
-  const summary = tPrefs.group === 'summary' && tPrefs.mode === 'prep';
+  // (On the Summary, last year's lines still show when nothing is ordered yet this year.)
+  $('#t-empty').classList.toggle('hidden', d.items.length > 0 || (tPrefs.group === 'summary' && tPrefs.tab === 'holiday' && summaryData?.groups.length > 0));
+  const summary = tPrefs.group === 'summary' && tPrefs.tab === 'holiday';
   const grid = summary ? '' : dayGridHtml(d, false);
   $('#t-daygrid').innerHTML = grid;
   $('#t-daygrid').classList.toggle('hidden', !grid);
@@ -1045,12 +1116,13 @@ function summaryHtml(s, print) {
   if (!s.groups.length) return '';
   const span = s.days.length + 2;
   const num = (v, unit) => (v ? `${v}${unit === 'lb' ? ' lb' : ''}` : print ? '' : '<span class="muted">–</span>');
-  const body = s.groups.map((g) => `<tr class="dg-cat"><th colspan="${span}">${esc(g.category)}</th></tr>${g.rows.map((r) => `<tr>
+  const last = s.compare ? s.compare.from.slice(0, 4) : null;   // last year's same holiday, beside this year's
+  const body = s.groups.map((g) => `<tr class="dg-cat"><th colspan="${span + (last ? 1 : 0)}">${esc(g.category)}</th></tr>${g.rows.map((r) => `<tr>
       <th scope="row">${esc(r.label)}</th>${s.days.map((d) => `<td>${num(r.days[d], r.unit)}</td>`).join('')}
-      <td class="dg-total"><b>${num(r.total, r.unit)}</b></td></tr>`).join('')}`).join('');
-  return `<section class="dg sumgrid"><h3 class="dg-title">📋 Summary <small class="muted">${s.orders} order${s.orders === 1 ? '' : 's'} · phone and website together</small>
-    ${print ? '' : '<button type="button" class="secondary small" id="pick-lists" title="A page per item with every customer, like the holiday sheets\' tabs">🖨 Pick lists</button>'}</h3>
-    <div class="dg-wrap"><table class="daygrid"><thead><tr><th>Item</th>${s.days.map((d) => `<th class="dg-day">${esc(shortDay(d))}</th>`).join('')}<th class="dg-total">Total</th></tr></thead>
+      <td class="dg-total"><b>${num(r.total, r.unit)}</b></td>${last ? `<td class="dg-last">${num(r.last, r.unit)}</td>` : ''}</tr>`).join('')}`).join('');
+  return `<section class="dg sumgrid"><h3 class="dg-title">📋 Summary <small class="muted">${s.orders} order${s.orders === 1 ? '' : 's'}${s.to >= todayISO() ? ' so far' : ''}${last ? ` · last year ${s.compare.orders} orders` : ''} · phone and website together</small>
+</h3>
+    <div class="dg-wrap"><table class="daygrid"><thead><tr><th>Item</th>${s.days.map((d) => `<th class="dg-day">${esc(shortDay(d))}</th>`).join('')}<th class="dg-total">Total</th>${last ? `<th class="dg-last">Last year<small>${last}</small></th>` : ''}</tr></thead>
     <tbody>${body}</tbody></table></div></section>`;
 }
 
@@ -1075,7 +1147,7 @@ function pickTotalLabel(label, name) {
   return t.charAt(0).toUpperCase() + t.slice(1);
 }
 async function printPickLists() {
-  const [from, to] = prepHoliday ? [prepHoliday.from, prepHoliday.to] : rangeDates($('#t-range').value);
+  const [from, to] = currentRange();
   if (!from || !to) return;
   const p = new URLSearchParams({ from, to, show: $('#t-show').value });   // every order, phone and website
   const d = await api(`/api/admin/reports/holiday-picklists?${p}`);
@@ -1098,7 +1170,7 @@ async function printPickLists() {
   window.print();
 }
 document.addEventListener('click', (e) => {
-  if (e.target.closest('#pick-lists')) printPickLists().catch((err) => { if (!(err instanceof AuthError)) alert(err.message); });
+  if (e.target.closest('#t-picklists')) printPickLists().catch((err) => { if (!(err instanceof AuthError)) alert(err.message); });
 });
 
 $('#t-csv').addEventListener('click', () => {
@@ -1106,8 +1178,11 @@ $('#t-csv').addEventListener('click', () => {
   const cell = (v) => { const s = String(v ?? ''); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
   const lines = [['Meat', 'Item', 'Cut', 'Pounds', 'Pieces', 'Orders', 'Sales ($)']];
   if (tPrefs.group === 'summary' && summaryData) {
-    lines.splice(0, 1, ['', 'Item', ...summaryData.days.map(shortDay), 'Total']);
-    for (const g of summaryData.groups) for (const r of g.rows) lines.push([g.category, r.label, ...summaryData.days.map((d) => r.days[d] || 0), r.total]);
+    const last = summaryData.compare ? [`Last year (${summaryData.compare.from.slice(0, 4)})`] : [];
+    lines.splice(0, 1, ['', 'Item', ...summaryData.days.map(shortDay), 'Total', ...last]);
+    for (const g of summaryData.groups) {
+      for (const r of g.rows) lines.push([g.category, r.label, ...summaryData.days.map((d) => r.days[d] || 0), r.total, ...(last.length ? [r.last] : [])]);
+    }
   } else if (tPrefs.group === 'cut') {
     lines.splice(0, 1, ['Cut', 'Item', 'How many', 'Pounds', 'Pieces', 'Orders', 'Request']);
     for (const c of cutsShown(totalsData)) {

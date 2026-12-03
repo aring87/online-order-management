@@ -30,15 +30,26 @@ Every order has an **order number** (#47). It's shown big on screen, on the prin
   - **# Order:** a plain list by order number.
   - **Filters:** open orders or all orders (or one status), a pickup date (overdue, today, tomorrow, next 7 days), and where the order came from (online, in-store, imported).
   - **🖨 Print this list** prints exactly what's on screen. Organized by Item, it makes a cut list for the back.
-- **🔪 Prep list:** how much of each item, and each cut of it, is needed or was sold. It's grouped by meat (Beef, Pork, Poultry, Lamb), and the program remembers the settings.
-  - **🔪 Prep list (by pickup day):** everything due for pickup on a day (tomorrow by default; tap a day button — Today, Tomorrow, Fri… with its order count — to switch days), totalled so it can be cut and prepped the day before. For example: *Ribeye Steak 26 lb — 1.25" thick 4 lb (2 orders), 1" thick 5 lb (1 order), no special cut 12.5 lb*. Click **1 order** to jump to that order on the customer's page (it's highlighted); **2 orders** or more opens a list of them (#number, name, day) to pick from. **🖨 Print** gives a checklist. The Prep list tab always opens as the prep list; the sales report (⋯ More → 💵 Sales report) keeps its own settings, so it can't leave the prep list showing the wrong thing. Items that haven't been ticked off as packed on the prep board are noted.
-  - **💵 Sales (by order date):** totals for today, yesterday, the last 7 or 30 days, this month, last month, this year, all time or chosen dates, with pounds, pieces, number of orders and dollars per item.
-  - **Filters:** online orders only (the default), in-store and phone only, or all orders. Every order except cancelled, only orders not yet picked up, or only picked-up orders.
+- **🔪 Prep list:** how much of each item, and each cut of it, is needed or was sold, grouped by meat (Beef, Pork, Poultry, Lamb). It has three tabs at the top, each with only what it needs: **🔪 Prep list**, **🎄 Holidays** and **💵 Sales**.
+  - **🔪 Prep list tab (by pickup day):** everything due for pickup on a day, totalled so it can be cut and prepped.
+    - **Which day it opens on:** the day being cut for, **Today** in the morning and **Tomorrow** from 1 PM.
+    - **Day buttons:** Today, Tomorrow, Sat… each with its order count. They always cover the next 7 days and move on by themselves each day. **Next 7 days** and **📅 Pick dates** are at the end.
+    - **Example:** For example: *Ribeye Steak 26 lb — 1.25" thick 4 lb (2 orders), 1" thick 5 lb (1 order), no special cut 12.5 lb*. Click **1 order** to jump to that order on the customer's page (it's highlighted); **2 orders** or more opens a list of them (#number, name, day) to pick from. **🖨 Print** gives a checklist. The Prep list tab always opens as the prep list; the sales report (⋯ More → 💵 Sales report) keeps its own settings, so it can't leave the prep list showing the wrong thing. Items that haven't been ticked off as packed on the prep board are noted.
+  - **💵 Sales tab (by order date, also ⋯ More → Sales report):** totals for today, yesterday, the last 7 or 30 days, this month, last month, this year, all time or chosen dates, with pounds, pieces, number of orders and dollars per item.
+  - **⚙ Filters** (one button, showing how many are on):
+    - **Pickup time slot.**
+    - **Which orders:** all orders, phone and website (the default); website orders only; or phone & in-store only.
+    - **Status:** every order except cancelled, only orders not yet picked up, or only picked-up orders.
   - **🥩 By item / ✂ By cut:** *By item* groups by meat and item. *By cut* groups by **type of cut**, using the website's option answers and typed cut instructions, for example *Spatchcock × 8: Whole Chicken × 8*, *✓ Crack & tie × 3: Prime Rib × 3 (42 lb)*, *Thickness: 1.5" × 4: Ribeye × 2, NY Strip × 2*. **"× N" is how many pieces to cut** (chickens by the piece; for by-the-pound items, the number of packages, e.g. *3 × 1.5 lb packs* = 3, otherwise one per order line), with the pounds beside it. Pick a day with the day buttons to see the counts for just that day. Special requests are listed with their order numbers, and items with no special cut come last. The **Cut** dropdown shows just one cut (with its count), e.g. only Spatchcock. "No thanks" answers aren't counted as jobs.
   - **Always up to date:** the list is added up from the orders every time, so new website orders, cancellations and weight changes show up within seconds while it's open.
   - **⬇ Excel** downloads the totals as a spreadsheet.
   - **Matching:** the same item spelled differently ("Ribeye Steak", "ribeye steak", "Ribeye Steak (per lb)") is counted together, and so is the same cut whatever packs it comes in: *Trimmed for smoking 20.5 lb (2 orders) · in 2 × 8 lb packs*.
-  - **Holidays (🐣 Easter, 🦃 Thanksgiving, 🎄 Christmas):** the Prep list shows the holidays as a grid: a row per holiday, a column per year, so this year's Christmas sits right next to last year's. Each one shows its pickup days and how many orders (phone + website), and the next one is marked **Next**. Tap one to total *everything* due for pickup over that holiday rush, so you know how much turkey, prime rib, etc. to order. A **Per day** row splits it by pickup day (tap a day to see just that day), and a **📅 Day by day** table below it shows every item (or, in *By cut*, every cut and how many to cut) with one column per day plus a total, so you can see what's needed each day of the rush. The same table appears on the printout and at the bottom of the Excel download. It shows whenever the list covers more than one day, including *Next 7 days*. Each holiday button shows its order count. Easter (the Thursday–Saturday before), Thanksgiving (the Sunday–Wednesday before) and Christmas (Dec 19–24) are filled in for last year, this year and next year; last year's are handy to see what sold. **✎ Edit holidays** changes the days, removes one, or adds others (Valentine's, New Year's…).
+  - **🎄 Holidays tab (Easter, Thanksgiving, Christmas):** everything due for pickup over a holiday rush, so you know how much turkey, prime rib, etc. to order.
+    - **Choosing the holiday:** pick the holiday and the year. It opens on the next holiday, marked **Next**.
+    - **Choosing the day:** **All days**, or one of its pickup days (each with its order count) to see just that day's prep list and pick lists.
+    - **Views:** **📋 Summary** (the default), **By item**, **By cut**, and **🖨 Pick lists**. With all days chosen, *By item* and *By cut* add a **📅 Day by day** table, with one column per day plus a total. The same table is on the printout and at the bottom of the Excel download.
+    - **Built-in holidays:** Easter (the Thursday–Saturday before), Thanksgiving (the Sunday–Wednesday before) and Christmas (Dec 19–24), for last year, this year and next year.
+    - **✎ Edit holidays** changes the days, removes one, or adds others (Valentine's, New Year's…).
 - **New order:** enter phone or walk-in orders, with a pickup date and ready-by time. Start typing a name to pick an existing customer.
 - **Holiday phone orders** (instead of the holiday sheets): in the weeks before Thanksgiving and Christmas, **New order** shows the holiday menu, the same items and choices as the sheets. Each order is typed once, and the prep list, tickets and counter all use it.
   - **Pickup day:** tap one of the holiday days (Sat, Dec 19 … Thu, Dec 24).
@@ -54,14 +65,15 @@ Every order has an **order number** (#47). It's shown big on screen, on the prin
   - **Size notes:** each item shows what to tell the customer, from the holiday sheets: "1 rib = about 2.5 lb", "Whole about 6–7 lb · Half about 3–4 lb", "All pre-paid"…
   - **Taken by:** your initials go on the order and the ticket (✎ SK). This computer remembers them.
   - **Missing a choice:** if a must-have choice is missing (how many ribs, the turkey size), the order isn't saved until it's picked.
-- **📋 Summary** (Prep list → tap the holiday → **📋 Summary**): the holiday sheets' Summary tab, worked out by the program. Every holiday item by pickup day, phone and website orders counted together:
+- **📋 Summary** (Prep list → **🎄 Holidays** tab): the holiday sheets' Summary tab, worked out by the program. Every holiday item by pickup day, phone and website orders counted together:
   - **Prime Rib:** total **ribs** from phone orders, **lb** from website orders (sold by the pound there), and an **all ribs** line that counts website roasts at about 2.5 lb a rib. Plus how many to crack & tie. **Dry Aged Prime Rib** (pre-paid) has its own lines.
   - **One line per choice:** Filet Roast Whole / Half, Wellington Whole / Half / Mini, Ham Spiral / Smoked / Fresh, Leg of Lamb Whole / Half, sides Small / Large, pies 6" / 9", quiche Ham & Cheese / Spinach & Mushroom.
   - **Turkeys:** by size, seasoned or not, plus how many to spatchcock.
   - **Everything else** (steaks, sausage…) is listed at the end, so nothing is missed.
   - **🖨 Print** and **⬇ Excel** work as on the rest of the prep list.
   - **Every order counts:** the Summary always counts phone and website orders together, whatever the "Which orders" filter says.
-- **🖨 Pick lists** (the button next to 📋 Summary): the printed tabs of the holiday sheets, worked out by the program.
+  - **Last year beside this year:** a **Last year** column shows last year's total for every line, e.g. 6 ribs ordered so far against 626 last Christmas. Items sold last year that nobody has ordered yet this year are listed too, at 0. It shows when the whole holiday is chosen and last year's holiday is in the program.
+- **🖨 Pick lists** (the button on the 🎄 Holidays tab; pick a day first for just that day's lists): the printed tabs of the holiday sheets, worked out by the program.
   - **A page per item** (Prime Rib, Filet Roast, Whole Turkey…), with every customer who ordered it, sorted by pickup day: pickup number, name, phone, what they ordered ("5 ribs · crack & tie"), the day and time, initials, notes, and a ☐ to tick when it's picked up.
   - **Totals by day** at the bottom of each item ("Ribs", "Crack & tie", "Whole", "Half"…).
   - **Website orders** are on it too, marked "(website)".
@@ -277,7 +289,7 @@ To make a fresh copy with dates around today, run `npm run sample-data`.
 
 **Fake holiday orders.** With the program open, double-click **`demo-holiday-orders.bat`** (or run `npm run demo-holiday-orders`) to see a holiday rush filled in.
 - **What it adds:** about 120 Christmas and 90 Thanksgiving phone orders for this year, entered with the holiday menu. Prime Rib by the rib with crack & tie, turkeys by size, hams, lamb, sides and pies, with initials and pickup days. Most pickups are on the busiest days.
-- **Where to look:** Prep list → tap **🎄 Christmas** or **🦃 Thanksgiving** → **📋 Summary**. Then try **By item** and **By cut**, the Prep board and the Counter.
+- **Where to look:** Prep list → **🎄 Holidays** tab → **Christmas** or **Thanksgiving** → **📋 Summary**. Then try **By item** and **By cut**, the Prep board and the Counter.
 - **Marked as fake:** made-up names, 555 phone numbers, and "DEMO holiday order (fake)" in the notes.
 - **Removing them:** `demo-holiday-orders.bat --remove` (or `node scripts/demo-holiday-orders.js --remove`) deletes every one of them again and leaves real orders alone.
 - **Options:** `--christmas 200 --thanksgiving 0` changes how many of each.

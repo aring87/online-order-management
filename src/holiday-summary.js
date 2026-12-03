@@ -53,7 +53,8 @@ function picksFor(m, r, opts) {
   return picks;
 }
 
-function holidaySummary(db, { from, to, show = 'all', source = '' } = {}) {
+// Counts every holiday line for these pickup days: key → { label, category, sort, unit, days, total, orders }.
+function buildRows(db, { from, to, show = 'all', source = '' }) {
   const { where, params } = filters({ from, to, show, source });
   const lines = db.prepare(`
     SELECT i.product_name, i.unit, i.quantity, i.options, i.cut_instructions, o.pickup_date, o.id AS order_id
@@ -136,6 +137,24 @@ function holidaySummary(db, { from, to, show = 'all', source = '' } = {}) {
     rows.set(`${m.key}:all`, all);
   });
 
+  return { rows, days, orders: new Set(lines.map((l) => l.order_id)).size };
+}
+
+/**
+ * The holiday Summary for these pickup days. With compare = last year's same holiday, each line also gets last year's
+ * total (`last`), and the items sold last year that nobody has ordered yet this year are listed too, at 0.
+ */
+function holidaySummary(db, { from, to, show = 'all', source = '', compare = null } = {}) {
+  const { rows, days, orders } = buildRows(db, { from, to, show, source });
+  let last = null;
+  if (compare?.from && compare?.to) {
+    last = buildRows(db, { from: compare.from, to: compare.to, show: 'all', source });
+    for (const [key, row] of last.rows) {
+      if (!rows.has(key)) rows.set(key, { ...row, days: {}, total: 0, orders: new Set() });
+      rows.get(key).last = row.total;
+    }
+    for (const row of rows.values()) row.last ??= 0;
+  }
   const cmp = (a, b) => {
     for (let i = 0; i < Math.max(a.length, b.length); i++) {
       const x = a[i] ?? -1, y = b[i] ?? -1;
@@ -144,14 +163,14 @@ function holidaySummary(db, { from, to, show = 'all', source = '' } = {}) {
     return 0;
   };
   const list = [...rows.entries()].map(([key, row]) => ({ key, ...row })).sort((a, b) => cmp(a.sort, b.sort))
-    .map(({ sort, orders, ...row }) => ({ ...row, orders: orders.size }));
+    .map(({ sort, orders: o, ...row }) => ({ ...row, orders: o.size }));
   const groups = [];
   for (const row of list) {
     let g = groups.find((x) => x.category === row.category);
     if (!g) groups.push(g = { category: row.category, rows: [] });
     g.rows.push(row);
   }
-  return { from, to, days, groups, orders: new Set(lines.map((l) => l.order_id)).size };
+  return { from, to, days, groups, orders, ...(last ? { compare: { from: compare.from, to: compare.to, orders: last.orders } } : {}) };
 }
 
 // The orders' filters, shared by the Summary and the pick lists.

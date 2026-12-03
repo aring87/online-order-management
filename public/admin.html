@@ -182,39 +182,50 @@
         <div id="sl-notime"></div>
       </section>
 
-      <!-- Item totals: prep list (by pickup day) and sales (by order date) -->
+      <!-- Prep list (by pickup day), Holidays, and Sales (by order date): three tabs, each with only what it needs -->
       <section id="view-totals" class="card hidden">
         <div class="section-head">
           <h2 id="t-heading">Prep list</h2>
-          <div class="seg" id="t-mode" role="radiogroup" aria-label="Report">
-            <button type="button" role="radio" data-mode="prep">🔪 Prep list (by pickup day)</button>
-            <button type="button" role="radio" data-mode="sales">💵 Sales (by order date)</button>
+          <div class="seg" id="t-tabs" role="tablist" aria-label="Prep list, holidays or sales">
+            <button type="button" role="tab" data-tab="day">🔪 Prep list</button>
+            <button type="button" role="tab" data-tab="holiday">🎄 Holidays</button>
+            <button type="button" role="tab" data-tab="sales">💵 Sales</button>
           </div>
         </div>
+        <!-- Prep list: the next 7 pickup days, next 7 days together, or any dates -->
         <div id="t-days" class="day-strip"></div>
-        <div id="t-holidays" class="hol-wrap"></div>
+        <!-- Holidays: which holiday and year, then all its days or one of them -->
+        <div id="t-holidays" class="hol-pick hidden"></div>
+        <div id="t-holdays" class="day-strip hidden"></div>
         <div class="toolbar">
           <select id="t-range" aria-label="Dates"></select>
           <span id="t-custom" class="t-custom hidden">
             <input type="date" id="t-from" aria-label="From"> to <input type="date" id="t-to" aria-label="To">
           </span>
-          <div class="seg seg-sm" id="t-group" role="radiogroup" aria-label="Group the list">
+          <div class="seg seg-sm" id="t-group" role="radiogroup" aria-label="Show">
+            <button type="button" role="radio" data-group="summary" title="Like the holiday sheets' Summary tab: every holiday item by pickup day">📋 Summary</button>
             <button type="button" role="radio" data-group="item">🥩 By item</button>
             <button type="button" role="radio" data-group="cut">✂ By cut</button>
-            <button type="button" role="radio" data-group="summary" title="Like the holiday sheets' Summary tab: every holiday item by pickup day">📋 Summary</button>
           </div>
           <select id="t-cut" class="hidden" aria-label="Show one cut"><option value="">All cuts</option></select>
-          <select id="t-slot" aria-label="Pickup time slot"><option value="">All day</option></select>
-          <select id="t-source" aria-label="Which orders">
-            <option value="">All orders (phone + website)</option>
-            <option value="online">Website orders only</option>
-            <option value="store">Phone &amp; in-store only</option>
-          </select>
-          <select id="t-show" aria-label="Status">
-            <option value="all">Every order except cancelled</option>
-            <option value="open">Only orders not picked up yet</option>
-            <option value="done">Only picked-up orders</option>
-          </select>
+          <span class="t-spacer"></span>
+          <details class="t-filters" id="t-filters">
+            <summary class="secondary">⚙ Filters<span id="t-fcount"></span></summary>
+            <div class="t-fpanel">
+              <label class="t-fslot">Pickup time <select id="t-slot"><option value="">All day</option></select></label>
+              <label class="t-fsource">Which orders <select id="t-source">
+                <option value="">All orders (phone + website)</option>
+                <option value="online">Website orders only</option>
+                <option value="store">Phone &amp; in-store only</option>
+              </select></label>
+              <label>Status <select id="t-show">
+                <option value="all">Every order except cancelled</option>
+                <option value="open">Only orders not picked up yet</option>
+                <option value="done">Only picked-up orders</option>
+              </select></label>
+            </div>
+          </details>
+          <button type="button" class="secondary hidden" id="t-picklists" title="A page per item with every customer, like the holiday sheets' tabs">🖨 Pick lists</button>
           <button type="button" class="secondary" id="t-print">🖨 Print</button>
           <button type="button" class="secondary" id="t-csv">⬇ Excel</button>
         </div>
