@@ -4,21 +4,25 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Orders — Butcher Shop</title>
-  <meta name="theme-color" content="#3b2a24">
+  <meta name="theme-color" content="#271d18">
   <link rel="manifest" href="/admin.webmanifest">
   <link rel="icon" href="/icons/admin-icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/icons/admin-icon-180.png">
+  <link rel="preload" href="/fonts/inter-latin-wght.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body class="admin">
   <header class="top">
     <div class="wrap wide">
-      <h1>Butcher Shop · Orders</h1>
+      <div class="brand">
+        <span class="brand-mark"><svg viewBox="0 0 24 24" aria-hidden="true"><g transform="translate(0 1.5)"><path fill="currentColor" d="M3.4 5.2H15v8.6c0 1.2-.9 2.2-2.1 2.4l-8.5 1.5c-1.1.2-2-.6-2-1.7V6.2c0-.6.4-1 1-1Z"/><circle cx="5.3" cy="7.7" r="1.2" fill="var(--brand-mark-bg, #9e2a2b)"/><rect x="14.8" y="5.5" width="1.6" height="3.9" rx=".5" fill="currentColor"/><rect x="16" y="5.9" width="6.3" height="3.1" rx="1.55" fill="currentColor"/><circle cx="18.3" cy="7.45" r=".55" fill="var(--brand-mark-bg, #9e2a2b)"/><circle cx="20.5" cy="7.45" r=".55" fill="var(--brand-mark-bg, #9e2a2b)"/></g></svg></span>
+        <div class="brand-text"><h1>Butcher Shop</h1><div class="brand-sub">Orders<span id="today-label"></span></div></div>
+      </div>
       <div class="header-actions">
-        <button id="alerts" class="install hidden" type="button" title="Play a sound and show a notification when an online order arrives">🔔 Turn on alerts</button>
-        <button id="new-order-btn" class="install primary-h hidden" type="button">＋ New order</button>
+        <button id="alerts" class="install hidden" type="button" title="Play a sound and show a notification when an online order arrives"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9a6 6 0 0 1 12 0c0 6.5 2.5 8.5 2.5 8.5h-17S6 15.5 6 9"/><path d="M10.3 21a2 2 0 0 0 3.4 0"/></svg><span class="lbl">Turn on alerts</span></button>
+        <button id="new-order-btn" class="install primary-h hidden" type="button"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg><span>New order</span></button>
         <details class="more-menu hidden" id="more-menu">
-          <summary class="install">⋯ More</summary>
+          <summary class="install"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor" stroke="none"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg><span>More</span></summary>
           <div class="menu" role="menu">
             <a href="#orders" role="menuitem">🔎 All orders &amp; search</a>
             <a href="#totals-sales" role="menuitem" data-sales-link>💵 Sales report</a>
@@ -48,13 +52,13 @@
     </section>
 
     <div id="app" class="hidden">
-      <nav class="tabs">
-        <button data-view="board" class="active">Prep board <span class="count alert" id="count-online" title="New online orders"></span><span class="count" id="count-open" title="Open orders"></span></button>
-        <button data-view="counter">🧾 Counter</button>
-        <button data-view="slots">🕐 Pickup slots</button>
-        <button data-view="daycards">🗂 Order cards</button>
-        <button data-view="totals">🔪 Prep list</button>
-        <button data-view="customers">Customers</button>
+      <nav class="tabs" aria-label="Main">
+        <button data-view="board" class="active"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9 4v16M15 4v16"/></svg><span class="t-l">Prep board</span><span class="t-s">Board</span><span class="counts"><span class="count alert" id="count-online" title="New online orders"></span><span class="count" id="count-open" title="Open orders"></span></span></button>
+        <button data-view="counter"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3.5h14v17l-2.4-1.6-2.3 1.6-2.3-1.6-2.3 1.6-2.3-1.6L5 20.5z"/><path d="M8.5 8.5h7M8.5 12.5h7"/></svg><span class="t-l">Counter</span><span class="t-s">Counter</span></button>
+        <button data-view="slots"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><span class="t-l">Pickup slots</span><span class="t-s">Slots</span></button>
+        <button data-view="daycards"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="13" height="12" rx="2"/><path d="M7 5h11a3 3 0 0 1 3 3v9"/></svg><span class="t-l">Order cards</span><span class="t-s">Cards</span></button>
+        <button data-view="totals"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4.5" width="14" height="16.5" rx="2"/><path d="M9 3h6v3H9z"/><path d="m8.5 12 1.5 1.5L13 10.5M8.5 17h7"/></svg><span class="t-l">Prep list</span><span class="t-s">Prep</span></button>
+        <button data-view="customers"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8.5" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 5a3.5 3.5 0 0 1 0 7M18 14.6c2 .9 3.5 2.9 3.5 5.4"/></svg><span class="t-l">Customers</span><span class="t-s">Customers</span></button>
       </nav>
 
       <!-- Front counter: find the order, see Paid or Due, hand it over. No re-typing at the register. -->

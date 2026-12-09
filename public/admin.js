@@ -748,12 +748,12 @@ function renderSlotCards() {
   const keys = [...groups.keys()].sort((a, b) => (a || '99').localeCompare(b || '99'));
   const done = slotOrders.filter((o) => o.status === 'picked_up').length;
   $('#sl-cards').innerHTML = `<h3 class="slc-title">${slotOrders.length} order${slotOrders.length === 1 ? '' : 's'} <small class="muted">${done ? `${done} picked up` : ''}</small></h3>
-    ${keys.map((k) => {
+    <div class="slc-list">${keys.map((k) => {
       const list = groups.get(k).sort((a, b) => (a.slot_number ?? 1e9) - (b.slot_number ?? 1e9));
       return `<section class="slc-slot"><div class="slot-divider">${esc(k ? slotLabel(k) : 'No pickup time')}${k && slotRange(k) ? ` · ${slotRange(k)}` : ''}
         <span class="muted">· ${list.length} order${list.length === 1 ? '' : 's'}</span></div>
         <div class="slc-grid">${list.map((o) => ticketCard(o)).join('')}</div></section>`;
-    }).join('')}`;
+    }).join('')}</div>`;
 }
 
 // Day buttons with order counts (today + the next 6 days), so busy days are easy to find.
@@ -2412,7 +2412,7 @@ const alertsOn = () => { try { return localStorage.getItem('order-alerts') === '
 function updateAlertsButton() {
   const on = alertsOn() && audioCtx;
   $('#alerts').classList.toggle('hidden', !!on);
-  $('#alerts').innerHTML = `🔔 <span class="lbl">${alertsOn() ? 'Click to re-enable sound' : 'Turn on order alerts'}</span>`;
+  $('#alerts').innerHTML = `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9a6 6 0 0 1 12 0c0 6.5 2.5 8.5 2.5 8.5h-17S6 15.5 6 9"/><path d="M10.3 21a2 2 0 0 0 3.4 0"/></svg><span class="lbl">${alertsOn() ? 'Click to re-enable sound' : 'Turn on order alerts'}</span>`;
 }
 $('#alerts').addEventListener('click', async () => {
   audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
@@ -2474,3 +2474,11 @@ fetch('/api/admin/session').then(async (r) => {
   $('#view-login').classList.remove('hidden');
   showError($('#login-error'), 'Could not reach the server. Is the program running?');
 });
+
+// Today's date in the header ("Orders · Wednesday, December 9"), kept current past midnight.
+function paintToday() {
+  const el = document.getElementById('today-label');
+  if (el) el.textContent = new Date().toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' });
+}
+paintToday();
+setInterval(paintToday, 60 * 1000);

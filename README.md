@@ -5,7 +5,7 @@ A database for every customer order and item, replacing a hand-kept Excel sheet.
 
 Every order has an **order number** (#47). It's shown big on screen, on the printed ticket and on the customer's confirmation, so staff can say "do number 47" instead of reading the whole order out.
 
-**The screen is laid out around four jobs.** The tabs are **Prep board**, **🕐 Pickup slots**, **🔪 Prep list** and **Customers**. The **＋ New order** button is in the header. Everything used less often is under **⋯ More**: all orders and search, the sales report, import from and export to Excel, store and payment connections, and refresh.
+**The tabs along the top:** **Prep board**, **Counter**, **Pickup slots**, **Order cards**, **Prep list** and **Customers**. The tab bar stays in view as you scroll; on a phone it sits at the bottom of the screen like an app. The header shows today's date, and the **＋ New order** button. Everything used less often is under **⋯ More**: all orders and search, the sales report, import from and export to Excel, store and payment connections, and refresh.
 
 - **Prep board** (home screen): every open order as a numbered ticket in **New → Preparing → Ready** columns, soonest pickup first. Overdue and due-today orders are highlighted.
   - Helpers tick each item as it's cut and packed. Ticking the first item moves the order to Preparing.
@@ -426,7 +426,7 @@ npm test        # automated tests
 npm start       # runs at http://localhost:3000/admin
 ```
 
-Requires Node.js 22.13 or newer. It uses Node's built-in SQLite, so there's no database server to install.
+Requires Node.js 22.13 or newer. The look (colours, type, buttons, cards) is defined in one design-system block at the end of `public/styles.css`; the Inter font is bundled in `public/fonts` (SIL Open Font License), so it works offline. It uses Node's built-in SQLite, so there's no database server to install.
 Database tables: `customers`, `orders` (with `source`: online / manual / import), `order_items` and `products`.
 
 The online order form (`/`) and the admin can also be installed on phones as apps (Progressive Web Apps) if the program is hosted online with HTTPS.
