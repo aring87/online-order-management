@@ -677,14 +677,58 @@ async function loadSlots() {
         <span class="slot-count">${s.count}${s.max ? ` / ${s.max}` : ''}${s.full ? ' · FULL' : ''}</span></div>
       ${s.max ? `<div class="slot-bar"><span style="width:${pct}%"></span></div>` : ''}
       ${s.orders.length ? `<ul class="slot-orders">${s.orders.map((o) => `<li><a href="#customer/${o.customer_id}" data-open-order="${o.id}">${num(o)} ${esc(o.customer_name)}</a>
-        <span class="muted">${o.item_count} item${o.item_count === 1 ? '' : 's'}</span> ${badge(o.status)}${paid(o)}</li>`).join('')}</ul>`
+        <span class="muted">${o.item_count} item${o.item_count === 1 ? '' : 's'}</span> ${badge(o.status)}${paid(slotOrders.find((x) => x.id === o.id) || o)}${pickupBtn(o)}</li>`).join('')}</ul>`
         : '<p class="muted slot-free">No orders</p>'}
     </div>`;
   }).join('');
   $('#sl-notime').innerHTML = d.no_time.length ? `<section class="group"><header class="group-head"><div class="g-title">No pickup time set</div>
     <div class="g-sub">${d.no_time.length} order${d.no_time.length === 1 ? '' : 's'}</div></header>
-    <ul class="slot-orders" style="padding:10px 14px">${d.no_time.map((o) => `<li><a href="#customer/${o.customer_id}" data-open-order="${o.id}">${num(o)} ${esc(o.customer_name)}</a> ${badge(o.status)}</li>`).join('')}</ul></section>` : '';
+    <ul class="slot-orders" style="padding:10px 14px">${d.no_time.map((o) => `<li><a href="#customer/${o.customer_id}" data-open-order="${o.id}">${num(o)} ${esc(o.customer_name)}</a> ${badge(o.status)}${pickupBtn(o)}</li>`).join('')}</ul></section>` : '';
 }
+
+// ✓ Picked up on each order in the slot overview (Undo once it's picked up). Money is checked like at the counter.
+function pickupBtn(o) {
+  if (o.status === 'cancelled') return '';
+  if (o.status === 'picked_up') return ` <button type="button" class="link small sl-undo" data-sl-pickup="${o.id}" data-undo="1">Undo</button>`;
+  return ` <button type="button" class="small sl-pick" data-sl-pickup="${o.id}">✓ Picked up</button>`;
+}
+$('#view-slots').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-sl-pickup]');
+  if (!b) return;
+  const id = Number(b.dataset.slPickup);
+  if (b.dataset.undo) {
+    b.disabled = true;
+    try { await api(`/api/admin/orders/${id}`, jsonOpts('PATCH', { status: 'ready' })); }
+    catch (err) { if (!(err instanceof AuthError)) alert(err.message); }
+    await loadSlots().catch(() => {}); refreshCounts(); return;
+  }
+  b.disabled = true;
+  try {
+    const o = await api(`/api/admin/orders/${id}`);
+    const w = o.weigh || {};
+    const st = w.pending_link ? 'link' : w.pay_state;
+    const who = `#${pickupNo(o)} ${o.customer_name}`;
+    let collect = false;
+    if (o.charge_error || ['refund_due', 'link', 'on_hold'].includes(st) || (st === 'owes' && w.paid_online)) {
+      const why = o.charge_error ? `the card charge failed (${o.charge_error})`
+        : st === 'on_hold' ? 'the card is only on hold. Enter the scale prices and mark it Ready to charge the card'
+        : st === 'refund_due' ? 'a refund is owed to the customer'
+        : st === 'link' ? 'a payment link is still waiting to be paid'
+        : 'more is owed on the card';
+      alert(`${who}: ${why}. Opening the order so you can settle it first.`);
+      b.disabled = false; openOrder(id); return;
+    }
+    const unweighed = w.items_to_weigh && !w.all_weighed ? w.items_to_weigh - w.items_weighed : 0;
+    if (w.outstanding_cents > 0) {
+      if (!confirm(`${who} owes ${money(w.outstanding_cents)}${unweighed ? ` (${unweighed} item${unweighed === 1 ? '' : 's'} still without a scale price)` : ''}.\n\nCollected the money and handed it over?`)) { b.disabled = false; return; }
+      collect = true;
+    } else if (!confirm(`${who} — paid. Mark it picked up?`)) { b.disabled = false; return; }
+    if (collect) await api(`/api/admin/orders/${id}/settle`, jsonOpts('POST', { action: 'collected' }));
+    const res = await api(`/api/admin/orders/${id}`, jsonOpts('PATCH', { status: 'picked_up' }));
+    if (res.charge_error) alert(`${who}: ${res.charge_error}`);
+  } catch (err) { if (!(err instanceof AuthError)) alert(err.message); }
+  await loadSlots().catch(() => {}); refreshCounts();
+});
 for (const [id, fn] of [['#sl-prev', () => shiftDay($('#sl-date').value || todayISO(), -1)], ['#sl-next', () => shiftDay($('#sl-date').value || todayISO(), 1)],
   ['#sl-today', () => todayISO()], ['#sl-tomorrow', () => shiftDay(todayISO(), 1)]]) {
   $(id).addEventListener('click', () => { $('#sl-date').value = fn(); loadSlots().catch(() => {}); });

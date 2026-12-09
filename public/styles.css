@@ -917,3 +917,6 @@ button.byday-chip:hover { background: #fbf3ef; }
 #view-slots:not(.cards-mode) #sl-cards { display: none; }
 #view-slots.cards-mode #sl-stats, #view-slots.cards-mode #sl-grid, #view-slots.cards-mode #sl-notime { display: none; }
 #view-slots.cards-mode #sl-cards { margin-top: 8px; }
+
+.slot-orders .sl-pick { margin-left: auto; padding: 3px 10px; font-size: .8rem; background: #2f7d4f; border-color: #2f7d4f; color: #fff; }
+.slot-orders .sl-undo { margin-left: auto; font-size: .8rem; }
