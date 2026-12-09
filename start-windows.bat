@@ -13,8 +13,9 @@ if errorlevel 1 (
   exit /b 1
 )
 
-if not exist node_modules (
-  echo  First-time setup, please wait...
+node scripts\deps-ok.js
+if errorlevel 1 (
+  echo  Installing what the program needs, please wait...
   call npm install --omit=dev --no-audit --no-fund
 )
 if not exist .env copy .env.example .env >nul

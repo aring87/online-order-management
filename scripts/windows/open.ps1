@@ -37,7 +37,8 @@ if (-not (Test-Running)) {
         exit 1
     }
 
-    if (-not (Test-Path "$root\node_modules")) {
+    & $node "$root\scripts\deps-ok.js"
+    if ($LASTEXITCODE -ne 0) {
         $npm = Join-Path (Split-Path $node) 'npm.cmd'
         Start-Process -FilePath $npm -ArgumentList 'install --omit=dev --no-audit --no-fund' -WorkingDirectory $root -WindowStyle Hidden -Wait
     }

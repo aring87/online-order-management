@@ -11,7 +11,7 @@ if ! command -v node >/dev/null 2>&1; then
   exit 1
 fi
 
-[ -d node_modules ] || { echo "  First-time setup, please wait..."; npm install --omit=dev --no-audit --no-fund; }
+node scripts/deps-ok.js || { echo "  Installing what the program needs, please wait..."; npm install --omit=dev --no-audit --no-fund; }
 [ -f .env ] || cp .env.example .env
 
 OPEN_BROWSER=1 node --no-warnings --env-file-if-exists=.env src/server.js
