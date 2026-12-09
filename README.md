@@ -148,7 +148,7 @@ Click any order — a name on Pickup slots, **1 order** on the Prep list, a #num
 
 Customers, and staff entering phone orders, pick a **half-hour pickup slot**, such as "10:30 AM – 11:00 AM", from a list within opening hours. Orders are then organized by slot:
 - **Prep board:** a heading for each day and slot between the tickets, e.g. *TOMORROW · 10:30 AM – 11:00 AM*.
-- **🕐 Pickup slots tab:** the slot overview for a day: how full each slot is and who's in it. Each order has a **✓ Picked up** button: if money is still due it asks whether you collected it (and records it), and if a refund or card charge is still open it opens the order to settle that first. **Undo** puts it back to Ready.
+- **🕐 Pickup slots tab:** the slot overview for a day: how full each slot is and who's in it. Each order's status tag (**New**, **Preparing**, **Ready**) is a button: click it when the customer picks up. The order then turns green with a **✓ Picked up** tag. If money is still due it asks whether you collected it (and records it), and if a refund or card charge is still open it opens the order to settle that first. **Undo** puts it back to Ready.
 - **🗂 Order cards tab:** pick a day and see the same **order cards** as the prep board (tick items, scale prices, Start / Ready / Picked up), grouped by slot. Handy on slow days: one screen for the whole day.
 - **Orders → 📅 Pickup day:** each day split into slots, with the number of orders in each.
 - **📊 Item totals → Prep list:** choose a **time slot** to see what needs cutting for just those pickups.

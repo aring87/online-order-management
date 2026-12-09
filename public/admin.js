@@ -676,21 +676,22 @@ async function loadSlots() {
       <div class="slot-head"><b>${clock(s.start)} – ${clock(s.end)}${s.numbers ? ` <span class="slot-range">#${s.numbers.first}–${s.numbers.last}</span>` : ''}</b>
         <span class="slot-count">${s.count}${s.max ? ` / ${s.max}` : ''}${s.full ? ' · FULL' : ''}</span></div>
       ${s.max ? `<div class="slot-bar"><span style="width:${pct}%"></span></div>` : ''}
-      ${s.orders.length ? `<ul class="slot-orders">${s.orders.map((o) => `<li><a href="#customer/${o.customer_id}" data-open-order="${o.id}">${num(o)} ${esc(o.customer_name)}</a>
-        <span class="muted">${o.item_count} item${o.item_count === 1 ? '' : 's'}</span> ${badge(o.status)}${paid(slotOrders.find((x) => x.id === o.id) || o)}${pickupBtn(o)}</li>`).join('')}</ul>`
+      ${s.orders.length ? `<ul class="slot-orders">${s.orders.map((o) => `<li class="${o.status === 'picked_up' ? 'sl-done' : ''}"><a href="#customer/${o.customer_id}" data-open-order="${o.id}">${num(o)} ${esc(o.customer_name)}</a>
+        <span class="muted">${o.item_count} item${o.item_count === 1 ? '' : 's'}</span>${paid(slotOrders.find((x) => x.id === o.id) || o)}${pickupBtn(o)}</li>`).join('')}</ul>`
         : '<p class="muted slot-free">No orders</p>'}
     </div>`;
   }).join('');
   $('#sl-notime').innerHTML = d.no_time.length ? `<section class="group"><header class="group-head"><div class="g-title">No pickup time set</div>
     <div class="g-sub">${d.no_time.length} order${d.no_time.length === 1 ? '' : 's'}</div></header>
-    <ul class="slot-orders" style="padding:10px 14px">${d.no_time.map((o) => `<li><a href="#customer/${o.customer_id}" data-open-order="${o.id}">${num(o)} ${esc(o.customer_name)}</a> ${badge(o.status)}${pickupBtn(o)}</li>`).join('')}</ul></section>` : '';
+    <ul class="slot-orders" style="padding:10px 14px">${d.no_time.map((o) => `<li class="${o.status === 'picked_up' ? 'sl-done' : ''}"><a href="#customer/${o.customer_id}" data-open-order="${o.id}">${num(o)} ${esc(o.customer_name)}</a>${pickupBtn(o)}</li>`).join('')}</ul></section>` : '';
 }
 
-// ✓ Picked up on each order in the slot overview (Undo once it's picked up). Money is checked like at the counter.
+// The status tag is the button: click it (New / Preparing / Ready) when the customer picks up.
+// Picked-up orders turn grey-green with a "✓ Picked up" tag and an Undo. Money is checked like at the counter.
 function pickupBtn(o) {
-  if (o.status === 'cancelled') return '';
-  if (o.status === 'picked_up') return ` <button type="button" class="link small sl-undo" data-sl-pickup="${o.id}" data-undo="1">Undo</button>`;
-  return ` <button type="button" class="small sl-pick" data-sl-pickup="${o.id}">✓ Picked up</button>`;
+  if (o.status === 'cancelled') return ` ${badge('cancelled')}`;
+  if (o.status === 'picked_up') return ` <span class="sl-end"><span class="badge picked_up sl-picked">✓ Picked up</span><button type="button" class="link small sl-undo" data-sl-pickup="${o.id}" data-undo="1">Undo</button></span>`;
+  return ` <span class="sl-end"><button type="button" class="badge ${o.status} sl-status" data-sl-pickup="${o.id}" title="Click when the customer picks it up">${STATUSES[o.status] || o.status}</button></span>`;
 }
 $('#view-slots').addEventListener('click', async (e) => {
   const b = e.target.closest('[data-sl-pickup]');

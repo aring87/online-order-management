@@ -918,5 +918,13 @@ button.byday-chip:hover { background: #fbf3ef; }
 #view-slots.cards-mode #sl-stats, #view-slots.cards-mode #sl-grid, #view-slots.cards-mode #sl-notime { display: none; }
 #view-slots.cards-mode #sl-cards { margin-top: 8px; }
 
-.slot-orders .sl-pick { margin-left: auto; padding: 3px 10px; font-size: .8rem; background: #2f7d4f; border-color: #2f7d4f; color: #fff; }
-.slot-orders .sl-undo { margin-left: auto; font-size: .8rem; }
+/* Pickup slots: the status tag is the "picked up" button; picked-up orders are tinted with a tag. */
+.slot-orders li { border-radius: 8px; padding: 4px 6px; margin: 0 -6px; }
+.slot-orders .sl-end { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; }
+.slot-orders .sl-status { cursor: pointer; font: inherit; font-size: .8rem; font-weight: 700; padding: 3px 12px; border: 1.5px solid currentColor; box-shadow: 0 1px 2px rgba(0,0,0,.15); }
+.slot-orders .sl-status:hover { filter: brightness(.95); box-shadow: 0 2px 4px rgba(0,0,0,.2); }
+.slot-orders .sl-status:disabled { opacity: .6; cursor: wait; }
+.slot-orders li.sl-done { background: #e6f2e9; }
+.slot-orders li.sl-done a { color: #4b5a50; }
+.slot-orders .sl-picked { background: #2f7d4f; color: #fff; }
+.slot-orders .sl-undo { font-size: .78rem; }
