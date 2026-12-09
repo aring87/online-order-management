@@ -58,7 +58,7 @@ test('holiday summary: phone and website orders counted together, by pickup day'
 
   const s = holidaySummary(db, { from: '2026-12-22', to: '2026-12-24' });
   assert.deepEqual(s.days, ['2026-12-22', '2026-12-23', '2026-12-24']);
-  const rows = Object.fromEntries(s.groups.flatMap((g) => g.rows).map((r) => [r.label, { ...r.days, total: r.total }]));
+  const rows = Object.fromEntries([...s.groups.flatMap((g) => g.rows), ...s.item_extras].map((r) => [r.label, { ...r.days, total: r.total }]));
 
   assert.deepEqual(rows['Prime Rib Roast (ribs)'], { '2026-12-22': 5, '2026-12-23': 6, total: 11 });
   assert.deepEqual(rows['Prime Rib Roast (website, lb)'], { '2026-12-22': 6, total: 6 });
@@ -95,8 +95,7 @@ test('pick lists: every customer for each holiday item, with their choices and t
     ['Prime Rib Roast (ribs)', 5],
     ['Prime Rib Roast — 5-rib roasts', 1],   // roasts by size (a roast in pounds has no rib size)
     ['Prime Rib Roast (website, lb)', 6],
-    ['Prime Rib Roast — all ribs (website at 2.5 lb a rib)', 7], ['Prime Rib Roast · Crack & tie', 1],
-    ['Prime Rib Roast · Crack & tie — 5-rib roasts', 1]]);
+    ['Prime Rib Roast — all ribs (website at 2.5 lb a rib)', 7], ['Prime Rib Roast · Crack & tie', 1]]);
 });
 
 test('estimates for meat priced at the scale, from the holiday menu choices', () => {
@@ -134,21 +133,21 @@ test('roasts by size, and crack & tie by size', () => {
   order('2026-12-23', 'manual', [rib(3, false)]);
   order('2026-12-23', 'manual', [line('Filet Roast', { options: [opt('Size', 'Whole')] })]);
   const s = holidaySummary(db, { from: '2026-12-22', to: '2026-12-24' });
-  const t = Object.fromEntries(s.groups.flatMap((g) => g.rows).map((r) => [r.label, r.total]));
-  assert.equal(t['Prime Rib Roast — 1-rib roasts'], 5);
-  assert.equal(t['Prime Rib Roast — 3-rib roasts'], 2);
-  assert.equal(t['Prime Rib Roast (ribs)'], 11);
-  assert.equal(t['Prime Rib Roast · Crack & tie'], 3, 'how many roasts in all get crack & tie');
-  assert.equal(t['Prime Rib Roast · Crack & tie — 1-rib roasts'], 2);
-  assert.equal(t['Prime Rib Roast · Crack & tie — 3-rib roasts'], 1);
+  const t = Object.fromEntries(s.groups.flatMap((g) => g.rows).map((r) => [r.label, [r.total, r.extras['Crack & tie']?.total ?? 0]]));
+  // [roasts, of those to crack & tie] — crack & tie is a column beside each row, not rows of its own
+  assert.deepEqual(t['Prime Rib Roast — 1-rib roasts'], [5, 2]);
+  assert.deepEqual(t['Prime Rib Roast — 3-rib roasts'], [2, 1]);
+  assert.deepEqual(t['Prime Rib Roast (ribs)'], [11, 3], 'how many roasts in all get crack & tie');
+  assert.ok(!Object.keys(t).some((k) => k.includes('· Crack & tie')), 'no separate crack & tie rows');
+  assert.deepEqual(s.extras, ['Crack & tie']);
+  assert.equal(s.groups[0].rows.find((r) => r.label === 'Prime Rib Roast — 1-rib roasts').extras['Crack & tie'].days['2026-12-22'], 2);
 });
 
 test('website prime rib sold by the rib counts its ribs', () => {
   const { db, order } = setup();
   order('2026-12-22', 'online', [line('Bone in Prime Rib Roast', { qty: 2, options: [opt('Number of ribs', '3 ribs'), opt('Crack & tie', 'Yes', 'yes')] })]);
   const s = holidaySummary(db, { from: '2026-12-22', to: '2026-12-24' });
-  const t = Object.fromEntries(s.groups.flatMap((g) => g.rows).map((r) => [r.label, r.total]));
-  assert.equal(t['Prime Rib Roast (ribs)'], 6);
-  assert.equal(t['Prime Rib Roast — 3-rib roasts'], 2);
-  assert.equal(t['Prime Rib Roast · Crack & tie — 3-rib roasts'], 2);
+  const t = Object.fromEntries(s.groups.flatMap((g) => g.rows).map((r) => [r.label, [r.total, r.extras['Crack & tie']?.total ?? 0]]));
+  assert.deepEqual(t['Prime Rib Roast (ribs)'], [6, 2]);
+  assert.deepEqual(t['Prime Rib Roast — 3-rib roasts'], [2, 2]);
 });

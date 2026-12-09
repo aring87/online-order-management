@@ -63,7 +63,7 @@ test('the website order export is imported like the live store connection, once'
   assert.equal(items[1].unit_price_cents, 699);                    // 104.85 for the 15 lb middle of 14-16 lb
 
   const s = holidaySummary(db, { from: '2026-12-19', to: '2026-12-24' });
-  const rows2 = Object.fromEntries(s.groups.flatMap((g) => g.rows).map((x) => [x.label, x.total]));
+  const rows2 = Object.fromEntries([...s.groups.flatMap((g) => g.rows), ...s.item_extras].map((x) => [x.label, x.total]));
   assert.equal(rows2['Prime Rib Roast (website, lb)'], 7);
   assert.equal(rows2['Prime Rib Roast · Crack & tie'], 1);
   assert.equal(rows2['Whole Turkey — 14-16 lb, seasoned'], 2);

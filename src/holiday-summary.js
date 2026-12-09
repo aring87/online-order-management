@@ -67,16 +67,20 @@ function buildRows(db, { from, to, show = 'all', source = '' }) {
 
   const days = [];
   for (let d = from; d <= to && days.length < 62; d = new Date(Date.parse(`${d}T12:00:00Z`) + 864e5).toISOString().slice(0, 10)) days.push(d);
-  const rows = new Map();   // key → { label, category, sort, unit, days: {date: n}, total, orders }
-  const add = (key, { label, category, sort, unit = '' }, date, n, orderId) => {
-    if (!rows.has(key)) rows.set(key, { label, category, sort, unit, days: {}, total: 0, orders: new Set() });
-    const row = rows.get(key);
+  const rows = new Map();   // key → { label, category, sort, unit, days: {date: n}, total, orders, extras }
+  const itemExtras = new Map();   // "Prime Rib Roast · Crack & tie" for the whole item (pick lists)
+  let lineKeys = [];   // the rows this order line was counted in (its extras go in their columns)
+  const add = (key, { label, category, sort, unit = '' }, date, n, orderId, into = rows) => {
+    if (!into.has(key)) into.set(key, { label, category, sort, unit, days: {}, total: 0, orders: new Set(), extras: {} });
+    if (into === rows) lineKeys.push(key);
+    const row = into.get(key);
     row.days[date] = round((row.days[date] || 0) + n);
     row.total = round(row.total + n);
     row.orders.add(orderId);
   };
 
   for (const r of lines) {
+    lineKeys = [];
     const hit = byName.get(norm(r.product_name));
     const opts = parseOptions(r);
     if (!hit) {
@@ -134,12 +138,13 @@ function buildRows(db, { from, to, show = 'all', source = '' }) {
     // Extras that change the prep: how many to crack & tie, spatchcock, season, stuff…
     for (const f of (m.fields || []).filter((x) => x.kind === 'yesno' && !fields.includes(x))) {
       if (picks[f.key] !== 'Yes') continue;
-      add(`${m.key}:yes:${f.key}`, { ...base, label: `${m.name} · ${f.label}`, sort: [index, 50, f.key] }, r.pickup_date, n, r.order_id);
-      // …and by size: "Prime Rib Roast · Crack & tie — 3-rib roasts: 2"
-      if (size) {
-        add(`${m.key}:yes:${f.key}:${size.text}`, { ...base, label: `${m.name} · ${f.label} — ${size.text}`,
-          sort: [index, 50, f.key, ...[].concat(size.sort)] }, r.pickup_date, n, r.order_id);
+      // In its own column on each row this line counts in: "3-rib roasts 16 | Crack & tie 9".
+      for (const key of new Set(lineKeys)) {
+        const x = (rows.get(key).extras[f.label] ||= { days: {}, total: 0 });
+        x.days[r.pickup_date] = round((x.days[r.pickup_date] || 0) + n);
+        x.total = round(x.total + n);
       }
+      add(`${m.key}:yes:${f.key}`, { ...base, label: `${m.name} · ${f.label}`, sort: [index, 50, f.key] }, r.pickup_date, n, r.order_id, itemExtras);
     }
   }
 
@@ -149,7 +154,7 @@ function buildRows(db, { from, to, show = 'all', source = '' }) {
     const lb = rows.get(`${m.key}:lb`);
     if (!m.ribLb || !lb) return;
     const all = { label: `${m.name} — all ribs (website at ${m.ribLb} lb a rib)`, category: m.category, sort: [index, 3], unit: '',
-      days: {}, total: 0, orders: new Set([...(ribs?.orders || []), ...lb.orders]) };
+      days: {}, total: 0, extras: {}, orders: new Set([...(ribs?.orders || []), ...lb.orders]) };
     for (const d of days) {
       const n = (ribs?.days[d] || 0) + Math.round((lb.days[d] || 0) / m.ribLb);
       if (n) { all.days[d] = n; all.total += n; }
@@ -157,7 +162,7 @@ function buildRows(db, { from, to, show = 'all', source = '' }) {
     rows.set(`${m.key}:all`, all);
   });
 
-  return { rows, days, orders: new Set(lines.map((l) => l.order_id)).size };
+  return { rows, itemExtras, days, orders: new Set(lines.map((l) => l.order_id)).size };
 }
 
 /**
@@ -165,12 +170,12 @@ function buildRows(db, { from, to, show = 'all', source = '' }) {
  * total (`last`), and the items sold last year that nobody has ordered yet this year are listed too, at 0.
  */
 function holidaySummary(db, { from, to, show = 'all', source = '', compare = null } = {}) {
-  const { rows, days, orders } = buildRows(db, { from, to, show, source });
+  const { rows, itemExtras, days, orders } = buildRows(db, { from, to, show, source });
   let last = null;
   if (compare?.from && compare?.to) {
     last = buildRows(db, { from: compare.from, to: compare.to, show: 'all', source });
     for (const [key, row] of last.rows) {
-      if (!rows.has(key)) rows.set(key, { ...row, days: {}, total: 0, orders: new Set() });
+      if (!rows.has(key)) rows.set(key, { ...row, days: {}, total: 0, orders: new Set(), extras: {} });
       rows.get(key).last = row.total;
     }
     for (const row of rows.values()) row.last ??= 0;
@@ -190,7 +195,11 @@ function holidaySummary(db, { from, to, show = 'all', source = '', compare = nul
     if (!g) groups.push(g = { category: row.category, rows: [] });
     g.rows.push(row);
   }
-  return { from, to, days, groups, orders, ...(last ? { compare: { from: compare.from, to: compare.to, orders: last.orders } } : {}) };
+  // The extra columns (Crack & tie, Seasoned, Spatchcock…) that have anything in them, in menu order.
+  const extras = [...new Set(HOLIDAY_MENU.flatMap((m) => (m.fields || []).filter((f) => f.kind === 'yesno').map((f) => f.label)))]
+    .filter((x) => list.some((r) => r.extras?.[x]?.total));
+  const item_extras = [...itemExtras.entries()].map(([key, { sort, orders: o, extras: _, ...row }]) => ({ key, ...row, orders: o.size }));
+  return { from, to, days, groups, orders, extras, item_extras, ...(last ? { compare: { from: compare.from, to: compare.to, orders: last.orders } } : {}) };
 }
 
 // The orders' filters, shared by the Summary and the pick lists.
@@ -216,7 +225,7 @@ function holidayPickLists(db, opts = {}) {
     FROM order_items i JOIN orders o ON o.id = i.order_id JOIN customers c ON c.id = o.customer_id
     WHERE ${where}`).all(...params);
   const summary = holidaySummary(db, opts);
-  const totals = summary.groups.flatMap((g) => g.rows);
+  const totals = [...summary.groups.flatMap((g) => g.rows), ...summary.item_extras];
   const lists = new Map();
   for (const r of lines) {
     const hit = byName.get(norm(r.product_name));

@@ -840,3 +840,7 @@ button.byday-chip:hover { background: #fbf3ef; }
   /* Holiday names differ in length: each button as wide as its name ("🦃 Thanksgiving" never cut off). */
   .hol-pick .seg[aria-label="Holiday"] button { flex: 1 1 auto; padding: 8px 6px; font-size: .82rem; }
 }
+
+/* Holiday Summary: Crack & tie, Seasoned, Spatchcock in their own columns */
+.daygrid .dg-extra { text-align: right; background: #fff7ea; font-weight: 600; white-space: nowrap; }
+.daygrid th.dg-extra { color: #8a5a00; }

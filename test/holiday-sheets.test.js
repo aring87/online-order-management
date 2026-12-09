@@ -67,7 +67,7 @@ test("the holiday workbook: each customer's rows on every tab become one order p
   assert.equal(items[2].unit_price_cents, 1999);   // the menu's price for a small side
 
   const s = holidaySummary(db, { from: holiday.from, to: holiday.to });
-  const rows = Object.fromEntries(s.groups.flatMap((g) => g.rows).map((x) => [x.label, x.days]));
+  const rows = Object.fromEntries([...s.groups.flatMap((g) => g.rows), ...s.item_extras].map((x) => [x.label, x.days]));
   assert.deepEqual(rows['Prime Rib Roast (ribs)'], { '2025-12-22': 2, '2025-12-23': 3 });
   assert.deepEqual(rows['Prime Rib Roast · Crack & tie'], { '2025-12-23': 1 });
   assert.deepEqual(rows['Whole Turkey — 14-16 lb, seasoned'], { '2025-12-23': 1 });

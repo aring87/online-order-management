@@ -1114,15 +1114,16 @@ let summaryData = null;
 function summaryHtml(s, print) {
   if (!s) return '<p class="muted empty">Choose the pickup days (tap a holiday above, or pick dates) to see the Summary.</p>';
   if (!s.groups.length) return '';
-  const span = s.days.length + 2;
+  const xs = s.extras || [];   // Crack & tie, Seasoned, Spatchcock… each in its own column
+  const span = s.days.length + 2 + xs.length;
   const num = (v, unit) => (v ? `${v}${unit === 'lb' ? ' lb' : ''}` : print ? '' : '<span class="muted">–</span>');
   const last = s.compare ? s.compare.from.slice(0, 4) : null;   // last year's same holiday, beside this year's
   const body = s.groups.map((g) => `<tr class="dg-cat"><th colspan="${span + (last ? 1 : 0)}">${esc(g.category)}</th></tr>${g.rows.map((r) => `<tr>
       <th scope="row">${esc(r.label)}</th>${s.days.map((d) => `<td>${num(r.days[d], r.unit)}</td>`).join('')}
-      <td class="dg-total"><b>${num(r.total, r.unit)}</b></td>${last ? `<td class="dg-last">${num(r.last, r.unit)}</td>` : ''}</tr>`).join('')}`).join('');
+      <td class="dg-total"><b>${num(r.total, r.unit)}</b></td>${xs.map((x) => `<td class="dg-extra">${num(r.extras?.[x]?.total)}</td>`).join('')}${last ? `<td class="dg-last">${num(r.last, r.unit)}</td>` : ''}</tr>`).join('')}`).join('');
   return `<section class="dg sumgrid"><h3 class="dg-title">📋 Summary <small class="muted">${s.orders} order${s.orders === 1 ? '' : 's'}${s.to >= todayISO() ? ' so far' : ''}${last ? ` · last year ${s.compare.orders} orders` : ''} · phone and website together</small>
 </h3>
-    <div class="dg-wrap"><table class="daygrid"><thead><tr><th>Item</th>${s.days.map((d) => `<th class="dg-day">${esc(shortDay(d))}</th>`).join('')}<th class="dg-total">Total</th>${last ? `<th class="dg-last">Last year<small>${last}</small></th>` : ''}</tr></thead>
+    <div class="dg-wrap"><table class="daygrid"><thead><tr><th>Item</th>${s.days.map((d) => `<th class="dg-day">${esc(shortDay(d))}</th>`).join('')}<th class="dg-total">Total</th>${xs.map((x) => `<th class="dg-extra">${esc(x)}</th>`).join('')}${last ? `<th class="dg-last">Last year<small>${last}</small></th>` : ''}</tr></thead>
     <tbody>${body}</tbody></table></div></section>`;
 }
 
@@ -1179,9 +1180,10 @@ $('#t-csv').addEventListener('click', () => {
   const lines = [['Meat', 'Item', 'Cut', 'Pounds', 'Pieces', 'Orders', 'Sales ($)']];
   if (tPrefs.group === 'summary' && summaryData) {
     const last = summaryData.compare ? [`Last year (${summaryData.compare.from.slice(0, 4)})`] : [];
-    lines.splice(0, 1, ['', 'Item', ...summaryData.days.map(shortDay), 'Total', ...last]);
+    const xs = summaryData.extras || [];
+    lines.splice(0, 1, ['', 'Item', ...summaryData.days.map(shortDay), 'Total', ...xs, ...last]);
     for (const g of summaryData.groups) {
-      for (const r of g.rows) lines.push([g.category, r.label, ...summaryData.days.map((d) => r.days[d] || 0), r.total, ...(last.length ? [r.last] : [])]);
+      for (const r of g.rows) lines.push([g.category, r.label, ...summaryData.days.map((d) => r.days[d] || 0), r.total, ...xs.map((x) => r.extras?.[x]?.total || 0), ...(last.length ? [r.last] : [])]);
     }
   } else if (tPrefs.group === 'cut') {
     lines.splice(0, 1, ['Cut', 'Item', 'How many', 'Pounds', 'Pieces', 'Orders', 'Request']);
