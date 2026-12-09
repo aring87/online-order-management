@@ -164,6 +164,7 @@ function openDb(file) {
   // Product options as chosen on the website: JSON list of { label, value, kind, question }.
   ensureColumn(db, 'order_items', 'options', 'TEXT');
   ensureColumn(db, 'order_items', 'actual_line_total_cents', 'INTEGER');
+  ensureColumn(db, 'order_items', 'pieces', 'INTEGER');   // packs ordered of a by-the-pound item (e.g. 2 × 1.5 lb)
   db.exec(`
     CREATE TABLE IF NOT EXISTS adjustments (
       id           INTEGER PRIMARY KEY AUTOINCREMENT,

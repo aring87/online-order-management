@@ -73,11 +73,12 @@ function insertOrder(db, o) {
     Math.max(0, Math.round(o.feeCents || 0)), Math.max(0, Math.round(o.deliveryCents || 0)));
 
   const insertItem = db.prepare(`
-    INSERT INTO order_items (order_id, product_id, product_name, unit, quantity, unit_price_cents, line_total_cents, cut_instructions, options)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+    INSERT INTO order_items (order_id, product_id, product_name, unit, quantity, unit_price_cents, line_total_cents, cut_instructions, options, pieces)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
   for (const it of o.items) {
     insertItem.run(id, it.productId ?? null, it.name, it.unit || 'each', it.quantity,
-      it.unitPriceCents, it.lineTotalCents, it.cut || null, it.options?.length ? JSON.stringify(it.options) : null);
+      it.unitPriceCents, it.lineTotalCents, it.cut || null, it.options?.length ? JSON.stringify(it.options) : null,
+      Number.isInteger(it.pieces) && it.pieces > 0 ? it.pieces : null);
   }
   assignSlotNumber(db, id);
   return id;

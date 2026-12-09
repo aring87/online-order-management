@@ -112,6 +112,7 @@ test('Ecwid store orders are pulled in, updated when paid/cancelled, and never d
       assert.equal(o.weigh.can_refund_in_stripe, true);
       assert.equal(o.items[0].quantity, 3);
       assert.equal(o.items[0].cut_instructions, '2 × 1.5 lb packs; Frozen please');
+      assert.equal(o.items[0].pieces, 2, 'packs ordered are kept for the prep list count');
       assert.equal(o.seen_at, null, 'arrives unread');
       assert.ok(o.slot_number == null || o.slot_number > 0);
 

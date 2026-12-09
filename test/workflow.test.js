@@ -344,3 +344,31 @@ test('holidays: Thanksgiving & Christmas filled in, editable, with order counts 
   const bad = await req('/api/admin/holidays', { method: 'PUT', body: { holidays: [{ name: '', from: `${y}-01-01`, to: `${y}-01-02` }] } });
   assert.equal(bad.status, 400);
 }));
+
+test('scale price: type the price on the label, the difference is worked out from it', () => withServer(async (req) => {
+  const { data: o } = await req('/api/admin/orders', { method: 'POST', body: { name: 'Scale', pickup_date: '2026-12-01',
+    items: [{ name: 'Ribeye Steak', quantity: 4, unit: 'lb', unit_price_cents: 2499 }] } });
+  const it = o.items[0];
+  assert.equal(it.line_total_cents, 9996);
+  const { status, data } = await req(`/api/admin/items/${it.id}/weight`, { method: 'PATCH', body: { price: 106.21 } });
+  assert.equal(status, 200);
+  assert.equal(data.items[0].actual_line_total_cents, 10621, 'exactly what the scale printed');
+  assert.equal(data.items[0].actual_quantity, 4.25, 'weight worked out from the price per lb');
+  const cleared = await req(`/api/admin/items/${it.id}/weight`, { method: 'PATCH', body: { price: null } });
+  assert.equal(cleared.data.items[0].actual_line_total_cents, null);
+  assert.equal((await req(`/api/admin/items/${it.id}/weight`, { method: 'PATCH', body: { price: -1 } })).status, 400);
+}));
+
+test('prep list counts pieces / packs per cut', () => withServer(async (req) => {
+  const mk = (items) => req('/api/admin/orders', { method: 'POST', body: { name: 'P', pickup_date: '2026-12-01', items } });
+  await mk([{ name: 'Whole Chicken', quantity: 3, unit: 'each', cut_instructions: 'spatchcock' }]);
+  await mk([{ name: 'Whole Chicken', quantity: 2, unit: 'each', cut_instructions: 'spatchcock' },
+    { name: 'Ribeye Steak', quantity: 3, unit: 'lb', cut_instructions: '1.5" thick' }]);
+  const { data } = await req('/api/admin/reports/items?basis=pickup&from=2026-12-01&to=2026-12-01');
+  const chicken = data.items.find((i) => i.name === 'Whole Chicken');
+  assert.equal(chicken.count, 5);
+  assert.equal(chicken.cuts[0].count, 5);
+  assert.equal(data.items.find((i) => i.name === 'Ribeye Steak').count, 1, 'a by-the-pound line with no pack size counts as 1');
+  const spatch = data.by_cut.find((c) => /spatchcock/i.test(c.cut));
+  assert.equal(spatch.count, 5);
+}));

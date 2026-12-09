@@ -11,7 +11,7 @@ const { createStripe } = require('./stripe');
 const { createEcwid } = require('./ecwid');
 const { itemTotals } = require('./reports');
 const { listHolidays, saveHolidays, HolidayError } = require('./holidays');
-const { setActualWeight } = require('./weigh');
+const { setActualWeight, setActualPrice } = require('./weigh');
 const { slotsFor, slotCount, configure: configureSlots, assignSlotNumber, backfillSlotNumbers, pickupProblem, hoursOn } = require('./slots');
 
 // The shop's week (Sunday first): closed Monday, Sunday until 3 PM, otherwise the general hours.
@@ -515,7 +515,12 @@ function createApp(db, {
   // ---------- Weighing & settling the difference ----------
   app.patch('/api/admin/items/:id/weight', (req, res) => {
     let orderId;
-    try { orderId = setActualWeight(db, Number(req.params.id), req.body?.actual); }
+    // { price: 106.21 } = the price the scale printed (preferred); { actual: 4.25 } = the weight in lb.
+    try {
+      orderId = req.body && 'price' in req.body
+        ? setActualPrice(db, Number(req.params.id), req.body.price)
+        : setActualWeight(db, Number(req.params.id), req.body?.actual);
+    }
     catch (err) { return res.status(400).json({ error: err.message }); }
     if (!orderId) return res.status(404).json({ error: 'Item not found' });
     changed('order', { id: orderId });

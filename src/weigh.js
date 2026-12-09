@@ -92,4 +92,19 @@ function setActualWeight(db, itemId, value) {
   return item.order_id;
 }
 
-module.exports = { weighSummary, setActualWeight };
+// The scale prints the price for the cut piece: type that in; the weight is worked out from the price per lb.
+function setActualPrice(db, itemId, dollars) {
+  const item = db.prepare('SELECT * FROM order_items WHERE id = ?').get(itemId);
+  if (!item) return null;
+  if (dollars == null || dollars === '') {
+    db.prepare('UPDATE order_items SET actual_quantity = NULL, actual_line_total_cents = NULL WHERE id = ?').run(itemId);
+  } else {
+    const cents = Math.round(Number(dollars) * 100);
+    if (!Number.isFinite(cents) || cents < 0 || cents > 10_000_000) throw new Error('Invalid price');
+    const q = item.unit_price_cents > 0 ? Math.round((cents / item.unit_price_cents) * 1000) / 1000 : item.quantity;
+    db.prepare('UPDATE order_items SET actual_quantity = ?, actual_line_total_cents = ? WHERE id = ?').run(q, cents, itemId);
+  }
+  return item.order_id;
+}
+
+module.exports = { weighSummary, setActualWeight, setActualPrice };

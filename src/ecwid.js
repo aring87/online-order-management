@@ -58,7 +58,7 @@ function mapItem(it) {
     const lbs = Math.round(perPackageLb * packages * 1000) / 1000;
     const pkg = packages > 1 ? `${packages} × ${perPackageLb} lb packs` : '';
     return {
-      ...base, unit: 'lb', quantity: lbs,
+      ...base, unit: 'lb', quantity: lbs, pieces: packages,
       unitPriceCents: Math.round(priceCents / perPackageLb), lineTotalCents: lineTotal,
       cut: [pkg, todo].filter(Boolean).join('; ').slice(0, 300),
     };

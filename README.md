@@ -28,6 +28,7 @@ Every order has an **order number** (#47). It's shown big on screen, on the prin
   - **Always up to date:** the list is added up from the orders every time, so new website orders, cancellations and weight changes show up within seconds while it's open.
   - **⬇ Excel** downloads the totals as a spreadsheet.
   - **Matching:** the same item spelled differently ("Ribeye Steak", "ribeye steak", "Ribeye Steak (per lb)") is counted together.
+  - **Piece counts:** every item and cut shows how many pieces or packs to cut, e.g. *✂ Spatchcock: 5 pcs* or *Thickness 1.5": 3 pcs · 6 lb* (website orders count their packs, e.g. 2 × 1.5 lb = 2 pcs).
   - **Holidays (🦃 Thanksgiving, 🎄 Christmas):** tap a holiday button on the Prep list to total *everything* due for pickup over that holiday rush, so you know how much turkey, prime rib, etc. to order. A **Per day** row splits it by pickup day (tap a day to see just that day), and each holiday button shows its order count. Thanksgiving (the Sunday–Wednesday before) and Christmas (Dec 19–24) are filled in for last year, this year and next year; last year's are handy to see what sold. **✎ Edit holidays** changes the days, removes one, or adds others (Easter, New Year's…).
 - **New order:** enter phone or walk-in orders, with a pickup date and ready-by time. Start typing a name to pick an existing customer.
 - **Import from Excel:** load the existing spreadsheet (.xlsx or .csv). See below.
@@ -252,7 +253,7 @@ Typing a weight never charges anything. When staff mark an order **Ready ✓** (
 
 ## Weighed pricing: refunds and extra charges
 
-Customers pay for an **estimated weight**. Once each by-the-pound item is cut, type its **actual weight** into the ⚖ box under the item on the **prep board** ticket. The program reprices it at the same price per lb (4.25 lb of ribeye at $24.99/lb = $106.21) and shows the difference for the whole order:
+Customers pay for an **estimated weight**. Once each by-the-pound item is cut and weighed, type the **price the scale printed** into the **🏷 Scale price $** box under the item on the **prep board** ticket (the box shows what they paid as a hint). The program uses that exact price, works out the weight from the price per lb ($106.21 of ribeye at $24.99/lb ≈ 4.25 lb), and shows the difference for the whole order:
 
 - **Weighed less, and paid online:** *"Refund $2.10"*.
   - **↩ Refund:** sends a partial refund to the customer's card through Stripe.
