@@ -162,7 +162,10 @@ function buildRows(db, { from, to, show = 'all', source = '' }) {
     rows.set(`${m.key}:all`, all);
   });
 
-  return { rows, itemExtras, days, orders: new Set(lines.map((l) => l.order_id)).size };
+  const dayOrders = {};
+  for (const l of lines) (dayOrders[l.pickup_date] ||= new Set()).add(l.order_id);
+  return { rows, itemExtras, days, orders: new Set(lines.map((l) => l.order_id)).size,
+    day_orders: Object.fromEntries(Object.entries(dayOrders).map(([d, set]) => [d, set.size])) };
 }
 
 /**
@@ -170,7 +173,7 @@ function buildRows(db, { from, to, show = 'all', source = '' }) {
  * total (`last`), and the items sold last year that nobody has ordered yet this year are listed too, at 0.
  */
 function holidaySummary(db, { from, to, show = 'all', source = '', compare = null } = {}) {
-  const { rows, itemExtras, days, orders } = buildRows(db, { from, to, show, source });
+  const { rows, itemExtras, days, orders, day_orders } = buildRows(db, { from, to, show, source });
   let last = null;
   if (compare?.from && compare?.to) {
     last = buildRows(db, { from: compare.from, to: compare.to, show: 'all', source });
@@ -199,7 +202,7 @@ function holidaySummary(db, { from, to, show = 'all', source = '', compare = nul
   const extras = [...new Set(HOLIDAY_MENU.flatMap((m) => (m.fields || []).filter((f) => f.kind === 'yesno').map((f) => f.label)))]
     .filter((x) => list.some((r) => r.extras?.[x]?.total));
   const item_extras = [...itemExtras.entries()].map(([key, { sort, orders: o, extras: _, ...row }]) => ({ key, ...row, orders: o.size }));
-  return { from, to, days, groups, orders, extras, item_extras, ...(last ? { compare: { from: compare.from, to: compare.to, orders: last.orders } } : {}) };
+  return { from, to, days, groups, orders, day_orders, extras, item_extras, ...(last ? { compare: { from: compare.from, to: compare.to, orders: last.orders } } : {}) };
 }
 
 // The orders' filters, shared by the Summary and the pick lists.

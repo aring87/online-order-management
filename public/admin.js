@@ -1114,28 +1114,67 @@ let summaryData = null;
 function summaryHtml(s, print) {
   if (!s) return '<p class="muted empty">Choose the pickup days (tap a holiday above, or pick dates) to see the Summary.</p>';
   if (!s.groups.length) return '';
-  const xs = s.extras || [];   // Crack & tie, Seasoned, Spatchcock… each in its own column
-  const span = s.days.length + 2 + xs.length;
-  // That day's crack & tie (seasoned, spatchcock…) under the day's count: "12" / "C&T 7".
-  const short = (x) => (/crack/i.test(x) ? 'C&T' : x);
-  const dayExtras = (r, d) => xs.map((x) => (r.extras?.[x]?.days[d] ? `<div class="dg-dx">${esc(short(x))} ${r.extras[x].days[d]}</div>` : '')).join('');
+  const xs = s.extras || [];   // Crack & tie, Seasoned, Spatchcock…
   const num = (v, unit) => (v ? `${v}${unit === 'lb' ? ' lb' : ''}` : print ? '' : '<span class="muted">–</span>');
   const last = s.compare ? s.compare.from.slice(0, 4) : null;   // last year's same holiday, beside this year's
-  const body = s.groups.map((g) => `<tr class="dg-cat"><th colspan="${span + (last ? 1 : 0)}">${esc(g.category)}</th></tr>${g.rows.map((r) => `<tr>
-      <th scope="row">${esc(r.label)}</th>${s.days.map((d) => `<td>${num(r.days[d], r.unit)}${dayExtras(r, d)}</td>`).join('')}
-      <td class="dg-total"><b>${num(r.total, r.unit)}</b></td>${xs.map((x) => `<td class="dg-extra">${num(r.extras?.[x]?.total)}</td>`).join('')}${last ? `<td class="dg-last">${num(r.last, r.unit)}</td>` : ''}</tr>`).join('')}`).join('');
-  // Bottom rows: each extra's total per day, every item together ("Total crack & tie: Sat 3 · Sun 4 …").
-  const xTot = (x) => (s.item_extras || []).filter((e) => e.label.endsWith(`· ${x}`));
-  const foot = xs.length ? `<tfoot>${xs.map((x) => {
-    const per = s.days.map((d) => xTot(x).reduce((n, e) => n + (e.days[d] || 0), 0));
-    const all = xTot(x).reduce((n, e) => n + e.total, 0);
-    return `<tr class="dg-xtotal"><th scope="row">Total ${esc(x.toLowerCase())} (each day)</th>${per.map((n) => `<td>${num(n)}</td>`).join('')}
-      <td class="dg-total"></td>${xs.map((y) => `<td class="dg-extra">${y === x ? `<b>${num(all)}</b>` : ''}</td>`).join('')}${last ? '<td class="dg-last"></td>' : ''}</tr>`;
-  }).join('')}</tfoot>` : '';
-  return `<section class="dg sumgrid"><h3 class="dg-title">📋 Summary <small class="muted">${s.orders} order${s.orders === 1 ? '' : 's'}${s.to >= todayISO() ? ' so far' : ''}${last ? ` · last year ${s.compare.orders} orders` : ''} · phone and website together</small>
-</h3>
-    <div class="dg-wrap"><table class="daygrid"><thead><tr><th>Item</th>${s.days.map((d) => `<th class="dg-day">${esc(shortDay(d))}</th>`).join('')}<th class="dg-total">Total</th>${xs.map((x) => `<th class="dg-extra">${esc(x)}</th>`).join('')}${last ? `<th class="dg-last">Last year<small>${last}</small></th>` : ''}</tr></thead>
-    <tbody>${body}</tbody>${foot}</table></div></section>`;
+  const head = `<h3 class="dg-title">📋 Summary <small class="muted">${s.orders} order${s.orders === 1 ? '' : 's'}${s.to >= todayISO() ? ' so far' : ''}${last ? ` · last year ${s.compare.orders} orders` : ''} · phone and website together</small></h3>`;
+
+  // 1) The whole holiday at a glance: how much of everything, per day — for ordering meat.
+  let grid = '';
+  if (s.days.length > 1) {
+    const span = s.days.length + 2 + xs.length + (last ? 1 : 0);
+    const body = s.groups.map((g) => `<tr class="dg-cat"><th colspan="${span}">${esc(g.category)}</th></tr>${g.rows.map((r) => `<tr>
+        <th scope="row">${esc(r.label)}</th>${s.days.map((d) => `<td>${num(r.days[d], r.unit)}</td>`).join('')}
+        <td class="dg-total"><b>${num(r.total, r.unit)}</b></td>${xs.map((x) => `<td class="dg-extra">${num(r.extras?.[x]?.total)}</td>`).join('')}${last ? `<td class="dg-last">${num(r.last, r.unit)}</td>` : ''}</tr>`).join('')}`).join('');
+    grid = `<section class="dg sumgrid"><h4 class="cs-sub">All ${s.days.length} days — totals</h4>
+      <div class="dg-wrap"><table class="daygrid"><thead><tr><th>Item</th>${s.days.map((d) => `<th class="dg-day">${esc(shortDay(d))}<small>${s.day_orders?.[d] || 0} orders</small></th>`).join('')}<th class="dg-total">Total</th>${xs.map((x) => `<th class="dg-extra">${esc(x)}</th>`).join('')}${last ? `<th class="dg-last">Last year<small>${last}</small></th>` : ''}</tr></thead>
+      <tbody>${body}</tbody></table></div></section>`;
+  }
+
+  // 2) A cut sheet per pickup day — what to cut that day, the way the back works.
+  const sheets = s.days.filter((d) => s.groups.some((g) => g.rows.some((r) => r.days[d]))).map((d) => cutSheetHtml(s, d, print)).join('');
+  return `${head}${grid}${sheets ? `${s.days.length > 1 ? '<h4 class="cs-sub">🔪 Cut sheets — one per day</h4>' : ''}<div class="cs-list">${sheets}</div>` : ''}`;
+}
+
+// One day's cut sheet: rib roasts by size with Crack & tie and Regular side by side (no subtracting),
+// then everything else grouped by meat, with any extras (seasoned, spatchcock…) beside it.
+function cutSheetHtml(s, d, print) {
+  const rows = s.groups.flatMap((g) => g.rows.map((r) => ({ ...r, category: g.category })));
+  const xs = s.extras || [];
+  const ct = xs.find((x) => /crack/i.test(x));
+  // Rib roasts: rows keyed "<item>:size:<ribs>"
+  const roasts = new Map();
+  for (const r of rows) {
+    const m = r.key?.match(/^(.*):size:(\d+)$/);
+    if (!m || !r.days[d]) continue;
+    const name = r.label.split(' — ')[0];
+    if (!roasts.has(m[1])) roasts.set(m[1], { name, sizes: [] });
+    roasts.get(m[1]).sizes.push({ ribs: Number(m[2]), n: r.days[d], ct: ct ? r.extras?.[ct]?.days[d] || 0 : 0 });
+  }
+  const ribTables = [...roasts.values()].map((x) => {
+    const sizes = x.sizes.sort((a, b) => a.ribs - b.ribs);
+    const t = sizes.reduce((acc, z) => ({ n: acc.n + z.n, ct: acc.ct + z.ct, ribs: acc.ribs + z.n * z.ribs }), { n: 0, ct: 0, ribs: 0 });
+    const cell = (v, cls = '') => `<td class="${cls}">${v || (print ? '' : '<span class="muted">–</span>')}</td>`;
+    return `<div class="cs-block cs-rib">
+      <h5>${esc(x.name)} <small>${t.ribs} ribs · ${t.n} roast${t.n === 1 ? '' : 's'}</small></h5>
+      <table class="cs-table"><thead><tr><th>Size</th><th>Roasts</th>${ct ? '<th class="cs-ct">Crack &amp; tie</th><th>Regular</th>' : ''}</tr></thead>
+      <tbody>${sizes.map((z) => `<tr><th scope="row">${z.ribs} rib${z.ribs === 1 ? '' : 's'}</th>${cell(`<b>${z.n}</b>`)}${ct ? `${cell(z.ct, 'cs-ct')}${cell(z.n - z.ct)}` : ''}</tr>`).join('')}</tbody>
+      <tfoot><tr><th scope="row">Total</th><td><b>${t.n}</b></td>${ct ? `<td class="cs-ct"><b>${t.ct}</b></td><td><b>${t.n - t.ct}</b></td>` : ''}</tr></tfoot></table></div>`;
+  }).join('');
+  // Everything else that day (skip the rib-roast lines shown above and their rib totals).
+  const ribKeys = [...roasts.keys()];
+  const rest = rows.filter((r) => r.days[d] && !/:size:\d+$/.test(r.key || '') && !ribKeys.some((k) => (r.key || '').startsWith(`${k}:`)));
+  const cats = [...new Set(rest.map((r) => r.category))];
+  const otherXs = xs.filter((x) => x !== ct || !ribKeys.length);
+  const lists = cats.map((c) => `<div class="cs-block"><h5>${esc(c)}</h5><table class="cs-table cs-items"><tbody>${rest.filter((r) => r.category === c).map((r) => {
+    const extras = otherXs.map((x) => (r.extras?.[x]?.days[d] ? `<span class="cs-x">${esc(x)} ${r.extras[x].days[d]}</span>` : '')).join('');
+    return `<tr><th scope="row">${esc(r.label)}${extras ? ` ${extras}` : ''}</th><td><b>${r.days[d]}${r.unit === 'lb' ? ' lb' : ''}</b></td></tr>`;
+  }).join('')}</tbody></table></div>`).join('');
+  const orders = s.day_orders?.[d] || 0;
+  return `<section class="cs">
+    <header class="cs-head"><span class="cs-day">${esc(dLong(d))}</span><span class="cs-orders">${orders} order${orders === 1 ? '' : 's'}</span>${ct && ribKeys.length ? `<span class="cs-ctall">Crack &amp; tie: <b>${[...roasts.values()].reduce((n, x) => n + x.sizes.reduce((m, z) => m + z.ct, 0), 0)}</b></span>` : ''}</header>
+    <div class="cs-body">${ribTables ? `<div class="cs-col cs-col-rib">${ribTables}</div>` : ''}<div class="cs-col">${lists}</div></div>
+  </section>`;
 }
 
 $('#t-print').addEventListener('click', () => {
