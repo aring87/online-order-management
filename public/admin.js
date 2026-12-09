@@ -1100,8 +1100,8 @@ function renderTotals() {
   $('#t-daygrid').innerHTML = grid;
   $('#t-daygrid').classList.toggle('hidden', !grid);
   $('#t-stats').innerHTML = d.items.length ? `
-    <div class="stat"><div class="v">${d.totals.lb} lb</div><div class="l">By the pound</div></div>
-    <div class="stat"><div class="v">${d.totals.each}</div><div class="l">By the piece</div></div>
+    ${d.totals.lb ? `<div class="stat"><div class="v">${d.totals.lb} lb</div><div class="l">Sold by the pound</div></div>` : ''}
+    ${d.totals.each ? `<div class="stat"><div class="v">${d.totals.each}</div><div class="l">${d.totals.lb ? 'Pieces (sold each)' : 'Pieces'}</div></div>` : ''}
     <div class="stat"><div class="v">${d.totals.items}</div><div class="l">Different items</div></div>
     <div class="stat"><div class="v">${d.totals.orders}</div><div class="l">Orders</div></div>
     ${tPrefs.mode === 'sales' ? `<div class="stat"><div class="v">${money(d.totals.revenue_cents)}</div><div class="l">Sales (est.)</div></div>` : ''}` : '';
