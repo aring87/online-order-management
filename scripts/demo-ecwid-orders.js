@@ -43,7 +43,8 @@ const PRODUCTS = [
   ['NY Strip Steak', 21.99, [1, 2], ['1.25" thick', '']],
   ['Filet Mignon', 34.99, [0.5, 1, 2], ['2" thick', 'Center cut', '']],
   ['Beef Brisket', 8.99, [5, 8, 12], ['Whole packer', 'Flat only', 'Trimmed for smoking']],
-  ['Bone In Prime Rib Roast', 22.99, [4, 6, 8], ['Please trim excess fat. We will smoke this.', 'Cut from the small end please', '']],
+  // Prime rib is sold by the rib (price per rib), never by the pound.
+  ['Bone In Prime Rib Roast', 82.47, [], ['Please trim excess fat. We will smoke this.', 'Cut from the small end please', '']],
   ['Pork Chops (bone-in)', 6.99, [1, 2], ['1" thick', 'Thin cut', '']],
   ['Thick-Cut Bacon', 9.99, [1, 2], ['']],
   ['Italian Sausage', 7.49, [1, 2], ['Hot', 'Mild']],
@@ -107,6 +108,9 @@ function fakeEcwidOrder(number) {
     }
     // Questions like the website asks for some products.
     if (/Prime Rib/.test(pname)) {
+      const ribs = pick([2, 3, 3, 4, 4, 5, 6]);
+      price = money(perLb * ribs);
+      options.push({ name: 'Number of ribs', type: 'CHOICE', value: `${ribs} ribs` });
       options.push({ name: 'Would you like us to crack and tie your roast? We remove the bone and tie it back on. This gives the benefit of cooking it with the bone but makes carving at the end much easier.',
         type: 'RADIO', value: pick(['Yes', 'Yes', 'No thanks']) });
       options.push({ name: 'Dry-Aged Options', type: 'CHOICE', value: pick(['NO THANKS', 'NO THANKS', '21-day dry aged', '30-day dry aged']) });

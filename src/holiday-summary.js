@@ -42,7 +42,11 @@ function picksFor(m, r, opts) {
       else if (opts.some((o) => o.kind === 'yes' && words(o.label).includes(words(f.label).split(' ')[0]))) picks[f.key] = 'Yes';
       else picks[f.key] = texts.some((t) => words(t).includes(words(f.label).slice(0, 6))) ? 'Yes' : 'No';
     } else if (f.kind === 'count') {
-      const n = own ? parseFloat(own.value) : NaN;
+      // The phone menu's own "Ribs" choice, or the website's ("Number of ribs: 3", "3 ribs").
+      const word = words(f.label).split(' ')[0].replace(/s$/, '');
+      const web = own || opts.find((o) => words(o.label).includes(word) && /^\s*\d+/.test(String(o.value)))
+        || opts.find((o) => new RegExp(`^\\s*\\d+\\s*${word}s?\\b`, 'i').test(String(o.value)));
+      const n = web ? parseFloat(web.value) : NaN;
       if (Number.isFinite(n)) picks[f.key] = n;
     } else {
       const choices = (f.choices || []).map(choiceValue);
@@ -87,14 +91,23 @@ function buildRows(db, { from, to, show = 'all', source = '' }) {
     const base = { category: m.category };
     const [rule, fieldList = ''] = String(m.summary || '').split(':');
     const fields = fieldList.split(',').filter(Boolean).map((k) => (m.fields || []).find((f) => f.key === k)).filter(Boolean);
+    let size = null;   // this roast's size ("3-rib", "Whole", "14-16 lb"), to split the extras (crack & tie…) by size
 
     if (rule === 'sum' && fields[0]) {
       const f = fields[0];
+      // Roasts by size, for rib roasts: "Prime Rib Roast — 3-rib roasts: 5".
+      const bySize = (ribs) => {
+        if (!m.ribLb || !(ribs > 0)) return;
+        size = { text: `${ribs}-rib roasts`, sort: ribs };
+        add(`${m.key}:size:${ribs}`, { ...base, label: `${m.name} — ${ribs}-rib roasts`, sort: [index, 0, ribs] }, r.pickup_date, n, r.order_id);
+      };
       if (picks[f.key] != null) {
         add(`${m.key}:sum`, { ...base, label: `${m.name} (${f.label.toLowerCase()})`, sort: [index, 0] }, r.pickup_date, r.quantity * picks[f.key], r.order_id);
+        bySize(picks[f.key]);
       } else if (r.unit === 'lb') {
         // Website roasts are sold by the pound ("6 lb"), not by the rib.
         add(`${m.key}:lb`, { ...base, label: `${m.name} (website, lb)`, sort: [index, 1], unit: 'lb' }, r.pickup_date, r.quantity, r.order_id);
+
       } else {
         add(`${m.key}:n`, { ...base, label: `${m.name} (${f.label.toLowerCase()} not given)`, sort: [index, 2] }, r.pickup_date, n, r.order_id);
       }
@@ -112,6 +125,8 @@ function buildRows(db, { from, to, show = 'all', source = '' }) {
         sort.push(v ? choices.indexOf(v) : 99);
       }
       const label = `${m.name}${parts.length ? ` — ${parts.join(', ')}` : ''}`;
+      const sized = fields.filter((f) => f.kind !== 'yesno' && picks[f.key]);
+      if (sized.length) size = { text: sized.map((f) => `${picks[f.key]}${/\(lb\)/i.test(f.label) ? ' lb' : ''}`).join(', '), sort: sort.slice(1) };
       add(`${m.key}:${label}`, { ...base, label, sort }, r.pickup_date, n, r.order_id);
     } else {
       add(m.key, { ...base, label: m.name, sort: [index] }, r.pickup_date, n, r.order_id);
@@ -119,7 +134,12 @@ function buildRows(db, { from, to, show = 'all', source = '' }) {
     // Extras that change the prep: how many to crack & tie, spatchcock, season, stuff…
     for (const f of (m.fields || []).filter((x) => x.kind === 'yesno' && !fields.includes(x))) {
       if (picks[f.key] !== 'Yes') continue;
-      add(`${m.key}:yes:${f.key}`, { ...base, label: `${m.name} · ${f.label}`, sort: [index, 50] }, r.pickup_date, n, r.order_id);
+      add(`${m.key}:yes:${f.key}`, { ...base, label: `${m.name} · ${f.label}`, sort: [index, 50, f.key] }, r.pickup_date, n, r.order_id);
+      // …and by size: "Prime Rib Roast · Crack & tie — 3-rib roasts: 2"
+      if (size) {
+        add(`${m.key}:yes:${f.key}:${size.text}`, { ...base, label: `${m.name} · ${f.label} — ${size.text}`,
+          sort: [index, 50, f.key, ...[].concat(size.sort)] }, r.pickup_date, n, r.order_id);
+      }
     }
   }
 

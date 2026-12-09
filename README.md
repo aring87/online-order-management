@@ -66,7 +66,8 @@ Every order has an **order number** (#47). It's shown big on screen, on the prin
   - **Taken by:** your initials go on the order and the ticket (✎ SK). This computer remembers them.
   - **Missing a choice:** if a must-have choice is missing (how many ribs, the turkey size), the order isn't saved until it's picked.
 - **📋 Summary** (Prep list → **🎄 Holidays** tab): the holiday sheets' Summary tab, worked out by the program. Every holiday item by pickup day, phone and website orders counted together:
-  - **Prime Rib:** total **ribs** from phone orders, **lb** from website orders (sold by the pound there), and an **all ribs** line that counts website roasts at about 2.5 lb a rib. Plus how many to crack & tie. **Dry Aged Prime Rib** (pre-paid) has its own lines.
+  - **Prime Rib (sold by the rib):** total **ribs**, then **how many roasts of each size** (*1-rib roasts 10, 3-rib roasts 5…*), how many to **crack & tie** in all, and **crack & tie by size** (*Crack & tie — 3-rib roasts 2*). Website orders count their number of ribs the same way. **Dry Aged Prime Rib** (pre-paid) has its own lines. (If a roast ever comes in by the pound, it's listed separately in lb.)
+  - **Extras by size for every item:** anything with a size or choice gets its extras split the same way, e.g. *Whole Turkey · Spatchcock — 14-16 lb*.
   - **One line per choice:** Filet Roast Whole / Half, Wellington Whole / Half / Mini, Ham Spiral / Smoked / Fresh, Leg of Lamb Whole / Half, sides Small / Large, pies 6" / 9", quiche Ham & Cheese / Spinach & Mushroom.
   - **Turkeys:** by size, seasoned or not, plus how many to spatchcock.
   - **Everything else** (steaks, sausage…) is listed at the end, so nothing is missed.
