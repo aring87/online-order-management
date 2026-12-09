@@ -52,6 +52,7 @@
         <button data-view="board" class="active">Prep board <span class="count alert" id="count-online" title="New online orders"></span><span class="count" id="count-open" title="Open orders"></span></button>
         <button data-view="counter">🧾 Counter</button>
         <button data-view="slots">🕐 Pickup slots</button>
+        <button data-view="daycards">🗂 Order cards</button>
         <button data-view="totals">🔪 Prep list</button>
         <button data-view="customers">Customers</button>
       </nav>
@@ -166,7 +167,7 @@
       <!-- Pickup slots: how many orders in each half-hour slot -->
       <section id="view-slots" class="card hidden">
         <div class="section-head">
-          <h2>Pickup slots</h2>
+          <h2 id="sl-heading">Pickup slots</h2>
           <div class="filters day-nav">
             <button type="button" class="secondary" id="sl-prev" aria-label="Previous day">◀</button>
             <input type="date" id="sl-date" aria-label="Day">

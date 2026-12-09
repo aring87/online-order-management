@@ -159,9 +159,9 @@ $('#logout').addEventListener('click', async () => {
 
 // ================= Views & routing =================
 const VIEWS = ['board', 'counter', 'connections', 'customers', 'orders', 'slots', 'totals', 'new', 'import'];
-function show(view) {
+function show(view, tab = view) {
   for (const v of VIEWS) $(`#view-${v}`).classList.toggle('hidden', v !== view);
-  document.querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('active', b.dataset.view === view));
+  document.querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('active', b.dataset.view === tab));
 }
 document.querySelectorAll('.tabs button').forEach((b) => b.addEventListener('click', () => {
   location.hash = b.dataset.view === 'board' ? '' : b.dataset.view;
@@ -186,7 +186,14 @@ async function route({ quiet = false } = {}) {
       if (m) await loadCustomer(m[1], { quiet }); else clearCustomer();
     } else if (h === 'orders') { show('orders'); await loadOrders(); }
     else if (h === 'totals') { if (!quiet && !stayInSales) { if (tPrefs.tab === 'sales') setTab('day'); if (tPrefs.tab === 'day') cuttingDay(); }; stayInSales = false; show('totals'); await loadTotals(); }
-    else if (h === 'slots') { show('slots'); await loadSlots(); }
+    else if (h === 'slots' || h === 'daycards') {
+      // Same day picker; "Pickup slots" shows the slot overview, "Order cards" shows the day's prep-board cards by slot.
+      const cards = h === 'daycards';
+      show('slots', h);
+      $('#view-slots').classList.toggle('cards-mode', cards);
+      $('#sl-heading').textContent = cards ? 'Order cards' : 'Pickup slots';
+      await loadSlots();
+    }
     else if (h === 'counter') { show('counter'); await loadCounter(); }
     else if (h.startsWith('new')) { show('new'); if (!quiet) startNewOrder(new URLSearchParams(h.split('?')[1]).get('customer')); }
     else if (h === 'import') { show('import'); }
@@ -409,7 +416,7 @@ document.addEventListener('change', async (e) => {
     refreshCounts();
     refreshOrderDialog(o).catch(() => {});
     if (location.hash === '#orders') loadOrders().catch(() => {});
-    if (location.hash === '#slots') loadSlots().catch(() => {});
+    if (location.hash === '#slots' || location.hash === '#daycards') loadSlots().catch(() => {});
     if (location.hash === '' ) loadBoard().catch(() => {});
   } catch (err) { if (!(err instanceof AuthError)) alert(`Could not update: ${err.message}`); }
   finally { sel.disabled = false; }
@@ -686,7 +693,7 @@ $('#sl-date').addEventListener('change', () => loadSlots().catch(() => {}));
 
 // The same cards as the prep board (tick items, scale price, Start / Ready / Picked up), grouped by time slot.
 function renderSlotCards() {
-  if (!slotOrders.length) { $('#sl-cards').innerHTML = ''; return; }
+  if (!slotOrders.length) { $('#sl-cards').innerHTML = '<p class="muted">No orders for this day.</p>'; return; }
   const groups = new Map();
   for (const o of slotOrders) {
     const k = slotStart(o.pickup_time) || '';
@@ -695,7 +702,7 @@ function renderSlotCards() {
   }
   const keys = [...groups.keys()].sort((a, b) => (a || '99').localeCompare(b || '99'));
   const done = slotOrders.filter((o) => o.status === 'picked_up').length;
-  $('#sl-cards').innerHTML = `<h3 class="slc-title">Order cards <small class="muted">${slotOrders.length} order${slotOrders.length === 1 ? '' : 's'}${done ? ` · ${done} picked up` : ''}</small></h3>
+  $('#sl-cards').innerHTML = `<h3 class="slc-title">${slotOrders.length} order${slotOrders.length === 1 ? '' : 's'} <small class="muted">${done ? `${done} picked up` : ''}</small></h3>
     ${keys.map((k) => {
       const list = groups.get(k).sort((a, b) => (a.slot_number ?? 1e9) - (b.slot_number ?? 1e9));
       return `<section class="slc-slot"><div class="slot-divider">${esc(k ? slotLabel(k) : 'No pickup time')}${k && slotRange(k) ? ` · ${slotRange(k)}` : ''}
@@ -1967,7 +1974,7 @@ document.addEventListener('click', async (e) => {
     adv.disabled = true;
     try {
       const res = await api(`/api/admin/orders/${adv.dataset.advance}`, jsonOpts('PATCH', { status: adv.dataset.to }));
-      if (location.hash === '#slots') await loadSlots(); else await loadBoard();
+      if (location.hash === '#slots' || location.hash === '#daycards') await loadSlots(); else await loadBoard();
       refreshOrderDialog(res).catch(() => {});
       if (res.charge_error) alert(`Order ${pickupNo(res)}: ${res.charge_error}`);
       refreshCounts();

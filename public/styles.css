@@ -912,3 +912,8 @@ button.byday-chip:hover { background: #fbf3ef; }
 .slc-slot .slot-divider .muted { font-weight: 500; }
 .slc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; align-items: start; }
 .slc-grid .ticket { margin: 0; }
+
+/* Pickup slots tab = slot overview only; Order cards tab = the day's cards by slot only (same day picker). */
+#view-slots:not(.cards-mode) #sl-cards { display: none; }
+#view-slots.cards-mode #sl-stats, #view-slots.cards-mode #sl-grid, #view-slots.cards-mode #sl-notime { display: none; }
+#view-slots.cards-mode #sl-cards { margin-top: 8px; }
