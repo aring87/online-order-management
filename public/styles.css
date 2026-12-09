@@ -844,3 +844,5 @@ button.byday-chip:hover { background: #fbf3ef; }
 /* Holiday Summary: Crack & tie, Seasoned, Spatchcock in their own columns */
 .daygrid .dg-extra { text-align: right; background: #fff7ea; font-weight: 600; white-space: nowrap; }
 .daygrid th.dg-extra { color: #8a5a00; }
+.daygrid .dg-dx { font-size: .75rem; font-weight: 700; color: #8a5a00; white-space: nowrap; }
+.daygrid tr.dg-xtotal th, .daygrid tr.dg-xtotal td { background: #fdeccd; font-weight: 800; color: #6b4400; border-top: 2px solid #f0d9b5; }

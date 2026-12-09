@@ -1116,15 +1116,26 @@ function summaryHtml(s, print) {
   if (!s.groups.length) return '';
   const xs = s.extras || [];   // Crack & tie, Seasoned, Spatchcock… each in its own column
   const span = s.days.length + 2 + xs.length;
+  // That day's crack & tie (seasoned, spatchcock…) under the day's count: "12" / "C&T 7".
+  const short = (x) => (/crack/i.test(x) ? 'C&T' : x);
+  const dayExtras = (r, d) => xs.map((x) => (r.extras?.[x]?.days[d] ? `<div class="dg-dx">${esc(short(x))} ${r.extras[x].days[d]}</div>` : '')).join('');
   const num = (v, unit) => (v ? `${v}${unit === 'lb' ? ' lb' : ''}` : print ? '' : '<span class="muted">–</span>');
   const last = s.compare ? s.compare.from.slice(0, 4) : null;   // last year's same holiday, beside this year's
   const body = s.groups.map((g) => `<tr class="dg-cat"><th colspan="${span + (last ? 1 : 0)}">${esc(g.category)}</th></tr>${g.rows.map((r) => `<tr>
-      <th scope="row">${esc(r.label)}</th>${s.days.map((d) => `<td>${num(r.days[d], r.unit)}</td>`).join('')}
+      <th scope="row">${esc(r.label)}</th>${s.days.map((d) => `<td>${num(r.days[d], r.unit)}${dayExtras(r, d)}</td>`).join('')}
       <td class="dg-total"><b>${num(r.total, r.unit)}</b></td>${xs.map((x) => `<td class="dg-extra">${num(r.extras?.[x]?.total)}</td>`).join('')}${last ? `<td class="dg-last">${num(r.last, r.unit)}</td>` : ''}</tr>`).join('')}`).join('');
+  // Bottom rows: each extra's total per day, every item together ("Total crack & tie: Sat 3 · Sun 4 …").
+  const xTot = (x) => (s.item_extras || []).filter((e) => e.label.endsWith(`· ${x}`));
+  const foot = xs.length ? `<tfoot>${xs.map((x) => {
+    const per = s.days.map((d) => xTot(x).reduce((n, e) => n + (e.days[d] || 0), 0));
+    const all = xTot(x).reduce((n, e) => n + e.total, 0);
+    return `<tr class="dg-xtotal"><th scope="row">Total ${esc(x.toLowerCase())} (each day)</th>${per.map((n) => `<td>${num(n)}</td>`).join('')}
+      <td class="dg-total"></td>${xs.map((y) => `<td class="dg-extra">${y === x ? `<b>${num(all)}</b>` : ''}</td>`).join('')}${last ? '<td class="dg-last"></td>' : ''}</tr>`;
+  }).join('')}</tfoot>` : '';
   return `<section class="dg sumgrid"><h3 class="dg-title">📋 Summary <small class="muted">${s.orders} order${s.orders === 1 ? '' : 's'}${s.to >= todayISO() ? ' so far' : ''}${last ? ` · last year ${s.compare.orders} orders` : ''} · phone and website together</small>
 </h3>
     <div class="dg-wrap"><table class="daygrid"><thead><tr><th>Item</th>${s.days.map((d) => `<th class="dg-day">${esc(shortDay(d))}</th>`).join('')}<th class="dg-total">Total</th>${xs.map((x) => `<th class="dg-extra">${esc(x)}</th>`).join('')}${last ? `<th class="dg-last">Last year<small>${last}</small></th>` : ''}</tr></thead>
-    <tbody>${body}</tbody></table></div></section>`;
+    <tbody>${body}</tbody>${foot}</table></div></section>`;
 }
 
 $('#t-print').addEventListener('click', () => {
@@ -1181,9 +1192,12 @@ $('#t-csv').addEventListener('click', () => {
   if (tPrefs.group === 'summary' && summaryData) {
     const last = summaryData.compare ? [`Last year (${summaryData.compare.from.slice(0, 4)})`] : [];
     const xs = summaryData.extras || [];
-    lines.splice(0, 1, ['', 'Item', ...summaryData.days.map(shortDay), 'Total', ...xs, ...last]);
+    // Each extra per day too: "Sat, Dec 19 · Crack & tie"
+    const xDays = xs.flatMap((x) => summaryData.days.map((d) => [x, d]));
+    lines.splice(0, 1, ['', 'Item', ...summaryData.days.map(shortDay), 'Total', ...xs, ...xDays.map(([x, d]) => `${shortDay(d)} · ${x}`), ...last]);
     for (const g of summaryData.groups) {
-      for (const r of g.rows) lines.push([g.category, r.label, ...summaryData.days.map((d) => r.days[d] || 0), r.total, ...xs.map((x) => r.extras?.[x]?.total || 0), ...(last.length ? [r.last] : [])]);
+      for (const r of g.rows) lines.push([g.category, r.label, ...summaryData.days.map((d) => r.days[d] || 0), r.total, ...xs.map((x) => r.extras?.[x]?.total || 0),
+        ...xDays.map(([x, d]) => r.extras?.[x]?.days[d] || 0), ...(last.length ? [r.last] : [])]);
     }
   } else if (tPrefs.group === 'cut') {
     lines.splice(0, 1, ['Cut', 'Item', 'How many', 'Pounds', 'Pieces', 'Orders', 'Request']);
