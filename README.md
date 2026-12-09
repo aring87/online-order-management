@@ -34,7 +34,7 @@ Every order has an **order number** (#47). It's shown big on screen, on the prin
   - **🔪 Prep list tab (by pickup day):** everything due for pickup on a day, totalled so it can be cut and prepped.
     - **Which day it opens on:** the day being cut for, **Today** in the morning and **Tomorrow** from 1 PM.
     - **Day buttons:** Today, Tomorrow, Sat… each with its order count. They always cover the next 7 days and move on by themselves each day. **Next 7 days** and **📅 Pick dates** are at the end.
-    - **Example:** For example: *Ribeye Steak 26 lb — 1.25" thick 4 lb (2 orders), 1" thick 5 lb (1 order), no special cut 12.5 lb*. Click **1 order** to jump to that order on the customer's page (it's highlighted); **2 orders** or more opens a list of them (#number, name, day) to pick from. **🖨 Print** gives a checklist. The Prep list tab always opens as the prep list; the sales report (⋯ More → 💵 Sales report) keeps its own settings, so it can't leave the prep list showing the wrong thing. Items that haven't been ticked off as packed on the prep board are noted.
+    - **Example:** For example: *Ribeye Steak 26 lb — 1.25" thick 4 lb (2 orders), 1" thick 5 lb (1 order), no special cut 12.5 lb*. Click **1 order** to open that order in a pop-up right there; **2 orders** or more opens a list of them (#number, name, day) to pick from. **🖨 Print** gives a checklist. The Prep list tab always opens as the prep list; the sales report (⋯ More → 💵 Sales report) keeps its own settings, so it can't leave the prep list showing the wrong thing. Items that haven't been ticked off as packed on the prep board are noted.
   - **💵 Sales tab (by order date, also ⋯ More → Sales report):** totals for today, yesterday, the last 7 or 30 days, this month, last month, this year, all time or chosen dates, with pounds, pieces, number of orders and dollars per item.
   - **⚙ Filters** (one button, showing how many are on):
     - **Pickup time slot.**
@@ -140,10 +140,15 @@ Double-click **`start-windows.bat`** (Windows) or **`start-mac.command`** (Mac).
 - **Demos:** double-click `demo-ecwid-orders.command`, `demo-stripe-orders.command` or `demo-online-orders.command`. The first time, right-click → **Open**.
 - **Desktop icon and start-automatically:** the one-time installer (`install-windows.bat`) is Windows-only. On a Mac, drag `start-mac.command` to the Dock, or make an alias of it on the desktop.
 
+## One click to an order
+
+Click any order — a name on Pickup slots, **1 order** on the Prep list, a #number in a list — and it opens in a **pop-up** right where you are: items, payment, status, refund, print ticket. Close it (✕, Esc or click outside) and you're back where you were. **All their orders →** in the pop-up goes to the customer's page. Ctrl-click still opens the customer's page directly.
+
 ## Half-hour pickup slots
 
 Customers, and staff entering phone orders, pick a **half-hour pickup slot**, such as "10:30 AM – 11:00 AM", from a list within opening hours. Orders are then organized by slot:
 - **Prep board:** a heading for each day and slot between the tickets, e.g. *TOMORROW · 10:30 AM – 11:00 AM*.
+- **🕐 Pickup slots tab:** the slot overview for a day, and under it the same **order cards** as the prep board (tick items, scale prices, Start / Ready / Picked up), grouped by slot. Handy on slow days: one screen for the whole day.
 - **Orders → 📅 Pickup day:** each day split into slots, with the number of orders in each.
 - **📊 Item totals → Prep list:** choose a **time slot** to see what needs cutting for just those pickups.
 

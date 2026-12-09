@@ -288,6 +288,39 @@ function renderOrder(o) {
   </div>`;
 }
 
+// ---- One click to an order: it opens in a pop-up right where you are (any order link). ----
+let dialogOrderId = null;
+function renderOrderDialog(o) {
+  $('#od-name').textContent = o.customer_name || '';
+  $('#od-phone').innerHTML = o.customer_phone ? `<a href="tel:${esc(o.customer_phone)}">${esc(o.customer_phone)}</a>` : '';
+  $('#od-customer').href = `#customer/${o.customer_id}`;
+  $('#od-body').innerHTML = renderOrder(o);
+}
+async function openOrder(id) {
+  dialogOrderId = Number(id);
+  const o = await api(`/api/admin/orders/${id}`);
+  renderOrderDialog(o);
+  if (!$('#order-dialog').open) $('#order-dialog').showModal();
+}
+const closeOrder = () => { if ($('#order-dialog').open) $('#order-dialog').close(); dialogOrderId = null; };
+$('#od-close').addEventListener('click', closeOrder);
+$('#od-customer').addEventListener('click', closeOrder);
+$('#order-dialog').addEventListener('close', () => { dialogOrderId = null; });
+$('#order-dialog').addEventListener('click', (e) => { if (e.target === e.currentTarget) closeOrder(); });   // click outside
+document.addEventListener('click', (e) => {
+  const a = e.target.closest('[data-open-order], [data-focus-order]');
+  if (!a || e.ctrlKey || e.metaKey || e.shiftKey) return;   // Ctrl-click still opens the customer's page
+  e.preventDefault();
+  document.querySelectorAll('details.orders-pop[open]').forEach((d) => { d.open = false; });
+  openOrder(a.dataset.openOrder || a.dataset.focusOrder).catch((err) => { if (!(err instanceof AuthError)) alert(`Could not open the order: ${err.message}`); });
+});
+// Keep the pop-up current when the order changes (status, payment, weights, live updates).
+async function refreshOrderDialog(o) {
+  if (!dialogOrderId || !$('#order-dialog').open) return;
+  if (o && o.id === dialogOrderId) { renderOrderDialog(o); return; }
+  if (!o) renderOrderDialog(await api(`/api/admin/orders/${dialogOrderId}`));
+}
+
 let focusOrder = null;   // set when a "1 order" link is clicked; the customer page scrolls to it
 document.addEventListener('click', (e) => {
   const a = e.target.closest('[data-focus-order]');
@@ -374,7 +407,10 @@ document.addEventListener('change', async (e) => {
     const b = sel.closest('.order, tr, .ticket')?.querySelector('.badge');
     if (b) b.outerHTML = badge(o.status);
     refreshCounts();
+    refreshOrderDialog(o).catch(() => {});
     if (location.hash === '#orders') loadOrders().catch(() => {});
+    if (location.hash === '#slots') loadSlots().catch(() => {});
+    if (location.hash === '' ) loadBoard().catch(() => {});
   } catch (err) { if (!(err instanceof AuthError)) alert(`Could not update: ${err.message}`); }
   finally { sel.disabled = false; }
 });
@@ -384,6 +420,7 @@ document.addEventListener('click', async (e) => {
   if (!confirm(`Delete order #${btn.dataset.delete}? This can't be undone.`)) return;
   try {
     await api(`/api/admin/orders/${btn.dataset.delete}`, { method: 'DELETE' });
+    closeOrder();
     route({ quiet: true });
   } catch (err) { if (!(err instanceof AuthError)) alert(`Could not delete: ${err.message}`); }
 });
@@ -606,10 +643,14 @@ $('#print-list').addEventListener('click', () => {
 $('#sl-date').value = todayISO();
 const shiftDay = (iso, n) => new Date(Date.parse(iso + 'T12:00:00') + n * 864e5).toISOString().slice(0, 10);
 
+let slotOrders = [];   // this day's orders as prep-board cards, under the slot overview
 async function loadSlots() {
   const date = $('#sl-date').value || todayISO();
   loadSlotDays(date).catch(() => {});
-  const d = await api(`/api/admin/slots?date=${date}`);
+  const [d, cards] = await Promise.all([api(`/api/admin/slots?date=${date}`),
+    api(`/api/admin/orders/browse?show=all&from=${date}&to=${date}`).catch(() => [])]);
+  slotOrders = cards.filter((o) => o.status !== 'cancelled');
+  renderSlotCards();
   const t = todayISO();
   const rel = date === t ? 'Today · ' : date === shiftDay(t, 1) ? 'Tomorrow · ' : '';
   $('#sl-title').textContent = `${rel}${new Date(date + 'T00:00').toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })}`
@@ -628,20 +669,40 @@ async function loadSlots() {
       <div class="slot-head"><b>${clock(s.start)} – ${clock(s.end)}${s.numbers ? ` <span class="slot-range">#${s.numbers.first}–${s.numbers.last}</span>` : ''}</b>
         <span class="slot-count">${s.count}${s.max ? ` / ${s.max}` : ''}${s.full ? ' · FULL' : ''}</span></div>
       ${s.max ? `<div class="slot-bar"><span style="width:${pct}%"></span></div>` : ''}
-      ${s.orders.length ? `<ul class="slot-orders">${s.orders.map((o) => `<li><a href="#customer/${o.customer_id}">${num(o)} ${esc(o.customer_name)}</a>
+      ${s.orders.length ? `<ul class="slot-orders">${s.orders.map((o) => `<li><a href="#customer/${o.customer_id}" data-open-order="${o.id}">${num(o)} ${esc(o.customer_name)}</a>
         <span class="muted">${o.item_count} item${o.item_count === 1 ? '' : 's'}</span> ${badge(o.status)}${paid(o)}</li>`).join('')}</ul>`
         : '<p class="muted slot-free">No orders</p>'}
     </div>`;
   }).join('');
   $('#sl-notime').innerHTML = d.no_time.length ? `<section class="group"><header class="group-head"><div class="g-title">No pickup time set</div>
     <div class="g-sub">${d.no_time.length} order${d.no_time.length === 1 ? '' : 's'}</div></header>
-    <ul class="slot-orders" style="padding:10px 14px">${d.no_time.map((o) => `<li>${num(o)} ${esc(o.customer_name)} ${badge(o.status)}</li>`).join('')}</ul></section>` : '';
+    <ul class="slot-orders" style="padding:10px 14px">${d.no_time.map((o) => `<li><a href="#customer/${o.customer_id}" data-open-order="${o.id}">${num(o)} ${esc(o.customer_name)}</a> ${badge(o.status)}</li>`).join('')}</ul></section>` : '';
 }
 for (const [id, fn] of [['#sl-prev', () => shiftDay($('#sl-date').value || todayISO(), -1)], ['#sl-next', () => shiftDay($('#sl-date').value || todayISO(), 1)],
   ['#sl-today', () => todayISO()], ['#sl-tomorrow', () => shiftDay(todayISO(), 1)]]) {
   $(id).addEventListener('click', () => { $('#sl-date').value = fn(); loadSlots().catch(() => {}); });
 }
 $('#sl-date').addEventListener('change', () => loadSlots().catch(() => {}));
+
+// The same cards as the prep board (tick items, scale price, Start / Ready / Picked up), grouped by time slot.
+function renderSlotCards() {
+  if (!slotOrders.length) { $('#sl-cards').innerHTML = ''; return; }
+  const groups = new Map();
+  for (const o of slotOrders) {
+    const k = slotStart(o.pickup_time) || '';
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(o);
+  }
+  const keys = [...groups.keys()].sort((a, b) => (a || '99').localeCompare(b || '99'));
+  const done = slotOrders.filter((o) => o.status === 'picked_up').length;
+  $('#sl-cards').innerHTML = `<h3 class="slc-title">Order cards <small class="muted">${slotOrders.length} order${slotOrders.length === 1 ? '' : 's'}${done ? ` · ${done} picked up` : ''}</small></h3>
+    ${keys.map((k) => {
+      const list = groups.get(k).sort((a, b) => (a.slot_number ?? 1e9) - (b.slot_number ?? 1e9));
+      return `<section class="slc-slot"><div class="slot-divider">${esc(k ? slotLabel(k) : 'No pickup time')}${k && slotRange(k) ? ` · ${slotRange(k)}` : ''}
+        <span class="muted">· ${list.length} order${list.length === 1 ? '' : 's'}</span></div>
+        <div class="slc-grid">${list.map((o) => ticketCard(o)).join('')}</div></section>`;
+    }).join('')}`;
+}
 
 // Day buttons with order counts (today + the next 6 days), so busy days are easy to find.
 async function loadSlotDays(selected) {
@@ -1885,6 +1946,8 @@ document.addEventListener('change', async (e) => {
   box.closest('li, tr')?.classList.toggle('packed', box.checked);
   try {
     const o = await api(`/api/admin/items/${box.dataset.item}`, jsonOpts('PATCH', { packed: box.checked }));
+    const s = slotOrders.findIndex((x) => x.id === o.id);
+    if (s >= 0) { slotOrders[s] = o; renderSlotCards(); }
     const i = boardOrders.findIndex((x) => x.id === o.id);
     if (i >= 0) { boardOrders[i] = o; renderBoard(); }
     const j = browseOrders.findIndex((x) => x.id === o.id);
@@ -1898,13 +1961,14 @@ document.addEventListener('change', async (e) => {
 document.addEventListener('click', async (e) => {
   const adv = e.target.closest('[data-advance]');
   if (adv) {
-    const o = boardOrders.find((x) => String(x.id) === adv.dataset.advance);
+    const o = [...boardOrders, ...slotOrders].find((x) => String(x.id) === adv.dataset.advance);
     const unpacked = o ? o.items.filter((i) => !i.packed).length : 0;
     if (adv.dataset.to === 'ready' && unpacked && !confirm(`${unpacked} item(s) on order ${pickupNo(o || { id: adv.dataset.advance })} aren't ticked yet. Mark it ready anyway?`)) return;
     adv.disabled = true;
     try {
       const res = await api(`/api/admin/orders/${adv.dataset.advance}`, jsonOpts('PATCH', { status: adv.dataset.to }));
-      await loadBoard();
+      if (location.hash === '#slots') await loadSlots(); else await loadBoard();
+      refreshOrderDialog(res).catch(() => {});
       if (res.charge_error) alert(`Order ${pickupNo(res)}: ${res.charge_error}`);
       refreshCounts();
     } catch (err) { if (!(err instanceof AuthError)) alert(err.message); adv.disabled = false; }
@@ -2135,6 +2199,9 @@ $('#copy-link').addEventListener('click', async () => {
 
 // ================= Weighing =================
 function updateOrderEverywhere(o) {
+  refreshOrderDialog(o).catch(() => {});
+  const sl = slotOrders.findIndex((x) => x.id === o.id);
+  if (sl >= 0) { slotOrders[sl] = o; renderSlotCards(); }
   const k = counterOrders.findIndex((x) => x.id === o.id);
   if (k >= 0) { counterOrders[k] = o; renderCounter(); }
   const i = boardOrders.findIndex((x) => x.id === o.id);
@@ -2265,6 +2332,7 @@ function refreshVisible() {
   const h = location.hash.slice(1);
   if (busy || h.startsWith('new') || h === 'import') return;
   route({ quiet: true });
+  refreshOrderDialog(null).catch(() => {});
 }
 
 function startLive() {

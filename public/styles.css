@@ -893,3 +893,22 @@ button.byday-chip:hover { background: #fbf3ef; }
   .cs-rib .cs-table th, .cs-rib .cs-table td { padding: 7px 6px; }
   .cs-table thead th { font-size: .68rem; letter-spacing: 0; }
 }
+
+/* ---- Order pop-up: one click to any order ---- */
+.order-dialog { border: none; border-radius: 14px; padding: 0; width: min(860px, calc(100vw - 24px)); max-height: calc(100vh - 32px); box-shadow: 0 24px 70px rgba(0,0,0,.35); }
+.order-dialog::backdrop { background: rgba(30,20,15,.5); }
+.od-head { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 12px; padding: 12px 16px; background: #3b2a22; color: #fff; }
+.od-who { font-size: 1.15rem; font-weight: 800; flex: 1; min-width: 0; }
+.od-who a { color: #f3d9c4; font-weight: 600; font-size: .95rem; }
+.od-head #od-customer { color: #ffd166; white-space: nowrap; }
+.od-head #od-close { background: transparent; color: #fff; border-color: rgba(255,255,255,.4); }
+#od-body { padding: 14px 16px 18px; overflow: auto; }
+#od-body .order { margin: 0; border: 0; box-shadow: none; padding: 0; }
+/* ---- Pickup slots: the prep board's cards under the slot overview ---- */
+#sl-cards { margin-top: 22px; }
+.slc-title { font-size: 1.05rem; margin: 0 0 8px; text-transform: none; letter-spacing: normal; color: var(--text); }
+.slc-title small { font-weight: 500; font-size: .85rem; margin-left: 6px; }
+.slc-slot { margin-bottom: 14px; }
+.slc-slot .slot-divider .muted { font-weight: 500; }
+.slc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; align-items: start; }
+.slc-grid .ticket { margin: 0; }

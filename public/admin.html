@@ -180,6 +180,7 @@
         <div id="sl-stats" class="stats t-stats"></div>
         <div id="sl-grid" class="slot-grid"></div>
         <div id="sl-notime"></div>
+        <div id="sl-cards"></div>
       </section>
 
       <!-- Prep list (by pickup day), Holidays, and Sales (by order date): three tabs, each with only what it needs -->
@@ -360,6 +361,14 @@
       </div>
     </form>
   </dialog>
-<script src="/admin.js"></script>
+<dialog id="order-dialog" class="order-dialog" aria-labelledby="od-name">
+    <header class="od-head">
+      <div class="od-who"><span id="od-name"></span> <span id="od-phone" class="muted"></span></div>
+      <a id="od-customer" class="link small" href="#customers">All their orders →</a>
+      <button type="button" class="secondary small" id="od-close" aria-label="Close">✕</button>
+    </header>
+    <div id="od-body"></div>
+  </dialog>
+  <script src="/admin.js"></script>
 </body>
 </html>
