@@ -13,6 +13,7 @@ const { itemTotals } = require('./reports');
 const { listHolidays, saveHolidays, HolidayError } = require('./holidays');
 const { holidayMenu } = require('./holiday-menu');
 const { holidaySummary, holidayPickLists } = require('./holiday-summary');
+const { holidayStock, saveHolidayStock, StockError } = require('./holiday-stock');
 const { importHolidaySheets } = require('./holiday-sheets');
 const { setActualWeight, setActualPrice } = require('./weigh');
 const { slotsFor, slotCount, configure: configureSlots, assignSlotNumber, backfillSlotNumbers, pickupProblem, hoursOn, noticeProblem } = require('./slots');
@@ -433,6 +434,23 @@ function createApp(db, {
     }
     changed('holidays');
     res.json(holidaysWithCounts(req.query.source));
+  });
+  // Holiday stock: how many the shop has of each holiday item, and what's left after every order (website + phone).
+  const holidayByKey = (key) => listHolidays(db).find((h) => h.key === key);
+  app.get('/api/admin/holidays/:key/stock', (req, res) => {
+    const h = holidayByKey(req.params.key);
+    if (!h) return res.status(404).json({ error: 'Holiday not found' });
+    res.json(holidayStock(db, h));
+  });
+  app.put('/api/admin/holidays/:key/stock', (req, res) => {
+    const h = holidayByKey(req.params.key);
+    if (!h) return res.status(404).json({ error: 'Holiday not found' });
+    try { saveHolidayStock(db, h.key, req.body?.stock); } catch (err) {
+      if (err instanceof StockError) return res.status(400).json({ error: err.message });
+      throw err;
+    }
+    changed('holidays');
+    res.json(holidayStock(db, h));
   });
 
   // Totals per item and per cut, for the prep list (by pickup date) and sales (by order date).

@@ -203,6 +203,8 @@
         <!-- Holidays: which holiday and year, then all its days or one of them -->
         <div id="t-holidays" class="hol-pick hidden"></div>
         <div id="t-holdays" class="day-strip hidden"></div>
+        <!-- Holiday stock: how many we have of each item, and what's left after website + phone orders -->
+        <div id="t-stock" class="hidden"></div>
         <div class="toolbar">
           <select id="t-range" aria-label="Dates"></select>
           <span id="t-custom" class="t-custom hidden">
@@ -363,6 +365,19 @@
       <div class="hol-actions">
         <button type="button" class="secondary" id="hol-cancel">Cancel</button>
         <button type="submit" id="hol-save">Save</button>
+      </div>
+    </form>
+  </dialog>
+<dialog id="stock-dialog" class="hol-dialog stock-dialog" aria-labelledby="st-title">
+    <form method="dialog" id="stock-form">
+      <h3 id="st-title">📦 How many do you have?</h3>
+      <p class="muted">Type how many you have of anything that's limited this holiday. Every order for the holiday's pickup days —
+        website and phone — is taken off, so you see what's left. Leave a box empty for no limit.</p>
+      <div id="st-rows"></div>
+      <p id="st-error" class="error hidden"></p>
+      <div class="hol-actions">
+        <button type="button" class="secondary" id="st-cancel">Cancel</button>
+        <button type="submit" id="st-save">Save amounts</button>
       </div>
     </form>
   </dialog>

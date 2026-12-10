@@ -188,6 +188,17 @@ The program re-checks this when an order is placed. Staff can still book a close
 - **One day's hours:** `PICKUP_HOURS_SUN=10:00-15:00`, and the same for any other day (`PICKUP_HOURS_SAT=09:00-17:00`…).
 - **Notice for same-day online orders:** `PICKUP_LEAD_MINUTES=60`.
 
+## Holiday stock: how many you have
+
+For a holiday rush, when there's only so much of something (40 filet roasts, 250 ribs of prime rib, 12 turkeys of each size):
+
+1. **Set the amounts:** Prep list → 🎄 Holidays → pick the holiday → **📦 Set amounts**. Type how many you have of anything that's limited. Prime rib counts in ribs, and items with sizes (turkeys, filet, pies…) can also be set **by size**. Leave a box empty for no limit.
+2. **What's left:** the **Stock** panel shows each limited item: how many are ordered, how many are left, and a bar. **Almost gone** items turn yellow, **sold out** ones red, and **over by N** means more was taken than you have. It counts every order picked up during the holiday's days, website and phone together; cancelled orders don't count. It updates by itself as orders come in.
+3. **Taking a phone order:** on **New order**, the holiday items show what's left ("50 ribs left", "18-20 lb: 1 left", "sold out"). If an order asks for more than is left, it warns you before saving, and you can still take it.
+4. **The website doesn't stop by itself.** This program counts what the store sells, but it can't close an item on the store. When something is almost gone, set that product's stock quantity in the Ecwid store admin, or turn the product off there.
+
+The amounts are kept for each holiday separately, so Thanksgiving and Christmas each have their own.
+
 ## Importing the Excel spreadsheet
 
 1. Click **Import from Excel** and choose the file. Old `.xls` files must be re-saved as `.xlsx` first (File → Save As → Excel Workbook).

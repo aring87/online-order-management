@@ -833,6 +833,7 @@ function setTab(tab) {
   $('#t-days').classList.toggle('hidden', tab !== 'day');
   $('#t-holidays').classList.toggle('hidden', tab !== 'holiday');
   $('#t-holdays').classList.toggle('hidden', tab !== 'holiday');
+  $('#t-stock').classList.toggle('hidden', tab !== 'holiday');
   $('#t-range').classList.toggle('hidden', tab !== 'sales');
   $('#t-picklists').classList.toggle('hidden', tab !== 'holiday');
   document.querySelector('#t-group [data-group="summary"]').classList.toggle('hidden', tab !== 'holiday');
@@ -1090,7 +1091,7 @@ async function loadTotals() {
     // Like the holiday sheets' Summary: always phone and website orders together (the source filter doesn't apply).
     wantSummary ? api(`/api/admin/reports/holiday-summary?${summaryParams(p)}`).catch(() => null) : null,
     loadPrepDays(from, to).catch(() => {}), loadHolidays().catch(() => {})]);
-  await loadHolidayDays().catch(() => {});
+  await Promise.all([loadHolidayDays().catch(() => {}), loadStock().catch(() => {})]);
   if (seq !== totalsSeq) return;
   totalsData = items;
   summaryData = summary;
@@ -1220,6 +1221,92 @@ function renderTotals() {
     ${tPrefs.mode === 'sales' ? `<div class="stat"><div class="v">${money(d.totals.revenue_cents)}</div><div class="l">Sales (est.)</div></div>` : ''}` : '';
   $('#t-out').innerHTML = summary ? summaryHtml(summaryData, false) : tPrefs.group === 'cut' ? byCutHtml(d, false) : totalsHtml(d, false);
 }
+
+// ---- 📦 Holiday stock: "we have 250 ribs, 12 turkeys…" and what's left after every order (website + phone). ----
+let stockData = null;
+async function loadStock() {
+  const h = prepHoliday;
+  if (tPrefs.tab !== 'holiday' || !h) { stockData = null; $('#t-stock').innerHTML = ''; return; }
+  stockData = await api(`/api/admin/holidays/${encodeURIComponent(h.key)}/stock`);
+  renderStock();
+}
+const stockUnit = (it, n) => (it.unit === 'each' ? '' : it.unit === 'lb' ? ' lb' : ` ${n === 1 ? it.unit.replace(/s$/, '') : it.unit}`);
+const fmtN = (n) => (Math.round(n * 10) / 10).toLocaleString();
+// Sold out / almost gone / plenty: left ≤ 0, or at most a tenth (and at least 2) left.
+const stockState = (r) => (r.left <= 0 ? 'out' : r.left <= Math.max(2, r.have * 0.1) ? 'low' : 'ok');
+function stockLines() {
+  if (!stockData) return [];
+  const out = [];
+  for (const it of stockData.items) {
+    if (it.have != null) out.push({ ...it, title: it.name, it });
+    for (const c of it.choices) if (c.have != null) out.push({ ...c, title: `${it.name} — ${c.label}`, it });
+  }
+  return out;
+}
+function renderStock() {
+  const el = $('#t-stock');
+  if (!stockData) { el.innerHTML = ''; return; }
+  const lines = stockLines();
+  const past = stockData.holiday.to < todayISO();
+  if (!lines.length) {
+    el.innerHTML = `<div class="stock-empty"><span>📦 <b>Only have so many of something?</b> Type how many you have (ribs, turkeys by size, pies…)
+      and see what's left as website and phone orders come in.</span><button type="button" class="secondary small" data-stock-edit>Set amounts</button></div>`;
+    return;
+  }
+  const rank = { out: 0, low: 1, ok: 2 };
+  lines.sort((a, b) => rank[stockState(a)] - rank[stockState(b)] || (a.left / (a.have || 1)) - (b.left / (b.have || 1)));
+  const outN = lines.filter((l) => stockState(l) === 'out').length;
+  const lowN = lines.filter((l) => stockState(l) === 'low').length;
+  el.innerHTML = `<section class="stock">
+    <header class="stock-head"><div><b>📦 Stock — what's left</b> <span class="muted">${esc(stockData.holiday.name)} · every order, website + phone${past ? '' : ' · updates as orders come in'}</span></div>
+      <div class="stock-sum">${outN ? `<span class="st-pill out">${outN} sold out</span>` : ''}${lowN ? `<span class="st-pill low">${lowN} almost gone</span>` : ''}
+      <button type="button" class="secondary small" data-stock-edit>✎ Set amounts</button></div></header>
+    <div class="stock-grid">${lines.map((l) => {
+      const st = stockState(l);
+      const pct = l.have > 0 ? Math.min(100, (l.ordered / l.have) * 100) : 100;
+      const leftTxt = l.left < 0 ? `Over by ${fmtN(-l.left)}` : st === 'out' ? 'Sold out' : `${fmtN(l.left)}${stockUnit(l.it, l.left)} left`;
+      return `<div class="st-card ${st}">
+        <div class="st-top"><span class="st-name">${esc(l.title)}</span><span class="st-left">${esc(leftTxt)}</span></div>
+        <div class="st-bar"><span style="width:${pct}%"></span></div>
+        <div class="st-meta"><b>${fmtN(l.ordered)}</b> of ${fmtN(l.have)}${esc(stockUnit(l.it, l.have))} ordered
+          <span class="muted">${[l.online ? `website ${fmtN(l.online)}` : '', l.phone ? `phone ${fmtN(l.phone)}` : ''].filter(Boolean).map(t => ` · ${t}`).join('')}</span></div>
+      </div>`;
+    }).join('')}</div>
+  </section>`;
+}
+$('#t-stock').addEventListener('click', (e) => { if (e.target.closest('[data-stock-edit]')) openStockEditor(); });
+
+function openStockEditor() {
+  if (!stockData) return;
+  const d = stockData;
+  $('#st-title').textContent = `📦 How many do you have? — ${d.holiday.name}`;
+  const input = (key, have, label) => `<input type="number" min="0" step="any" inputmode="decimal" class="st-in" data-stock-key="${esc(key)}" value="${have ?? ''}" placeholder="no limit" aria-label="${esc(label)}: how many you have">`;
+  const cats = [...new Set(d.items.map((i) => i.category))];
+  $('#st-rows').innerHTML = cats.map((cat) => `<div class="st-cat">${esc(cat)}</div>${d.items.filter((i) => i.category === cat).map((it) => {
+    const unit = it.unit === 'each' ? '' : it.unit;
+    const subs = it.choices.length ? `<details class="st-subs" ${it.choices.some((c) => c.have != null) ? 'open' : ''}>
+        <summary>By ${esc((it.split || 'choice').replace(/\s*\(.*\)/, '').toLowerCase())}</summary>
+        ${it.choices.map((c) => `<div class="st-row st-sub"><span class="st-label">${esc(c.label)}</span>${input(c.key, c.have, `${it.name} ${c.label}`)}
+          <span class="st-ord">${c.ordered ? `${fmtN(c.ordered)} ordered` : '<span class="muted">none yet</span>'}</span></div>`).join('')}</details>` : '';
+    return `<div class="st-item"><div class="st-row"><span class="st-label"><b>${esc(it.name)}</b>${unit ? ` <span class="muted">(${esc(unit)})</span>` : ''}</span>
+      ${input(it.key, it.have, it.name)}<span class="st-ord">${it.ordered ? `${fmtN(it.ordered)}${esc(stockUnit(it, it.ordered))} ordered` : '<span class="muted">none yet</span>'}</span></div>${subs}</div>`;
+  }).join('')}`).join('');
+  showError($('#st-error'), '');
+  $('#stock-dialog').showModal();
+}
+$('#st-cancel').addEventListener('click', () => $('#stock-dialog').close());
+$('#stock-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const stock = {};
+  document.querySelectorAll('#st-rows [data-stock-key]').forEach((i) => { if (i.value.trim() !== '') stock[i.dataset.stockKey] = Number(i.value); });
+  $('#st-save').disabled = true;
+  try {
+    stockData = await api(`/api/admin/holidays/${encodeURIComponent(stockData.holiday.key)}/stock`, jsonOpts('PUT', { stock }));
+    $('#stock-dialog').close();
+    renderStock();
+  } catch (err) { if (!(err instanceof AuthError)) showError($('#st-error'), err.message); }
+  finally { $('#st-save').disabled = false; }
+});
 
 // 📋 Summary: like the Summary tab on the holiday sheets. Every holiday item by pickup day (Prime Rib in
 // ribs, Filet Roast Whole / Half, turkeys by size and seasoned…), phone and website orders together.
@@ -1550,6 +1637,39 @@ function heItems() {
     ],
   }));
 }
+let heStock = null;   // the coming holiday's stock: what's left of each item (website + phone orders so far)
+const heStockRow = (key) => {
+  if (!heStock) return null;
+  for (const it of heStock.items) { if (it.key === key) return { ...it, it }; for (const c of it.choices) if (c.key === key) return { ...c, it }; }
+  return null;
+};
+const heLeftTag = (key) => {
+  const r = heStockRow(key);
+  if (!r || r.have == null) return '';
+  return r.left <= 0 ? ' <small class="he-left out">sold out</small>' : ` <small class="he-left ${r.left <= Math.max(2, r.have * 0.1) ? 'low' : ''}">${fmtN(r.left)}${esc(stockUnit(r.it, r.left))} left</small>`;
+};
+// How much of the stock this order would take: ribs (roasts × ribs) or pieces, for the item and its size.
+function heNeeds() {
+  const need = new Map();
+  const add = (k, n) => need.set(k, (need.get(k) || 0) + n);
+  for (const l of heLines) {
+    const it = heStock?.items.find((x) => x.key === l.m.key);
+    if (!it) continue;
+    if (it.sum_key) { const v = Number(l.picks[it.sum_key]); if (v > 0) add(it.key, v * l.qty); continue; }
+    add(it.key, l.qty);
+    if (it.split_key && l.picks[it.split_key]) add(`${it.key}|${l.picks[it.split_key]}`, l.qty);
+  }
+  return need;
+}
+async function loadHeStock(key) {
+  heStock = await api(`/api/admin/holidays/${encodeURIComponent(key)}/stock`).catch(() => null);
+  document.querySelectorAll('[data-he-add]').forEach((b) => {
+    const r = heStockRow(b.dataset.heAdd);
+    b.classList.toggle('sold-out', Boolean(r && r.have != null && r.left <= 0));
+    b.innerHTML = `${esc(holidayMenuData.find((m) => m.key === b.dataset.heAdd)?.name || '')}${heLeftTag(b.dataset.heAdd)}`;
+  });
+  if (heLines.length) renderHeLines();
+}
 async function setupHoliday() {
   if (!holidayMenuData) holidayMenuData = await api('/api/admin/holiday-menu');
   const hols = await api('/api/admin/holidays');
@@ -1567,6 +1687,8 @@ async function setupHoliday() {
   $('#he-menu').innerHTML = cats.map((c) => `<div class="he-cat"><span class="he-cat-name">${esc(c)}</span>${
     holidayMenuData.filter((m) => m.category === c).map((m) => `<button type="button" class="he-item" data-he-add="${m.key}">${esc(m.name)}</button>`).join('')}</div>`).join('');
   markHeDay();
+  heStock = null;
+  loadHeStock(h.key).catch(() => {});
 }
 const markHeDay = () => document.querySelectorAll('[data-he-day]').forEach((b) => b.classList.toggle('on', b.dataset.heDay === $('#n-pickup').value));
 function heLineHtml(l) {
@@ -1580,7 +1702,7 @@ function heLineHtml(l) {
     ${(l.m.fields || []).map((f) => {
       const other = f.kind === 'count' && l.picks[f.key] && !f.choices.some((c) => c.v === l.picks[f.key]) ? l.picks[f.key] : '';
       return `<div class="he-field ${l.tried && f.required && !l.picks[f.key] ? 'missing' : ''}"><span class="he-flabel">${esc(f.label)}</span>${
-        (f.kind === 'yesno' ? YESNO : f.choices).map((c) => `<button type="button" class="he-chip ${l.picks[f.key] === c.v ? 'on' : ''}" data-he-field="${f.key}" data-he-val="${esc(c.v)}">${esc(c.v)}</button>`).join('')}${
+        (f.kind === 'yesno' ? YESNO : f.choices).map((c) => `<button type="button" class="he-chip ${l.picks[f.key] === c.v ? 'on' : ''}" data-he-field="${f.key}" data-he-val="${esc(c.v)}">${esc(c.v)}${f.kind === 'choice' ? heLeftTag(`${l.m.key}|${c.v}`) : ''}</button>`).join('')}${
         f.kind === 'count' ? `<input type="number" class="he-other" min="1" step="1" data-he-other="${f.key}" placeholder="other" value="${esc(other)}" aria-label="${esc(f.label)}: another number">` : ''}</div>`;
     }).join('')}
     <input class="he-note" data-he-note placeholder="Note for this item (optional)" value="${esc(l.note)}" aria-label="Note for ${esc(l.m.name)}">
@@ -1645,6 +1767,9 @@ $('#new-form').addEventListener('submit', async (e) => {
   }
   const items = [...heItems(), ...newOrderItems().filter((it) => it.name).map(({ tr, ...it }) => it)];
   if (!items.length) return showError($('#new-error'), 'Add at least one item.');
+  // Holiday stock: say so before taking more than is left.
+  const short = [...heNeeds()].map(([k, n]) => ({ r: heStockRow(k), n })).filter(({ r, n }) => r && r.have != null && n > r.left);
+  if (short.length && !confirm(`Not enough left:\n${short.map(({ r, n }) => `• ${r.it.name}${r.key.includes('|') ? ` — ${r.label}` : ''}: ${r.left <= 0 ? 'sold out' : `only ${fmtN(r.left)}${stockUnit(r.it, r.left)} left`} (this order: ${fmtN(n)})`).join('\n')}\n\nTake the order anyway?`)) return;
   const by = $('#n-by').value.trim().toUpperCase();
   try { localStorage.setItem('taken-by', by); } catch { /* ignore */ }
   if (nClosed && !confirm(`The shop is normally closed on ${nClosed}s. Book this pickup anyway?`)) return;
