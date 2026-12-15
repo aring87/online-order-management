@@ -1608,3 +1608,93 @@ input:user-invalid:focus, select:user-invalid:focus, textarea:user-invalid:focus
   .pl .browse.by-day table.gtable, .pl .browse.by-order table.gtable { table-layout: auto; }
   .pl .browse.by-day .gtable td.w-cust, .pl .browse.by-order .gtable td.w-cust { width: 130px; }
 }
+
+/* ================= Polish pass 4 ================= */
+/* ---- Message boxes (the program's own, instead of the browser's) ---- */
+.ui-box {
+  width: min(440px, calc(100vw - 32px)); padding: 0; border: 0; border-radius: 18px;
+  background: #fff; color: var(--text); box-shadow: var(--shadow-lg);
+}
+.ui-box[open] { display: flex; gap: 14px; padding: 22px 22px 18px; animation: dlg-in .16s ease-out; }
+.ui-box::backdrop { background: rgba(28, 20, 16, .45); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); }
+.ub-ic { flex: 0 0 auto; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--surface-3); color: var(--ink-2); }
+.ub-ic svg.i { width: 22px; height: 22px; margin: 0; }
+.tone-warn .ub-ic { background: var(--warn-tint); color: #9a6200; }
+.tone-danger .ub-ic { background: #fde4e2; color: var(--accent); }
+.tone-money .ub-ic { background: var(--ok-tint); color: var(--ok); }
+.tone-info .ub-ic, .tone-question .ub-ic { background: var(--info-tint); color: var(--info); }
+.ub-main { flex: 1; min-width: 0; }
+.ub-main h3 { margin: 2px 0 6px; font-size: 1.05rem; font-weight: 750; letter-spacing: -.01em; color: var(--text); text-transform: none; }
+.ub-text { color: var(--ink-2); font-size: .95rem; line-height: 1.5; }
+.ub-text p { margin: 0 0 8px; }
+.ub-text ul { margin: 2px 0 8px; padding-left: 18px; }
+.ub-text li { margin: 2px 0; }
+.ub-copy { display: flex; gap: 8px; margin: 10px 0 4px; }
+.ub-copy input { flex: 1; min-width: 0; font-size: .85rem; background: var(--surface-2); }
+.ub-btns { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.ub-btns button { min-width: 96px; }
+button.btn-danger { background-color: var(--accent); }
+@media (max-width: 480px) {
+  .ui-box[open] { flex-direction: column; gap: 10px; }
+  .ub-btns { flex-direction: column-reverse; }
+  .ub-btns button { width: 100%; }
+}
+
+/* ---- A note after an action, with Undo ---- */
+.snack {
+  position: fixed; left: 50%; bottom: calc(22px + env(safe-area-inset-bottom)); z-index: 70;
+  transform: translate(-50%, 16px); opacity: 0; pointer-events: none;
+  display: flex; align-items: center; gap: 6px; max-width: calc(100vw - 32px);
+  padding: 8px 8px 8px 16px; border-radius: 14px; background: var(--espresso); color: #fff;
+  box-shadow: var(--shadow-lg); font-size: .93rem; transition: opacity .18s, transform .18s;
+}
+.snack.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+.snack .sn-text { padding-right: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.snack .sn-text svg.i { color: #7fd39a; }
+.snack button { background: none; border: 0; box-shadow: none; color: #fff; padding: 6px 10px; border-radius: 9px; }
+.snack button:hover { background: rgba(255, 255, 255, .12); }
+.snack .sn-undo { color: #ffd166; font-weight: 750; }
+.snack .sn-x { padding: 6px; opacity: .7; }
+@media (max-width: 700px) { .snack { bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 12px); } }
+@media (prefers-reduced-motion: reduce) { .snack { transition: none; } }
+
+/* ---- A button that's working on it ---- */
+button.busy { position: relative; color: transparent !important; pointer-events: none; }
+button.busy::after {
+  content: ""; position: absolute; inset: 0; margin: auto; width: 16px; height: 16px; border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, .5); border-top-color: #fff; animation: spin .7s linear infinite;
+}
+button.secondary.busy::after { border-color: rgba(39, 29, 24, .2); border-top-color: var(--text); }
+@keyframes spin { to { transform: rotate(360deg); } }
+/* ---- Waiting on the computer: a thin bar along the top ---- */
+#busy-bar { position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 100; pointer-events: none; opacity: 0; transition: opacity .2s;
+  background: linear-gradient(90deg, transparent, var(--accent) 30%, #e0a020 60%, transparent) 0 0 / 40% 100% no-repeat; }
+#busy-bar.on { opacity: 1; animation: busy-slide 1.1s ease-in-out infinite; }
+@keyframes busy-slide { from { background-position: -40% 0; } to { background-position: 140% 0; } }
+@media (prefers-reduced-motion: reduce) { #busy-bar.on { animation: none; background-size: 100% 100%; } }
+@media print { #busy-bar, .snack, .ui-box { display: none !important; } }
+.ui-box { width: min(480px, calc(100vw - 32px)); }
+@media (min-width: 481px) { .ub-btns { flex-wrap: nowrap; } .ub-btns button { white-space: nowrap; } }
+/* ---- Log in ---- */
+.login { max-width: 400px; margin: 9vh auto 40px; padding: 32px 30px 28px; border-radius: 20px; box-shadow: var(--shadow-md); }
+.login-head { text-align: center; margin-bottom: 22px; }
+.login-head .brand-mark { width: 54px; height: 54px; border-radius: 16px; margin: 0 auto 14px; }
+.login-head .brand-mark svg { width: 38px; height: 38px; }
+.login-head h2 { margin: 0 0 4px; font-size: 1.3rem; }
+.login-head p { margin: 0; }
+.login button[type=submit] { padding: 11px 16px; font-size: 1rem; margin-top: 4px; }
+/* Empty states inside cards and lists */
+#customer-placeholder .empty-state { margin: 0; border: 0; background: none; padding: 40px 20px; }
+.empty-state a { font-weight: 650; }
+.file-drop { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.file-drop .fd-ic { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 14px; background: #fff; box-shadow: var(--shadow-xs); color: var(--muted); }
+.file-drop .fd-ic svg.i { width: 22px; height: 22px; margin: 0; }
+/* Prep list on a phone: Filters, Print and Excel share one even row. */
+@media (max-width: 700px) {
+  #view-totals .toolbar > .secondary, #view-totals .toolbar > .t-filters { flex: 1 1 0; min-width: 0; }
+  #view-totals .toolbar > .t-filters > summary { width: 100%; }
+  #view-totals .toolbar > .secondary { white-space: nowrap; }
+}
+.customer-list .cl-none { display: grid; gap: 4px; padding: 18px 8px; text-align: center; font-size: .9rem; }
+.customer-list .cl-none .muted { font-size: .84rem; }
+.file-drop:hover, .file-drop.over { border-color: var(--focus); background: #fff; }

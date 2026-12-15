@@ -45,10 +45,70 @@ const ICON = {
   save: svgI('<path d="M5 3.5h11l3.5 3.5v13.5h-15z"/><path d="M8 3.5v5h7v-5M8 20.5v-6h8v6"/>'),
   play: svgI('<path fill="currentColor" d="M8 5.8v12.4l9.8-6.2z"/>'),
   check: svgI('<path d="m5 12.5 4.5 4.5L19 7.5"/>'),
+  help: svgI('<circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 0 1 4.85.85c0 1.7-2.45 2.05-2.45 3.6M12 17.2v.01"/>'),
+  info: svgI('<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.8v.01"/>'),
+  trash: svgI('<path d="M4 7h16M9.5 7V4.5h5V7M6 7l1 13h10l1-13M10 11v5.5M14 11v5.5"/>'),
   cards: svgI('<rect x="3" y="8" width="13" height="12" rx="2"/><path d="M7 5h11a3 3 0 0 1 3 3v9"/>'),
 };
 // Static buttons and menu items in the page: <button data-ic="print">Print</button> gets its icon here.
 document.querySelectorAll('[data-ic]').forEach((el) => el.insertAdjacentHTML('afterbegin', ICON[el.dataset.ic] || ''));
+
+// ---- Message boxes in the program's own style (instead of the browser's grey "127.0.0.1 says…" pop-ups) ----
+//   await uiConfirm('text', { title, ok: 'Delete order', cancel: 'Keep it', tone: 'danger' }) → true / false
+//   uiAlert('text', { title })   ·   uiCopy('text', link) shows the link with a Copy button
+// Lines starting with "•" become a list; a blank line starts a new paragraph.
+const UI_TONE = { question: 'help', warn: 'warn', danger: 'trash', money: 'cash', info: 'info' };
+function uiBox({ title = '', text = '', tone = 'info', ok = 'OK', cancel = null, value = null }) {
+  return new Promise((resolve) => {
+    const blocks = String(text).trim().split(/\n\s*\n/).map((para) => {
+      const lines = para.split('\n');
+      const items = lines.filter((l) => l.trim().startsWith('•'));
+      const rest = lines.filter((l) => !l.trim().startsWith('•'));
+      return (rest.length ? `<p>${rest.map(esc).join('<br>')}</p>` : '')
+        + (items.length ? `<ul>${items.map((l) => `<li>${esc(l.trim().replace(/^•\s*/, ''))}</li>`).join('')}</ul>` : '');
+    }).join('');
+    const d = document.createElement('dialog');
+    d.className = `ui-box tone-${tone}`;
+    d.innerHTML = `<div class="ub-ic">${ICON[UI_TONE[tone]] || ICON.info}</div>
+      <div class="ub-main">${title ? `<h3>${esc(title)}</h3>` : ''}<div class="ub-text">${blocks}</div>
+        ${value != null ? `<div class="ub-copy"><input readonly value="${esc(value)}" aria-label="Link"><button type="button" class="secondary small" data-ub-copy>${ICON.copy}Copy</button></div>` : ''}
+        <div class="ub-btns">${cancel ? `<button type="button" class="secondary" data-ub="0">${esc(cancel)}</button>` : ''}<button type="button" class="${tone === 'danger' ? 'btn-danger' : ''}" data-ub="1">${esc(ok)}</button></div>
+      </div>`;
+    document.body.append(d);
+    const done = (v) => { if (d.open) d.close(); d.remove(); resolve(v); };
+    d.addEventListener('click', async (e) => {
+      const b = e.target.closest('[data-ub]');
+      if (b) return done(b.dataset.ub === '1');
+      const c = e.target.closest('[data-ub-copy]');
+      if (c) {
+        const input = d.querySelector('.ub-copy input');
+        try { await navigator.clipboard.writeText(input.value); c.innerHTML = `${ICON.check}Copied`; }
+        catch { input.select(); }
+      }
+    });
+    d.addEventListener('cancel', (e) => { e.preventDefault(); done(false); });   // Esc = Cancel
+    d.showModal();
+    (d.querySelector(tone === 'danger' && cancel ? '[data-ub="0"]' : '[data-ub="1"]')).focus();   // a delete starts on the safe button
+    d.querySelector('.ub-copy input')?.select();
+  });
+}
+const uiAlert = (text, o = {}) => uiBox({ tone: 'warn', ...o, text });
+const uiConfirm = (text, o = {}) => uiBox({ tone: 'question', cancel: 'Cancel', ...o, text });
+const uiCopy = (text, value, o = {}) => uiBox({ tone: 'info', ok: 'Done', ...o, text, value });
+
+// A short note at the bottom of the screen after an action, with Undo when it can be undone.
+let snackTimer;
+function snack(html, { undo = null, ms = 6000 } = {}) {
+  let el = document.getElementById('snack');
+  if (!el) { el = document.createElement('div'); el.id = 'snack'; el.className = 'snack'; el.setAttribute('role', 'status'); document.body.append(el); }
+  el.innerHTML = `<span class="sn-text">${html}</span>${undo ? '<button type="button" class="sn-undo">Undo</button>' : ''}<button type="button" class="sn-x" aria-label="Close">${ICON.x}</button>`;
+  el.classList.add('show');
+  const hide = () => el.classList.remove('show');
+  el.querySelector('.sn-x').onclick = hide;
+  if (undo) el.querySelector('.sn-undo').onclick = () => { hide(); undo(); };
+  clearTimeout(snackTimer);
+  snackTimer = setTimeout(hide, ms);
+}
 const STATUSES = { new: 'New', preparing: 'Preparing', ready: 'Ready', picked_up: 'Picked up / Delivered', cancelled: 'Cancelled' };
 const when = (s) => s ? new Date(s.replace(' ', 'T') + 'Z').toLocaleDateString([], { dateStyle: 'medium' }) : '—';
 const day = (s) => s ? new Date(s + 'T00:00').toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) : '';
@@ -164,8 +224,20 @@ function due(o) {
 
 class AuthError extends Error {}
 
+// A thin bar along the top while the program is waiting on the computer (only if it takes a moment).
+let busyCount = 0, busyTimer;
+function busy(on) {
+  busyCount = Math.max(0, busyCount + (on ? 1 : -1));
+  let bar = document.getElementById('busy-bar');
+  if (!bar) { bar = document.createElement('div'); bar.id = 'busy-bar'; document.body.append(bar); }
+  clearTimeout(busyTimer);
+  if (busyCount) busyTimer = setTimeout(() => bar.classList.add('on'), 250);
+  else bar.classList.remove('on');
+}
 async function api(url, opts = {}) {
-  const res = await fetch(url, { credentials: 'same-origin', ...opts });
+  busy(true);
+  let res;
+  try { res = await fetch(url, { credentials: 'same-origin', ...opts }); } finally { busy(false); }
   if (res.status === 401) { showLogin(); throw new AuthError('Please log in'); }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || res.statusText);
@@ -289,7 +361,7 @@ async function loadCustomers() {
       <span class="c-name">${esc(c.name)}${c.open_orders ? ` <span class="badge new">${c.open_orders} open</span>` : ''}</span>
       <span class="c-meta">${esc(c.phone || c.email || '')}</span>
       <span class="c-meta">${c.order_count} order${c.order_count === 1 ? '' : 's'} · last ${when(c.last_order_at)}</span>
-    </a></li>`).join('');
+    </a></li>`).join('') || (q ? `<li class="cl-none"><b>No customer matches "${esc(q)}"</b><span class="muted">Try part of the name, the phone number or an item they ordered.</span></li>` : '');
 }
 $('#search').addEventListener('input', () => {
   clearTimeout(searchTimer);
@@ -370,7 +442,7 @@ document.addEventListener('click', (e) => {
   if (!a || e.ctrlKey || e.metaKey || e.shiftKey) return;   // Ctrl-click still opens the customer's page
   e.preventDefault();
   document.querySelectorAll('details.orders-pop[open]').forEach((d) => { d.open = false; });
-  openOrder(a.dataset.openOrder || a.dataset.focusOrder).catch((err) => { if (!(err instanceof AuthError)) alert(`Could not open the order: ${err.message}`); });
+  openOrder(a.dataset.openOrder || a.dataset.focusOrder).catch((err) => { if (!(err instanceof AuthError)) uiAlert(`Could not open the order: ${err.message}`); });
 });
 // Keep the pop-up current when the order changes (status, payment, weights, live updates).
 async function refreshOrderDialog(o) {
@@ -469,18 +541,18 @@ document.addEventListener('change', async (e) => {
     if (location.hash === '#orders') loadOrders().catch(() => {});
     if (location.hash === '#slots' || location.hash === '#daycards') loadSlots().catch(() => {});
     if (location.hash === '' ) loadBoard().catch(() => {});
-  } catch (err) { if (!(err instanceof AuthError)) alert(`Could not update: ${err.message}`); }
+  } catch (err) { if (!(err instanceof AuthError)) uiAlert(`Could not update: ${err.message}`); }
   finally { sel.disabled = false; }
 });
 document.addEventListener('click', async (e) => {
   const btn = e.target.closest('[data-delete]');
   if (!btn) return;
-  if (!confirm(`Delete order #${btn.dataset.delete}? This can't be undone.`)) return;
+  if (!(await uiConfirm('The order and everything on it is removed for good. This can\'t be undone.', { title: `Delete order #${btn.dataset.delete}?`, ok: 'Delete order', cancel: 'Keep it', tone: 'danger' }))) return;
   try {
     await api(`/api/admin/orders/${btn.dataset.delete}`, { method: 'DELETE' });
     closeOrder();
     route({ quiet: true });
-  } catch (err) { if (!(err instanceof AuthError)) alert(`Could not delete: ${err.message}`); }
+  } catch (err) { if (!(err instanceof AuthError)) uiAlert(`Could not delete: ${err.message}`); }
 });
 
 // ================= Orders: organize by customer / item / pickup day / order =================
@@ -760,7 +832,7 @@ $('#view-slots').addEventListener('click', async (e) => {
   if (b.dataset.undo) {
     b.disabled = true;
     try { await api(`/api/admin/orders/${id}`, jsonOpts('PATCH', { status: 'ready' })); }
-    catch (err) { if (!(err instanceof AuthError)) alert(err.message); }
+    catch (err) { if (!(err instanceof AuthError)) uiAlert(err.message); }
     await loadSlots().catch(() => {}); refreshCounts(); return;
   }
   b.disabled = true;
@@ -776,18 +848,18 @@ $('#view-slots').addEventListener('click', async (e) => {
         : st === 'refund_due' ? 'a refund is owed to the customer'
         : st === 'link' ? 'a payment link is still waiting to be paid'
         : 'more is owed on the card';
-      alert(`${who}: ${why}. Opening the order so you can settle it first.`);
+      await uiAlert(`Can't hand it over yet: ${why}. Settle it in the order first.`, { title: who, ok: 'Open the order' });
       b.disabled = false; openOrder(id); return;
     }
     const unweighed = w.items_to_weigh && !w.all_weighed ? w.items_to_weigh - w.items_weighed : 0;
     if (w.outstanding_cents > 0) {
-      if (!confirm(`${who} owes ${money(w.outstanding_cents)}${unweighed ? ` (${unweighed} item${unweighed === 1 ? '' : 's'} still without a scale price)` : ''}.\n\nCollected the money and handed it over?`)) { b.disabled = false; return; }
+      if (!(await uiConfirm(`${unweighed ? `${unweighed} item${unweighed === 1 ? '' : 's'} still without a scale price, so this is an estimate.\n\n` : ''}Collect the money, then hand the order over.`, { title: `${who} owes ${money(w.outstanding_cents)}`, ok: `Collected ${money(w.outstanding_cents)} · picked up`, tone: 'money' }))) { b.disabled = false; return; }
       collect = true;
-    } else if (!confirm(`${who} — paid. Mark it picked up?`)) { b.disabled = false; return; }
+    } else if (!(await uiConfirm('Paid in full. Hand the order over and mark it picked up.', { title: who, ok: 'Picked up' }))) { b.disabled = false; return; }
     if (collect) await api(`/api/admin/orders/${id}/settle`, jsonOpts('POST', { action: 'collected' }));
     const res = await api(`/api/admin/orders/${id}`, jsonOpts('PATCH', { status: 'picked_up' }));
-    if (res.charge_error) alert(`${who}: ${res.charge_error}`);
-  } catch (err) { if (!(err instanceof AuthError)) alert(err.message); }
+    if (res.charge_error) uiAlert(res.charge_error, { title: `${who}: the card charge didn't go through` });
+  } catch (err) { if (!(err instanceof AuthError)) uiAlert(err.message); }
   await loadSlots().catch(() => {}); refreshCounts();
 });
 for (const [id, fn] of [['#sl-prev', () => shiftDay($('#sl-date').value || todayISO(), -1)], ['#sl-next', () => shiftDay($('#sl-date').value || todayISO(), 1)],
@@ -1467,7 +1539,7 @@ async function printPickLists() {
   if (!from || !to) return;
   const p = new URLSearchParams({ from, to, show: $('#t-show').value });   // every order, phone and website
   const d = await api(`/api/admin/reports/holiday-picklists?${p}`);
-  if (!d.lists.length) { alert('No holiday items for these days yet.'); return; }
+  if (!d.lists.length) { uiAlert('No holiday items for these days yet.', { tone: 'info' }); return; }
   const title = totalsTitle();
   const printed = new Date().toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
   const page = (l) => `<section class="pk">
@@ -1486,7 +1558,7 @@ async function printPickLists() {
   window.print();
 }
 document.addEventListener('click', (e) => {
-  if (e.target.closest('#t-picklists')) printPickLists().catch((err) => { if (!(err instanceof AuthError)) alert(err.message); });
+  if (e.target.closest('#t-picklists')) printPickLists().catch((err) => { if (!(err instanceof AuthError)) uiAlert(err.message); });
 });
 
 $('#t-csv').addEventListener('click', () => {
@@ -1834,12 +1906,12 @@ $('#new-form').addEventListener('submit', async (e) => {
   if (!items.length) return showError($('#new-error'), 'Add at least one item.');
   // Holiday stock: say so before taking more than is left.
   const short = [...heNeeds()].map(([k, n]) => ({ r: heStockRow(k), n })).filter(({ r, n }) => r && r.have != null && n > r.left);
-  if (short.length && !confirm(`Not enough left:\n${short.map(({ r, n }) => `• ${r.it.name}${r.key.includes('|') ? ` — ${r.label}` : ''}: ${r.left <= 0 ? 'sold out' : `only ${fmtN(r.left)}${stockUnit(r.it, r.left)} left`} (this order: ${fmtN(n)})`).join('\n')}\n\nTake the order anyway?`)) return;
+  if (short.length && !(await uiConfirm(`${short.map(({ r, n }) => `• ${r.it.name}${r.key.includes('|') ? ` — ${r.label}` : ''}: ${r.left <= 0 ? 'sold out' : `only ${fmtN(r.left)}${stockUnit(r.it, r.left)} left`} (this order: ${fmtN(n)})`).join('\n')}`, { title: 'Not enough left', ok: 'Take the order anyway', cancel: 'Go back', tone: 'warn' }))) return;
   const by = $('#n-by').value.trim().toUpperCase();
   try { localStorage.setItem('taken-by', by); } catch { /* ignore */ }
-  if (nClosed && !confirm(`The shop is normally closed on ${nClosed}s. Book this pickup anyway?`)) return;
+  if (nClosed && !(await uiConfirm(`The shop is normally closed on ${nClosed}s.`, { title: 'Book a pickup on a closed day?', ok: 'Book it anyway', cancel: 'Go back', tone: 'warn' }))) return;
   const slot = nSlots[$('#n-time').value];
-  if (slot?.full && !confirm(`The ${slotLabel(slot.start)} slot already has ${slot.count} orders (max ${slot.max}). Add this order anyway?`)) return;
+  if (slot?.full && !(await uiConfirm(`The ${slotLabel(slot.start)} slot already has ${slot.count} orders (the most is ${slot.max}).`, { title: 'That pickup time is full', ok: 'Add it anyway', cancel: 'Pick another time', tone: 'warn' }))) return;
   const btn = e.submitter || $('#new-form button[type=submit]');
   btn.disabled = true;
   try {
@@ -2244,7 +2316,7 @@ document.addEventListener('change', async (e) => {
     if (j >= 0) { browseOrders[j] = o; renderBrowse(); }
   } catch (err) {
     box.checked = !box.checked;
-    if (!(err instanceof AuthError)) alert(`Could not save: ${err.message}`);
+    if (!(err instanceof AuthError)) uiAlert(`Could not save: ${err.message}`);
   }
 });
 
@@ -2253,15 +2325,26 @@ document.addEventListener('click', async (e) => {
   if (adv) {
     const o = [...boardOrders, ...slotOrders].find((x) => String(x.id) === adv.dataset.advance);
     const unpacked = o ? o.items.filter((i) => !i.packed).length : 0;
-    if (adv.dataset.to === 'ready' && unpacked && !confirm(`${unpacked} item(s) on order ${pickupNo(o || { id: adv.dataset.advance })} aren't ticked yet. Mark it ready anyway?`)) return;
+    if (adv.dataset.to === 'ready' && unpacked && !(await uiConfirm(`${unpacked} item${unpacked === 1 ? '' : 's'} on order ${pickupNo(o || { id: adv.dataset.advance })} ${unpacked === 1 ? 'isn\'t' : 'aren\'t'} ticked as packed yet.`, { title: 'Mark it ready?', ok: 'Mark ready anyway', cancel: 'Go back', tone: 'warn' }))) return;
     adv.disabled = true;
+    adv.classList.add('busy');
+    const from = o?.status;
     try {
       const res = await api(`/api/admin/orders/${adv.dataset.advance}`, jsonOpts('PATCH', { status: adv.dataset.to }));
       if (location.hash === '#slots' || location.hash === '#daycards') await loadSlots(); else await loadBoard();
       refreshOrderDialog(res).catch(() => {});
-      if (res.charge_error) alert(`Order ${pickupNo(res)}: ${res.charge_error}`);
+      if (res.charge_error) uiAlert(res.charge_error, { title: `Order ${pickupNo(res)}: the card charge didn't go through` });
       refreshCounts();
-    } catch (err) { if (!(err instanceof AuthError)) alert(err.message); adv.disabled = false; }
+      // Say what happened, with Undo where nothing money-related happened (Start, Picked up).
+      const reload = () => (location.hash === '#slots' || location.hash === '#daycards' ? loadSlots() : loadBoard());
+      const undo = from && ['preparing', 'picked_up'].includes(res.status) ? async () => {
+        try {
+          const back = await api(`/api/admin/orders/${res.id}`, jsonOpts('PATCH', { status: from }));
+          await reload(); refreshCounts(); refreshOrderDialog(back).catch(() => {});
+        } catch (err) { if (!(err instanceof AuthError)) uiAlert(err.message); }
+      } : null;
+      snack(`${ICON.check}<b>#${pickupNo(res)} ${esc(res.customer_name || '')}</b> · ${esc(STATUSES[res.status] || res.status)}`, { undo });
+    } catch (err) { if (!(err instanceof AuthError)) uiAlert(err.message); adv.disabled = false; adv.classList.remove('busy'); }
   }
   const seen = e.target.closest('[data-seen]');
   if (seen) {
@@ -2277,7 +2360,7 @@ document.addEventListener('change', async (e) => {
   const input = e.target.closest('input[data-shelf]');
   if (!input) return;
   try { updateOrderEverywhere(await api(`/api/admin/orders/${input.dataset.shelf}`, jsonOpts('PATCH', { shelf: input.value.trim() }))); }
-  catch (err) { if (!(err instanceof AuthError)) alert(`Could not save the shelf: ${err.message}`); }
+  catch (err) { if (!(err instanceof AuthError)) uiAlert(`Could not save the shelf: ${err.message}`); }
 });
 
 // ================= Front counter =================
@@ -2349,11 +2432,13 @@ function renderCounter() {
   const done = list.filter((o) => o.status === 'picked_up');
   const section = (title, n, body, cls = '') => (n ? `<section class="c-sec ${cls}"><h3>${title} <span class="c-count">${n}</span></h3>${body}</section>` : '');
   $('#c-out').innerHTML = (q.trim() && !list.length
-    ? `<p class="empty">No open order matches "${esc(q.trim())}". <a href="#orders">Search all orders</a></p>` : '')
+    ? `<div class="empty-state"><span class="es-ic">${ICON.search}</span><b>No open order matches "${esc(q.trim())}"</b>
+        <p class="muted">Try the pickup number, a last name or the phone number, or <a href="#orders">search all orders</a>.</p></div>` : '')
     + section('Ready for pickup', ready.length, ready.map(counterCard).join(''))
     + section('Still being cut', cutting.length, cutting.map((o) => counterRow(o)).join(''), 'c-cut')
     + section('Picked up today', done.length, done.map((o) => counterRow(o, ` <button type="button" class="link" data-cc="undo" data-id="${o.id}">Undo</button>`)).join(''), 'c-done')
-    + (!q.trim() && !ready.length && !cutting.length ? '<p class="empty">Nothing waiting at the counter right now.</p>' : '');
+    + (!q.trim() && !ready.length && !cutting.length ? `<div class="empty-state"><span class="es-ic">${ICON.check}</span><b>All caught up</b>
+        <p class="muted">Nothing is waiting at the counter. Orders show here once they're marked Ready.</p></div>` : '');
 }
 $('#c-search').addEventListener('input', renderCounter);
 // Enter with one order showing: go straight to its button.
@@ -2367,10 +2452,10 @@ $('#c-out').addEventListener('click', async (e) => {
   if (!b) return;
   // Money and hand-over: tap twice (the first tap asks), so a slip of the finger doesn't hand over the wrong order.
   if (b.dataset.cc !== 'undo' && !b.classList.contains('armed')) {
-    b.dataset.label = b.textContent;
+    b.dataset.label = b.innerHTML;
     b.classList.add('armed');
     b.textContent = 'Tap again to confirm';
-    setTimeout(() => { if (b.isConnected && b.classList.contains('armed')) { b.classList.remove('armed'); b.textContent = b.dataset.label; } }, 4000);
+    setTimeout(() => { if (b.isConnected && b.classList.contains('armed')) { b.classList.remove('armed'); b.innerHTML = b.dataset.label; } }, 4000);
     return;
   }
   b.disabled = true;
@@ -2381,8 +2466,12 @@ $('#c-out').addEventListener('click', async (e) => {
     if (b.dataset.cc !== 'undo') $('#c-search').value = '';
     await loadCounter();
     refreshCounts();
+    if (b.dataset.cc !== 'undo') {
+      const o = counterOrders.find((x) => String(x.id) === id) || {};
+      snack(`${ICON.check}<b>${o.customer_name ? `#${pickupNo(o)} ${esc(o.customer_name)}` : 'Order'}</b> picked up${b.dataset.cc === 'paid' ? ' · paid at the counter' : ''}`);
+    }
     $('#c-search').focus();
-  } catch (err) { if (!(err instanceof AuthError)) alert(err.message); b.disabled = false; }
+  } catch (err) { if (!(err instanceof AuthError)) uiAlert(err.message); b.disabled = false; }
 });
 
 // ================= Online orders =================
@@ -2476,14 +2565,14 @@ document.addEventListener('click', async (e) => {
   b.disabled = true;
   b.textContent = 'Backing up…';
   try { showBackupStatus(await api('/api/admin/backup', { method: 'POST' })); }
-  catch (err) { if (!(err instanceof AuthError)) alert(err.message); loadBackupStatus().catch(() => {}); }
+  catch (err) { if (!(err instanceof AuthError)) uiAlert(err.message); loadBackupStatus().catch(() => {}); }
 });
 const orderPage = `${location.origin}/`;
 $('#order-link').href = orderPage;
 $('#order-link').textContent = orderPage;
 $('#copy-link').addEventListener('click', async () => {
   try { await navigator.clipboard.writeText(orderPage); $('#copy-link').textContent = 'Copied ✓'; }
-  catch { prompt('Copy this link:', orderPage); }
+  catch { uiCopy('Copy this link:', orderPage); }
   setTimeout(() => { $('#copy-link').textContent = 'Copy link'; }, 2000);
 });
 
@@ -2515,21 +2604,21 @@ document.addEventListener('change', async (e) => {
   try {
     const o = await api(`/api/admin/items/${input.dataset.weigh}/weight`, jsonOpts('PATCH', { actual_price: input.value === '' ? null : Number(input.value) }));
     updateOrderEverywhere(o);
-  } catch (err) { if (!(err instanceof AuthError)) alert(`Could not save the price: ${err.message}`); input.disabled = false; }
+  } catch (err) { if (!(err instanceof AuthError)) uiAlert(`Could not save the price: ${err.message}`); input.disabled = false; }
 });
 document.addEventListener('click', async (e) => {
   const copy = e.target.closest('[data-copy]');
   if (copy) {
     try { await navigator.clipboard.writeText(copy.dataset.copy); copy.textContent = '✓ Copied — text or email it'; }
-    catch { prompt('Copy this payment link and send it to the customer:', copy.dataset.copy); }
+    catch { uiCopy('Copy this payment link and send it to the customer by text or email.', copy.dataset.copy, { title: 'Payment link' }); }
     return;
   }
   const now = e.target.closest('[data-charge-now]');
   if (now) {
-    if (!confirm('Charge the customer\'s card now for the weighed amount?')) return;
+    if (!(await uiConfirm('The weighed amount is charged to the card the customer paid with.', { title: 'Charge the card now?', ok: 'Charge the card', tone: 'money' }))) return;
     now.disabled = true;
     try { updateOrderEverywhere(await api(`/api/admin/orders/${now.dataset.chargeNow}/charge-now`, { method: 'POST' })); }
-    catch (err) { if (!(err instanceof AuthError)) alert(err.message); now.disabled = false; }
+    catch (err) { if (!(err instanceof AuthError)) uiAlert(err.message); now.disabled = false; }
     return;
   }
   const b = e.target.closest('[data-settle]');
@@ -2547,22 +2636,24 @@ document.addEventListener('click', async (e) => {
     refunded_manually: `Did you already refund ${b.dataset.amt} in Stripe or the shop dashboard?`,
     mark_paid: 'Has the customer paid the extra amount?',
   }[action];
-  if (ask && !confirm(ask)) return;
+  const okLabel = { refund: 'Refund', charge_link: 'Create link', collected: 'Mark paid', capture: 'Charge the card', charge_card: 'Charge the card',
+    charged_manually: 'Yes, already charged', captured_manually: 'Yes, already charged', waive: 'Waive it', refunded_manually: 'Yes, already refunded', mark_paid: 'Yes, paid' }[action];
+  if (ask && !(await uiConfirm(ask, { ok: okLabel || 'Yes', tone: 'money' }))) return;
   b.disabled = true;
   try {
     const o = await api(`/api/admin/orders/${b.dataset.order}/settle`, jsonOpts('POST', { action, adjustment_id: b.dataset.adj }));
     updateOrderEverywhere(o);
     if (action === 'charge_link' && o.weigh.pending_link) {
       try { await navigator.clipboard.writeText(o.weigh.pending_link.url); } catch { /* shown below */ }
-      prompt('Payment link created (copied). Send it to the customer by text or email:', o.weigh.pending_link.url);
+      uiCopy('Created and copied. Send it to the customer by text or email.', o.weigh.pending_link.url, { title: 'Payment link ready' });
     }
-  } catch (err) { if (!(err instanceof AuthError)) alert(err.message); b.disabled = false; }
+  } catch (err) { if (!(err instanceof AuthError)) uiAlert(err.message); b.disabled = false; }
 });
 
 // ================= Printing tickets =================
 async function printTicket(id) {
   let o;
-  try { o = await api(`/api/admin/orders/${id}`); } catch (err) { if (!(err instanceof AuthError)) alert(err.message); return; }
+  try { o = await api(`/api/admin/orders/${id}`); } catch (err) { if (!(err instanceof AuthError)) uiAlert(err.message); return; }
   const d = due(o);
   $('#print-area').innerHTML = `
     <div class="pt">
@@ -2720,3 +2811,19 @@ function paintToday() {
 }
 paintToday();
 setInterval(paintToday, 60 * 1000);
+
+// Keyboard shortcuts (when you're not typing in a box): / search · N new order · 1–6 the tabs.
+document.addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
+  if (e.target.closest?.('input, textarea, select, [contenteditable="true"]') || document.querySelector('dialog[open]')) return;
+  if ($('#app').classList.contains('hidden')) return;
+  if (e.key === '/') {
+    const h = location.hash.slice(1);
+    const box = h === '' ? '#board-search' : h === 'counter' ? '#c-search' : h.startsWith('customer') ? '#search' : h === 'orders' ? '#order-search' : null;
+    if (box) { e.preventDefault(); $(box).focus(); $(box).select(); }
+  } else if (e.key === 'n' || e.key === 'N') {
+    e.preventDefault(); location.hash = 'new';
+  } else if (/^[1-6]$/.test(e.key)) {
+    document.querySelectorAll('.tabs button')[Number(e.key) - 1]?.click();
+  }
+});

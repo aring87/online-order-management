@@ -7,6 +7,8 @@ Every order has an **order number** (#47). It's shown big on screen, on the prin
 
 **The tabs along the top:** **Prep board**, **Counter**, **Pickup slots**, **Order cards**, **Prep list** and **Customers**. The tab bar stays in view as you scroll; on a phone it sits at the bottom of the screen like an app. The header shows today's date, and the **＋ New order** button. Everything used less often is under **⋯ More**: all orders and search, the sales report, import from and export to Excel, store and payment connections, and refresh.
 
+**Keyboard shortcuts** (on a computer, when you're not typing in a box): **1–6** switch tabs, **/** jumps to the search box, **N** starts a new order, **Esc** closes a pop-up. After you move an order along (Start, Picked up), a note at the bottom of the screen has an **Undo**.
+
 - **Prep board** (home screen): every open order as a numbered ticket in **New → Preparing → Ready** columns, soonest pickup first. Overdue and due-today orders are highlighted. Each pickup day is a section you can fold: today, tomorrow and overdue start open, later days start folded with their order count (and how many are new). What you fold or open is remembered on that computer; searching opens every day.
   - Helpers tick each item as it's cut and packed. Ticking the first item moves the order to Preparing.
   - **🖨 Print** gives a ticket with a big number and a checklist to go with the meat or onto the bag.

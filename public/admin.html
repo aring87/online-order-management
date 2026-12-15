@@ -20,7 +20,7 @@
       </div>
       <div class="header-actions">
         <button id="alerts" class="install hidden" type="button" title="Play a sound and show a notification when an online order arrives"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9a6 6 0 0 1 12 0c0 6.5 2.5 8.5 2.5 8.5h-17S6 15.5 6 9"/><path d="M10.3 21a2 2 0 0 0 3.4 0"/></svg><span class="lbl">Turn on alerts</span></button>
-        <button id="new-order-btn" class="install primary-h hidden" type="button" aria-label="New order"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg><span class="lbl">New order</span></button>
+        <button id="new-order-btn" class="install primary-h hidden" type="button" aria-label="New order" title="New order (shortcut: N)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg><span class="lbl">New order</span></button>
         <details class="more-menu hidden" id="more-menu">
           <summary class="install" aria-label="More"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor" stroke="none"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg><span class="lbl">More</span></summary>
           <div class="menu" role="menu">
@@ -40,7 +40,10 @@
   <main class="wrap wide">
     <!-- Login -->
     <section id="view-login" class="card login hidden">
-      <h2>Log in</h2>
+      <div class="login-head"><span class="brand-mark"><svg viewBox="0 0 24 24" aria-hidden="true"><g transform="translate(0 1.5)"><path fill="currentColor" d="M3.4 5.2H15v8.6c0 1.2-.9 2.2-2.1 2.4l-8.5 1.5c-1.1.2-2-.6-2-1.7V6.2c0-.6.4-1 1-1Z"/><circle cx="5.3" cy="7.7" r="1.2" fill="var(--brand-mark-bg, #9e2a2b)"/><rect x="14.8" y="5.5" width="1.6" height="3.9" rx=".5" fill="currentColor"/><rect x="16" y="5.9" width="6.3" height="3.1" rx="1.55" fill="currentColor"/><circle cx="18.3" cy="7.45" r=".55" fill="var(--brand-mark-bg, #9e2a2b)"/><circle cx="20.5" cy="7.45" r=".55" fill="var(--brand-mark-bg, #9e2a2b)"/></g></svg></span>
+        <h2>Butcher Shop Orders</h2>
+        <p class="muted">Enter the shop password to see the orders.</p>
+      </div>
       <form id="login-form">
         <div id="login-error" class="error hidden"></div>
         <div class="field">
@@ -53,18 +56,18 @@
 
     <div id="app" class="hidden">
       <nav class="tabs" aria-label="Main">
-        <button data-view="board" class="active"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9 4v16M15 4v16"/></svg><span class="t-l">Prep board</span><span class="t-s">Board</span><span class="counts"><span class="count alert" id="count-online" title="New online orders"></span><span class="count" id="count-open" title="Open orders"></span></span></button>
-        <button data-view="counter"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3.5h14v17l-2.4-1.6-2.3 1.6-2.3-1.6-2.3 1.6-2.3-1.6L5 20.5z"/><path d="M8.5 8.5h7M8.5 12.5h7"/></svg><span class="t-l">Counter</span><span class="t-s">Counter</span></button>
-        <button data-view="slots"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><span class="t-l">Pickup slots</span><span class="t-s">Slots</span></button>
-        <button data-view="daycards"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="13" height="12" rx="2"/><path d="M7 5h11a3 3 0 0 1 3 3v9"/></svg><span class="t-l">Order cards</span><span class="t-s">Cards</span></button>
-        <button data-view="totals"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4.5" width="14" height="16.5" rx="2"/><path d="M9 3h6v3H9z"/><path d="m8.5 12 1.5 1.5L13 10.5M8.5 17h7"/></svg><span class="t-l">Prep list</span><span class="t-s">Prep</span></button>
-        <button data-view="customers"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8.5" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 5a3.5 3.5 0 0 1 0 7M18 14.6c2 .9 3.5 2.9 3.5 5.4"/></svg><span class="t-l">Customers</span><span class="t-s">Customers</span></button>
+        <button data-view="board" class="active" title="Shortcut: 1"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9 4v16M15 4v16"/></svg><span class="t-l">Prep board</span><span class="t-s">Board</span><span class="counts"><span class="count alert" id="count-online" title="New online orders"></span><span class="count" id="count-open" title="Open orders"></span></span></button>
+        <button data-view="counter" title="Shortcut: 2"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3.5h14v17l-2.4-1.6-2.3 1.6-2.3-1.6-2.3 1.6-2.3-1.6L5 20.5z"/><path d="M8.5 8.5h7M8.5 12.5h7"/></svg><span class="t-l">Counter</span><span class="t-s">Counter</span></button>
+        <button data-view="slots" title="Shortcut: 3"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><span class="t-l">Pickup slots</span><span class="t-s">Slots</span></button>
+        <button data-view="daycards" title="Shortcut: 4"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="13" height="12" rx="2"/><path d="M7 5h11a3 3 0 0 1 3 3v9"/></svg><span class="t-l">Order cards</span><span class="t-s">Cards</span></button>
+        <button data-view="totals" title="Shortcut: 5"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4.5" width="14" height="16.5" rx="2"/><path d="M9 3h6v3H9z"/><path d="m8.5 12 1.5 1.5L13 10.5M8.5 17h7"/></svg><span class="t-l">Prep list</span><span class="t-s">Prep</span></button>
+        <button data-view="customers" title="Shortcut: 6"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8.5" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 5a3.5 3.5 0 0 1 0 7M18 14.6c2 .9 3.5 2.9 3.5 5.4"/></svg><span class="t-l">Customers</span><span class="t-s">Customers</span></button>
       </nav>
 
       <!-- Front counter: find the order, see Paid or Due, hand it over. No re-typing at the register. -->
       <section id="view-counter" class="hidden">
         <div class="card c-top">
-          <input id="c-search" type="search" placeholder="Pickup number, name or phone" autocomplete="off" aria-label="Find an order by pickup number, name or phone">
+          <input id="c-search" type="search" title="Shortcut: /" placeholder="Pickup number, name or phone" autocomplete="off" aria-label="Find an order by pickup number, name or phone">
           <label class="c-home"><input type="checkbox" id="c-home"> Open this screen first on this computer</label>
         </div>
         <div id="c-out"></div>
@@ -76,7 +79,7 @@
         <div class="board-bar">
           <p class="muted">Open orders, soonest pickup first. Tick items as they're cut &amp; packed, then move the order along.</p>
           <div class="filters">
-            <input id="board-search" type="search" placeholder="Find order # or name" aria-label="Find order">
+            <input id="board-search" type="search" title="Shortcut: /" placeholder="Find order # or name" aria-label="Find order">
             <button type="button" class="secondary" id="board-full" data-ic="expand">Full screen</button>
           </div>
         </div>
@@ -102,7 +105,7 @@
       <!-- Customers: list on the left, selected customer's orders on the right -->
       <section id="view-customers" class="split hidden">
         <aside class="card list-pane">
-          <input id="search" type="search" placeholder="Search name, phone, email or item…" aria-label="Search customers">
+          <input id="search" type="search" title="Shortcut: /" placeholder="Search name, phone, email or item…" aria-label="Search customers">
           <div class="muted list-count" id="customer-count"></div>
           <ul id="customer-list" class="customer-list"></ul>
           <div id="customers-empty" class="empty hidden">
@@ -112,8 +115,9 @@
           </div>
         </aside>
         <div class="detail-pane">
-          <div id="customer-placeholder" class="card empty">
-            <p class="muted">← Click a customer's name to see their orders.</p>
+          <div id="customer-placeholder" class="card">
+            <div class="empty-state"><span class="es-ic" data-ic="user"></span><b>Pick a customer</b>
+              <p class="muted">Their orders, payments and history show here.</p></div>
           </div>
           <div id="customer-detail" class="hidden">
             <p class="mobile-only"><button class="secondary" id="back">← All customers</button></p>
@@ -142,7 +146,7 @@
           </div>
         </div>
         <div class="toolbar">
-          <input id="order-search" type="search" placeholder="Search customer, item, cut or #" aria-label="Search orders">
+          <input id="order-search" type="search" title="Shortcut: /" placeholder="Search customer, item, cut or #" aria-label="Search orders">
           <select id="f-show" aria-label="Which orders">
             <option value="open">Open orders (not picked up)</option>
             <option value="all">All orders</option>
@@ -165,7 +169,8 @@
         </div>
         <p id="orders-summary" class="muted orders-summary"></p>
         <div id="orders-out"></div>
-        <p id="orders-empty" class="muted empty hidden">No orders match these filters.</p>
+        <div id="orders-empty" class="empty-state hidden"><span class="es-ic" data-ic="search"></span><b>No orders match</b>
+          <p class="muted">Try fewer words, or change "Open orders" or the pickup date above.</p></div>
       </section>
 
       <!-- Pickup slots: how many orders in each half-hour slot -->
@@ -242,7 +247,8 @@
         <div id="t-byday" class="byday-strip hidden"></div>
         <div id="t-daygrid" class="hidden"></div>
         <div id="t-out"></div>
-        <p id="t-empty" class="muted empty hidden">No items for these dates and filters.</p>
+        <div id="t-empty" class="empty-state hidden"><span class="es-ic" data-ic="prep"></span><b>Nothing to prep for these days</b>
+          <p class="muted">Pick another day above, or check the Filters.</p></div>
       </section>
 
       <!-- New order -->
@@ -300,6 +306,7 @@
              Importing the same file again won't create duplicates, so it's safe to re-import an updated sheet.</p>
           <label class="file-drop" id="file-drop">
             <input type="file" id="import-file" accept=".xlsx,.xlsm,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+            <span class="fd-ic" data-ic="upload"></span>
             <span><b>Click to choose a file</b> or drag it here</span>
           </label>
           <div id="import-error" class="error hidden"></div>
