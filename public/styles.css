@@ -1366,3 +1366,102 @@ tr.clickable:hover, table.gtable tbody tr:hover td { background: var(--surface-2
 .he-left.out { color: var(--accent); text-transform: uppercase; letter-spacing: .03em; }
 .he-item.sold-out { background: #fff6f5; border-color: #f1c9c5; color: #8d6b68; }
 .he-chip.on .he-left { color: inherit; opacity: .85; }
+
+/* ================= Polish pass 2 ================= */
+/* Numbers line up in columns everywhere (money, pounds, counts). */
+td, .stat .v, .slot-count, .st-left, .dc-count, .cc-due, .cc-paid, .g-total { font-variant-numeric: tabular-nums; }
+/* Anything scrolled to (an order from a link) clears the sticky tab bar. */
+html { scroll-padding-top: 88px; }
+
+/* A screen fades in when you switch tabs. */
+#app > section:not(.hidden) { animation: view-in .16s ease-out; }
+@keyframes view-in { from { opacity: 0; transform: translateY(4px); } }
+@media (prefers-reduced-motion: reduce) {
+  #app > section:not(.hidden), .order-dialog[open] { animation: none; }
+  .ticket, .day-chip, .slot-card { transition: none; }
+}
+
+/* Order numbers with 4–5 digits are a size smaller so the big ones fit. */
+.onum.big.long { font-size: 1.45rem; }
+
+/* Prep board tickets: the tick box sits on the item's first line, not floating in the middle. */
+.checklist label { grid-template-columns: 22px auto 1fr; align-items: start; column-gap: 10px; padding: 8px 2px; }
+.checklist input[type=checkbox] { width: 20px; height: 20px; margin: 1px 0 0; align-self: start; }
+.checklist .q { line-height: 1.45; }
+.checklist .i { line-height: 1.45; }
+.checklist li:first-child { border-top: 0; }
+.weigh-row { padding-left: 34px; }
+/* "Pickup Tomorrow · 10:30 AM  Paid  Order 20019": wraps neatly, no stray indents. */
+.ticket .due { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 6px; margin-top: 2px; }
+.ticket .due .order-ref { margin-left: 0; }
+.ticket header { row-gap: 1px; }
+
+/* Prep list "N orders": a small tappable pill instead of a loud underline. */
+.ord-link {
+  display: inline-block; white-space: nowrap; text-decoration: none;
+  color: var(--accent); background: #f9edec; border-radius: 999px;
+  padding: 2px 10px; font-size: .84rem; font-weight: 650; line-height: 1.4;
+  transition: background-color .15s, color .15s;
+}
+.ord-link:hover { background: #f2d9d6; color: var(--accent-dark); text-decoration: none; }
+@media print { .ord-link { background: none; padding: 0; color: #000; } }
+
+/* Customer name (with the list of past customers): the same chevron as the dropdowns. */
+input[list] {
+  padding-right: 34px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%237b6f67' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 8 4 4 4-4'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 10px center; background-size: 16px;
+}
+input[list]::-webkit-calendar-picker-indicator { opacity: 0; cursor: pointer; }
+
+/* Pickup slots / Order cards: the day buttons already have Today and Tomorrow. */
+#view-slots #sl-today, #view-slots #sl-tomorrow { display: none; }
+
+/* Counter: every name starts in the same place, whatever the order number. */
+.cc { grid-template-columns: 108px minmax(0, 1fr) minmax(220px, 300px); }
+.cc-num .onum { width: 100%; }
+.cc-name { line-height: 1.3; }
+.cc-name .muted { font-size: .95rem; font-weight: 500; margin-left: 4px; }
+.cc-items { margin-top: 2px; }
+
+@media (max-width: 700px) {
+  html { scroll-padding-top: 12px; }
+  /* Phone header: one slim row — the shop name, then round icon buttons. */
+  body.admin header.top { padding: calc(10px + env(safe-area-inset-top)) 0 10px; }
+  body.admin header.top .wrap { flex-wrap: nowrap; gap: 10px; }
+  body.admin .header-actions { width: auto; gap: 6px; flex-wrap: nowrap; margin-left: auto; }
+  body.admin .header-actions button.install, body.admin .more-menu summary {
+    width: 38px; height: 38px; padding: 0; justify-content: center; border-radius: 12px;
+  }
+  body.admin .header-actions .ic { width: 20px; height: 20px; }
+  body.admin .header-actions .lbl {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+  }
+  /* Nothing to go full screen on a phone. */
+  #board-full { display: none; }
+  .board-bar .filters { width: 100%; }
+  .board-bar #board-search { flex: 1; }
+  /* Three numbers fit on one row. */
+  .stats:has(> .stat:nth-child(3):last-child) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .stat { padding: 9px 11px; }
+  .stat .v { font-size: 1.2rem; }
+  .stat .l { font-size: .64rem; letter-spacing: .03em; }
+  /* Counter on a phone */
+  #c-search { font-size: 1.05rem; min-width: 0; }
+  .cc { grid-template-columns: 76px minmax(0, 1fr); padding: 14px; gap: 12px; }
+  .cc-num .onum.big { font-size: 1.5rem; }
+  .cc-num .onum.big.long { font-size: 1.1rem; }
+  .cc-name .muted { display: block; margin: 1px 0 0; font-size: .88rem; }
+}
+@media (max-width: 700px) {
+  .c-top { padding: 12px; gap: 10px; }
+  #c-search { flex: 1 1 100%; width: 100%; }
+  /* Header date: just the date on a phone, so it isn't cut off. */
+  body.admin .brand-sub { font-size: 0; }
+  body.admin .brand-sub #today-label { font-size: .76rem; }
+  body.admin .brand-sub #today-label::before { content: none; }
+}
+/* Pickup slots: a quiet slot stays short instead of stretching to its busy neighbour's height. */
+.slot-grid { align-items: start; }
+/* "✓ Picked up": white on green so it reads. */
+.slot-orders .sl-picked { color: #fff; box-shadow: none; }

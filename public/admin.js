@@ -65,9 +65,12 @@ const clock = (t) => { if (!t) return ''; const [h, m] = t.split(':').map(Number
 // The number staff call out. Orders with a pickup slot use their pickup number for that day
 // (slot 1 = #1-10, slot 2 = #11-20…); others use their permanent order number, shown with an outline.
 const pickupNo = (o) => (o.slot_number != null ? o.slot_number : o.id);
-const num = (o, size = '') => (o.slot_number != null
-  ? `<span class="onum ${size}" title="Pickup number for ${o.pickup_date ? day(o.pickup_date) : 'the day'} (order ${o.id})">${o.slot_number}</span>`
-  : `<span class="onum plain ${size}" title="Order number (no pickup number)">${o.id}</span>`);
+const num = (o, size = '') => {
+  const long = String(o.slot_number != null ? o.slot_number : o.id).length >= 4 ? ' long' : '';   // 4–5 digits: a size smaller so it fits
+  return o.slot_number != null
+    ? `<span class="onum ${size}${long}" title="Pickup number for ${o.pickup_date ? day(o.pickup_date) : 'the day'} (order ${o.id})">${o.slot_number}</span>`
+    : `<span class="onum plain ${size}${long}" title="Order number (no pickup number)">${o.id}</span>`;
+};
 const orderRefTxt = (o) => (o.slot_number != null ? `Order ${o.id}` : '');
 // ---- Half-hour pickup slots ----
 let pickupHours = { open: '10:00', close: '18:00', slot_minutes: 30 };
