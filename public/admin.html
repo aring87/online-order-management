@@ -83,6 +83,12 @@
             <button type="button" class="secondary" id="board-full" data-ic="expand">Full screen</button>
           </div>
         </div>
+        <!-- On a tablet or phone: one column at a time -->
+        <div class="seg board-switch" id="board-switch" role="tablist" aria-label="Column">
+          <button type="button" role="tab" data-col="new">New <span class="bs-n" id="bs-new"></span></button>
+          <button type="button" role="tab" data-col="preparing">Preparing <span class="bs-n" id="bs-preparing"></span></button>
+          <button type="button" role="tab" data-col="ready">Ready <span class="bs-n" id="bs-ready"></span></button>
+        </div>
         <div class="board">
           <div class="board-col" data-status="new"><h2>New <span class="col-count"></span></h2><div class="col-body"></div></div>
           <div class="board-col" data-status="preparing"><h2>Preparing <span class="col-count"></span></h2><div class="col-body"></div></div>

@@ -112,6 +112,13 @@ function snack(html, { undo = null, ms = 6000 } = {}) {
 }
 // Phone numbers as people write them: "+15713886456", "5713886456" and "571 388 6456" all show as (571) 388-6456.
 // Anything that isn't a US number is shown as it was typed.
+// Names typed all in capitals or all in small letters ("KYLE T YODER", "adam bing") show as Kyle T Yoder, Adam Bing.
+// Names already written with capitals (DeCristofaro, McDonald) are shown exactly as typed. Only the display changes.
+function fmtName(n) {
+  const s = String(n ?? '').trim();
+  if (!/\p{L}/u.test(s) || s.includes('@') || (s !== s.toUpperCase() && s !== s.toLowerCase())) return s;
+  return s.toLowerCase().replace(/(^|[\s'’-])(\p{L})/gu, (m, a, b) => a + b.toUpperCase());
+}
 function fmtPhone(p) {
   const raw = String(p ?? '').trim();
   const d = raw.replace(/\D/g, '');
@@ -221,6 +228,11 @@ fillSlotSelects();
 fetch('/api/settings').then((r) => r.json()).then((s) => {
   if (s.pickup) { pickupHours = s.pickup; fillSlotSelects(); }
   if (s.tax?.label) taxLabel = s.tax.label;
+  // The demo copy (demo-real-orders): a DEMO tag in the header, so no one mistakes it for the real program.
+  if (s.demo && !document.getElementById('demo-tag')) {
+    $('header.top h1').insertAdjacentHTML('beforeend', ` <span id="demo-tag" class="demo-tag" title="${esc(s.demo)}">Demo</span>`);
+    document.title = `DEMO · ${document.title}`;
+  }
 }).catch(() => {});
 
 // "Today 3:30 PM", "Tomorrow", "Tue, Dec 1" — with overdue / today highlighting.
@@ -373,7 +385,7 @@ async function loadCustomers() {
     : `${customers.length} customer${customers.length === 1 ? '' : 's'}`;
   $('#customer-list').innerHTML = customers.map((c) => `
     <li><a href="#customer/${c.id}" class="${String(c.id) === String(selectedId) ? 'selected' : ''}">
-      <span class="c-name">${esc(c.name)}${c.open_orders ? ` <span class="badge new">${c.open_orders} open</span>` : ''}</span>
+      <span class="c-name">${esc(fmtName(c.name))}${c.open_orders ? ` <span class="badge new">${c.open_orders} open</span>` : ''}</span>
       <span class="c-meta">${esc(c.phone ? fmtPhone(c.phone) : c.email || '')}</span>
       <span class="c-meta">${c.order_count} order${c.order_count === 1 ? '' : 's'} · last ${when(c.last_order_at)}</span>
     </a></li>`).join('') || (q ? `<li class="cl-none"><b>No customer matches "${esc(q)}"</b><span class="muted">Try part of the name, the phone number or an item they ordered.</span></li>` : '');
@@ -436,7 +448,7 @@ function renderOrder(o) {
 // ---- One click to an order: it opens in a pop-up right where you are (any order link). ----
 let dialogOrderId = null;
 function renderOrderDialog(o) {
-  $('#od-name').textContent = o.customer_name || '';
+  $('#od-name').textContent = fmtName(o.customer_name || '');
   $('#od-phone').innerHTML = o.customer_phone ? `<a href="tel:${esc(o.customer_phone)}">${esc(fmtPhone(o.customer_phone))}</a>` : '';
   $('#od-customer').href = `#customer/${o.customer_id}`;
   $('#od-body').innerHTML = renderOrder(o);
@@ -516,7 +528,7 @@ async function loadCustomer(id, { quiet = false } = {}) {
   const refundDue = live.reduce((s, o) => s + Math.max(0, -(o.weigh?.outstanding_cents || 0)), 0);
   const open = c.orders.filter((o) => ['new', 'preparing', 'ready'].includes(o.status)).length;
   $('#customer-head').innerHTML = `
-    <h2>${esc(c.name)}</h2>
+    <h2>${esc(fmtName(c.name))}</h2>
     <div class="contact">
       ${c.phone ? `<a href="tel:${esc(c.phone)}">${ICON.phone}${esc(fmtPhone(c.phone))}</a>` : ''}
       ${c.email ? `<a href="mailto:${esc(c.email)}">${ICON.mail}${esc(c.email)}</a>` : ''}
@@ -631,7 +643,7 @@ function totalQty(lines) {
 }
 const statusCell = (o, print) => (print ? (STATUSES[o.status] || o.status) : statusSelect(o));
 const dueCell = (o) => { const d = due(o); return `<span class="due-txt ${d.cls}">${esc(d.text)}</span>`; };
-const custLink = (o, print) => (print ? esc(o.customer_name) : `<a href="#customer/${o.customer_id}">${esc(o.customer_name)}</a>`);
+const custLink = (o, print) => (print ? esc(fmtName(o.customer_name)) : `<a href="#customer/${o.customer_id}">${esc(fmtName(o.customer_name))}</a>`);
 const itemsInline = (o) => o.items.map((it) =>
   `<span class="iline${it.packed ? ' packed' : ''}"><b>${esc(qty(it))}</b> ${esc(it.product_name)}${it.options?.length ? ` ${optionChips(it)}` : it.cut_instructions ? ` <span class="cut-inline">✂ ${esc(it.cut_instructions)}</span>` : ''}</span>`).join('');
 
@@ -816,7 +828,7 @@ async function loadSlots() {
       <div class="slot-head"><b>${clock(s.start)} – ${clock(s.end)}${s.numbers ? ` <span class="slot-range">#${s.numbers.first}–${s.numbers.last}${s.full ? ' <span class="slot-fullpill">Full</span>' : ''}</span>` : s.full ? ' <span class="slot-fullpill">Full</span>' : ''}</b>
         <span class="slot-count">${s.count}${s.max ? ` / ${s.max}` : ''}</span></div>
       ${s.max ? `<div class="slot-bar"><span style="width:${pct}%"></span></div>` : ''}
-      ${s.orders.length ? `<ul class="slot-orders">${s.orders.map((o) => `<li class="${o.status === 'picked_up' ? 'sl-done' : ''}"><span class="sl-who"><a href="#customer/${o.customer_id}" data-open-order="${o.id}">${num(o)} ${esc(o.customer_name)}</a>
+      ${s.orders.length ? `<ul class="slot-orders">${s.orders.map((o) => `<li class="${o.status === 'picked_up' ? 'sl-done' : ''}"><span class="sl-who"><a href="#customer/${o.customer_id}" data-open-order="${o.id}">${num(o)} ${esc(fmtName(o.customer_name))}</a>
         <span class="sl-meta"><span class="muted">${o.item_count} item${o.item_count === 1 ? '' : 's'}</span>${paid(slotOrders.find((x) => x.id === o.id) || o)}</span></span>${pickupBtn(o)}</li>`).join('')}</ul>`
         : '<p class="muted slot-free">No orders</p>'}
     </div>`;
@@ -828,9 +840,12 @@ async function loadSlots() {
         <p class="muted">${first ? `All ${d.slots.length} half-hour slots from ${clock(first.start)} to ${clock(last.end)} are open${d.max ? `, up to ${d.max} online orders each` : ''}.` : ''}</p>
         ${d.slots.length ? '<details class="es-more"><summary>Show the slots</summary><div class="slot-grid">' + slotsHtml + '</div></details>' : ''}</div>`
     : slotsHtml;
-  $('#sl-notime').innerHTML = d.no_time.length ? `<section class="group"><header class="group-head"><div class="g-title">No pickup time set</div>
-    <div class="g-sub">${d.no_time.length} order${d.no_time.length === 1 ? '' : 's'}</div></header>
-    <ul class="slot-orders" style="padding:10px 14px">${d.no_time.map((o) => `<li class="${o.status === 'picked_up' ? 'sl-done' : ''}"><a href="#customer/${o.customer_id}" data-open-order="${o.id}">${num(o)} ${esc(o.customer_name)}</a>${pickupBtn(o)}</li>`).join('')}</ul></section>` : '';
+  // Orders with a day but no time: deliveries (they go out in their window), then pickups with no time set.
+  const noTimeGroup = (title, list) => (list.length ? `<section class="group"><header class="group-head"><div class="g-title">${title}</div>
+    <div class="g-sub">${list.length} order${list.length === 1 ? '' : 's'}</div></header>
+    <ul class="slot-orders" style="padding:10px 14px">${list.map((o) => `<li class="${o.status === 'picked_up' ? 'sl-done' : ''}"><span class="sl-who"><a href="#customer/${o.customer_id}" data-open-order="${o.id}">${num(o)} ${esc(fmtName(o.customer_name))}</a></span>${pickupBtn(o)}</li>`).join('')}</ul></section>` : '');
+  $('#sl-notime').innerHTML = noTimeGroup(`${ICON.truck}Deliveries`, d.no_time.filter((o) => o.fulfillment === 'delivery'))
+    + noTimeGroup('No pickup time set', d.no_time.filter((o) => o.fulfillment !== 'delivery'));
 }
 
 // The status tag is the button: click it (New / Preparing / Ready) when the customer picks up.
@@ -855,7 +870,7 @@ $('#view-slots').addEventListener('click', async (e) => {
     const o = await api(`/api/admin/orders/${id}`);
     const w = o.weigh || {};
     const st = w.pending_link ? 'link' : w.pay_state;
-    const who = `#${pickupNo(o)} ${o.customer_name}`;
+    const who = `#${pickupNo(o)} ${fmtName(o.customer_name)}`;
     let collect = false;
     if (o.charge_error || ['refund_due', 'link', 'on_hold'].includes(st) || (st === 'owes' && w.paid_online)) {
       const why = o.charge_error ? `the card charge failed (${o.charge_error})`
@@ -892,7 +907,7 @@ function renderSlotCards() {
   }
   const groups = new Map();
   for (const o of slotOrders) {
-    const k = slotStart(o.pickup_time) || '';
+    const k = o.pickup_time ? slotStart(o.pickup_time) : o.fulfillment === 'delivery' ? 'delivery' : '';
     if (!groups.has(k)) groups.set(k, []);
     groups.get(k).push(o);
   }
@@ -901,7 +916,7 @@ function renderSlotCards() {
   $('#sl-cards').innerHTML = `<h3 class="slc-title">${slotOrders.length} order${slotOrders.length === 1 ? '' : 's'} <small class="muted">${done ? `${done} picked up` : ''}</small></h3>
     <div class="slc-list">${keys.map((k) => {
       const list = groups.get(k).sort((a, b) => (a.slot_number ?? 1e9) - (b.slot_number ?? 1e9));
-      return `<section class="slc-slot"><div class="slot-divider">${esc(k ? slotLabel(k) : 'No pickup time')}${k && slotRange(k) ? ` · ${slotRange(k)}` : ''}
+      return `<section class="slc-slot"><div class="slot-divider">${k === 'delivery' ? `${ICON.truck}Deliveries` : esc(k ? slotLabel(k) : 'No pickup time')}${k && k !== 'delivery' && slotRange(k) ? ` · ${slotRange(k)}` : ''}
         <span class="muted">· ${list.length} order${list.length === 1 ? '' : 's'}</span></div>
         <div class="slc-grid">${list.map((o) => ticketCard(o)).join('')}</div></section>`;
     }).join('')}</div>`;
@@ -1482,7 +1497,7 @@ function reviewHtml(r, print = false) {
     return `<div class="empty-state"><span class="es-ic">${ICON.chart}</span><b>No orders for ${esc(prepHoliday?.name || 'this holiday')} yet</b>
       <p class="muted">The review fills in as orders come in: sales, money still to settle, and how it compares with last year.</p></div>`;
   }
-  const link = (o) => (print ? `${num(o)} ${esc(o.customer_name)}` : `<a href="#customer/${o.customer_id}" data-open-order="${o.id}">${num(o)} ${esc(o.customer_name)}</a>`);
+  const link = (o) => (print ? `${num(o)} ${esc(fmtName(o.customer_name))}` : `<a href="#customer/${o.customer_id}" data-open-order="${o.id}">${num(o)} ${esc(fmtName(o.customer_name))}</a>`);
   const lastIds = new Set((l?.live || []).map((o) => o.customer_id));
   const back = l ? new Set(n.live.filter((o) => lastIds.has(o.customer_id)).map((o) => o.customer_id)).size : null;
   const avg = n.orders ? Math.round(n.sales / n.orders) : 0;
@@ -1878,7 +1893,7 @@ async function startNewOrder(customerId) {
 }
 
 function showMatch(c) {
-  $('#n-match').innerHTML = c ? `✓ Existing customer — this order will be added to <b>${esc(c.name)}</b>'s history.` : '';
+  $('#n-match').innerHTML = c ? `✓ Existing customer — this order will be added to <b>${esc(fmtName(c.name))}</b>'s history.` : '';
   $('#n-match').classList.toggle('hidden', !c);
 }
 $('#n-name').addEventListener('change', () => {
@@ -2435,7 +2450,7 @@ function ticketCard(o, { online = false } = {}) {
     <header>
       ${num(o, 'big')}
       <div class="who">
-        <a href="#customer/${o.customer_id}" class="name">${esc(o.customer_name)}</a>
+        <a href="#customer/${o.customer_id}" class="name">${esc(fmtName(o.customer_name))}</a>
         ${o.customer_phone ? `<a class="muted" href="tel:${esc(o.customer_phone)}">${esc(fmtPhone(o.customer_phone))}</a>` : ''}
       </div>
       <div class="due ${d.cls}">${esc(d.text)} ${paid(o)}${orderRefTxt(o) ? ` <span class="order-ref">${orderRefTxt(o)}</span>` : ''}${o.taken_by ? ` <span class="order-ref" title="Taken by">${ICON.pencil}${esc(o.taken_by)}</span>` : ''}</div>
@@ -2472,6 +2487,7 @@ function renderBoard() {
   for (const col of document.querySelectorAll('.board-col')) {
     const list = shown.filter((o) => o.status === col.dataset.status);
     col.querySelector('.col-count').textContent = list.length || '';
+    $(`#bs-${col.dataset.status}`).textContent = list.length || '';
     // Each pickup day is a section that folds away: today, tomorrow and anything overdue start open,
     // later days start folded (with how many orders, and how many are new). What you open or fold is remembered.
     const days = new Map();
@@ -2486,8 +2502,8 @@ function renderBoard() {
       const fresh = orders.filter((o) => o.source === 'online' && !o.seen_at).length;
       let last = null;
       const tickets = orders.map((o) => {
-        const sk = slotStart(o.pickup_time) || '';
-        const head = sk !== last ? `<div class="slot-divider">${sk ? `${esc(slotLabel(sk))}${slotRange(sk) ? ` · ${slotRange(sk)}` : ''}` : 'No pickup time'}</div>` : '';
+        const sk = o.pickup_time ? slotStart(o.pickup_time) : o.fulfillment === 'delivery' ? 'delivery' : '';
+        const head = sk !== last ? `<div class="slot-divider">${sk === 'delivery' ? `${ICON.truck}Deliveries` : sk ? `${esc(slotLabel(sk))}${slotRange(sk) ? ` · ${slotRange(sk)}` : ''}` : 'No pickup time'}</div>` : '';
         last = sk;
         return head + ticketCard(o);
       }).join('');
@@ -2507,6 +2523,16 @@ function fitDayGrids() {
   }
 }
 window.addEventListener('resize', () => { if (location.hash === '#totals') fitDayGrids(); });
+// Tablet or phone: the board shows one column at a time (New / Preparing / Ready), remembered on this device.
+function setBoardCol(col) {
+  $('#view-board').dataset.col = col;
+  document.querySelectorAll('#board-switch [data-col]').forEach((b) => {
+    b.classList.toggle('active', b.dataset.col === col); b.setAttribute('aria-selected', b.dataset.col === col);
+  });
+  try { localStorage.setItem('boardCol', col); } catch { /* not remembered */ }
+}
+setBoardCol((() => { try { return localStorage.getItem('boardCol') || 'new'; } catch { return 'new'; } })());
+$('#board-switch').addEventListener('click', (e) => { const b = e.target.closest('[data-col]'); if (b) { setBoardCol(b.dataset.col); window.scrollTo({ top: 0 }); } });
 // "Today · Tue, Dec 15", "Tomorrow · Wed, Dec 16", "Thursday, Dec 17", "Overdue · Mon, Dec 14"
 function boardDayLabel(date) {
   if (!date) return 'No pickup date';
@@ -2585,7 +2611,7 @@ document.addEventListener('click', async (e) => {
           await reload(); refreshCounts(); refreshOrderDialog(back).catch(() => {});
         } catch (err) { if (!(err instanceof AuthError)) uiAlert(err.message); }
       } : null;
-      snack(`${ICON.check}<b>#${pickupNo(res)} ${esc(res.customer_name || '')}</b> · ${esc(STATUSES[res.status] || res.status)}`, { undo });
+      snack(`${ICON.check}<b>#${pickupNo(res)} ${esc(fmtName(res.customer_name || ''))}</b> · ${esc(STATUSES[res.status] || res.status)}`, { undo });
     } catch (err) { if (!(err instanceof AuthError)) uiAlert(err.message); adv.disabled = false; adv.classList.remove('busy'); }
   }
   const seen = e.target.closest('[data-seen]');
@@ -2653,7 +2679,7 @@ function counterCard(o) {
   return `<article class="cc">
     <div class="cc-num">${num(o, 'big')}</div>
     <div class="cc-main">
-      <div class="cc-name"><a href="#customer/${o.customer_id}">${esc(o.customer_name)}</a>${o.customer_phone ? ` <span class="muted">${esc(fmtPhone(o.customer_phone))}</span>` : ''}</div>
+      <div class="cc-name"><a href="#customer/${o.customer_id}">${esc(fmtName(o.customer_name))}</a>${o.customer_phone ? ` <span class="muted">${esc(fmtPhone(o.customer_phone))}</span>` : ''}</div>
       <div class="cc-meta"><span class="due-txt ${d.cls}">${esc(d.text)}</span>${o.shelf ? ` · <b class="cc-shelf">${ICON.pin}${esc(o.shelf)}</b>` : ''}${o.taken_by ? ` · ${ICON.pencil}${esc(o.taken_by)}` : ''}</div>
       <div class="cc-items">${o.items.map((it) => esc(bagLine(it))).join(' · ')}</div>
       ${noPrice ? `<div class="cc-warn">${ICON.warn}No scale price yet for ${noPrice} item${noPrice === 1 ? '' : 's'}, so the amount isn't final</div>` : ''}
@@ -2661,7 +2687,7 @@ function counterCard(o) {
     <div class="cc-pay">${pay}</div>
   </article>`;
 }
-const counterRow = (o, extra = '') => `<div class="cr">${num(o)} <b>${esc(o.customer_name)}</b>
+const counterRow = (o, extra = '') => `<div class="cr">${num(o)} <b>${esc(fmtName(o.customer_name))}</b>
   <span class="due-txt ${due(o).cls}">${esc(due(o).text)}</span> ${badge(o.status)}${o.status !== 'picked_up'
     ? ` <span class="muted">${o.items.filter((i) => i.packed).length}/${o.items.length} packed</span>` : ''}${extra}</div>`;
 function renderCounter() {
@@ -2710,7 +2736,7 @@ $('#c-out').addEventListener('click', async (e) => {
     refreshCounts();
     if (b.dataset.cc !== 'undo') {
       const o = counterOrders.find((x) => String(x.id) === id) || {};
-      snack(`${ICON.check}<b>${o.customer_name ? `#${pickupNo(o)} ${esc(o.customer_name)}` : 'Order'}</b> picked up${b.dataset.cc === 'paid' ? ' · paid at the counter' : ''}`);
+      snack(`${ICON.check}<b>${o.customer_name ? `#${pickupNo(o)} ${esc(fmtName(o.customer_name))}` : 'Order'}</b> picked up${b.dataset.cc === 'paid' ? ' · paid at the counter' : ''}`);
     }
     $('#c-search').focus();
   } catch (err) { if (!(err instanceof AuthError)) uiAlert(err.message); b.disabled = false; }
@@ -2920,7 +2946,7 @@ async function printTicket(id) {
       <div class="pt-top">
         <div class="pt-num"><small>${o.slot_number != null ? 'PICKUP #' : 'ORDER'}</small>${pickupNo(o)}</div>
         <div class="pt-who">
-          <div class="pt-name">${esc(o.customer_name)}</div>
+          <div class="pt-name">${esc(fmtName(o.customer_name))}</div>
           ${o.customer_phone ? `<div>${esc(fmtPhone(o.customer_phone))}</div>` : ''}
           <div class="pt-due">${esc(d.text)}</div>
           ${o.payment_status === 'paid' ? '<div class="pt-paid">PAID ONLINE</div>' : ''}

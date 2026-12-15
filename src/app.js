@@ -198,7 +198,7 @@ function csvCell(v) {
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 function createApp(db, {
-  adminPassword, sessionSecret = crypto.randomBytes(32).toString('hex'), stripe: stripeOpts = {},
+  adminPassword, sessionSecret = crypto.randomBytes(32).toString('hex'), stripe: stripeOpts = {}, demoLabel = null,
   pickup = {}, ecwid: ecwidOpts = {}, chargeCheck = {}, tax = {},
   now = () => new Date(),   // the clock (tests pass a fixed one)
   backups = null,           // automatic backups (src/backup.js), when the program runs them
@@ -267,7 +267,7 @@ function createApp(db, {
   const cookieOpts = (req) => `Path=/; HttpOnly; SameSite=Lax${req.secure ? '; Secure' : ''}`;
 
   // ---------- Public ----------
-  app.get('/api/settings', (req, res) => res.json({ pickup: pickupHours, tax: { label: taxLabel, rate_percent: taxRate * 100 } }));
+  app.get('/api/settings', (req, res) => res.json({ pickup: pickupHours, tax: { label: taxLabel, rate_percent: taxRate * 100 }, demo: demoLabel }));
 
   // How full each pickup slot is on a day. Customers see only counts; staff also get the orders.
   app.get('/api/slots', (req, res) => {

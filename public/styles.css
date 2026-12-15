@@ -1812,3 +1812,58 @@ button.secondary.busy::after { border-color: rgba(39, 29, 24, .2); border-top-co
 /* A picked-up order: its tag with a small Undo underneath, so the name keeps the room. */
 .slot-orders li.sl-done .sl-end { flex-direction: column; align-items: flex-end; gap: 0; }
 .slot-orders li.sl-done .sl-undo { font-size: .76rem; padding: 0; }
+.g-title > svg.i, .slot-divider > svg.i { color: var(--muted); }
+
+/* ================= Tablet, touch and big-screen pass ================= */
+/* Prep board on a tablet or phone: one column at a time, picked with New / Preparing / Ready. */
+.board-switch { display: none; }
+@media (max-width: 1000px) {
+  .board-switch { display: flex; width: 100%; margin: 0 0 12px; position: sticky; top: 74px; z-index: 20; box-shadow: var(--shadow-sm); background: rgba(242, 237, 231, .96); }
+  .board-switch button { flex: 1 1 0; justify-content: center; font-weight: 650; padding: 9px 6px; }
+  .board-switch .bs-n:not(:empty) { margin-left: 6px; background: var(--surface-3); border-radius: 999px; padding: 0 7px; font-size: .78rem; font-variant-numeric: tabular-nums; }
+  .board-switch button.active .bs-n { background: var(--espresso); color: #fff; }
+  #view-board[data-col="new"] .board-col:not([data-status="new"]),
+  #view-board[data-col="preparing"] .board-col:not([data-status="preparing"]),
+  #view-board[data-col="ready"] .board-col:not([data-status="ready"]) { display: none; }
+  .board-col > h2 { display: none; }
+  .board-col { padding-top: 6px; }
+}
+@media (max-width: 700px) { .board-switch { top: 0; } }
+@media (min-width: 701px) and (max-width: 1000px) {
+  /* Two tickets side by side in the one column on a tablet. */
+  .board-col .bday[open] { column-width: 330px; column-gap: 14px; }
+  .board-col .bday > summary { column-span: all; }
+  .board-col .bday .ticket { break-inside: avoid; }
+  .board-col .bday .slot-divider { break-after: avoid; }
+}
+/* Tablet standing up: the six tabs on one row with their short names. */
+@media (min-width: 701px) and (max-width: 1100px) {
+  .tabs { flex-wrap: nowrap; }
+  .tabs button { flex: 1 1 0; justify-content: center; padding: 9px 8px; min-width: 0; }
+  .tabs .t-l { display: none; }
+  .tabs .t-s { display: inline; }
+}
+/* Fingers instead of a mouse: bigger tick boxes and buttons, and no zooming in on a box. */
+@media (pointer: coarse) {
+  .checklist input[type=checkbox] { width: 26px; height: 26px; }
+  .checklist label { grid-template-columns: 28px auto 1fr; padding: 10px 2px; }
+  .weigh-row { padding-left: 40px; }
+  button:not(.link):not(.badge):not(.sn-undo):not(.sn-x), .btn, .t-filters > summary, .more-menu > summary { min-height: 42px; }
+  button.small:not(.link):not(.badge) { min-height: 38px; }
+  .slot-orders .sl-status { min-height: 32px; padding: 4px 12px; }
+  .tabs button { min-height: 44px; }
+  .day-chip, .hol-chip { min-height: 52px; }
+  input, select, textarea { font-size: 16px; min-height: 44px; }
+  .checklist input[type=checkbox], input[type=checkbox], input[type=radio] { min-height: 0; }
+  .weigh-row .w-in { min-height: 40px; }
+}
+/* A big screen in the back room: use more of it. */
+@media (min-width: 1500px) { .wrap.wide { max-width: 1640px; } }
+@media (min-width: 2200px) { .wrap.wide { max-width: 2000px; } .board .ticket { font-size: 1.05rem; } }
+.demo-tag { display: inline-block; vertical-align: 3px; margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: #f2b33d; color: #2b1d00; font-size: .62rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; cursor: help; }
+@media (max-width: 700px) {
+  .board-switch button { white-space: nowrap; font-size: .9rem; padding: 9px 4px; }
+  .board-switch .bs-n:not(:empty) { margin-left: 4px; }
+}
+header.top h1 { white-space: nowrap; }
+@media (max-width: 700px) { .demo-tag { margin-left: 4px; padding: 0 6px; font-size: .56rem; } }

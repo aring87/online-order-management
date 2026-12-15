@@ -83,7 +83,8 @@ async function build(file) {
   const childEnv = { ...process.env };
   for (const k of Object.keys(childEnv)) if (/^(STRIPE_|ECWID_|BACKUP_DIR|DB_FILE|PORT$)/.test(k)) delete childEnv[k];
   for (const k of Object.keys(env)) if (/^(ADMIN_PASSWORD|SESSION_SECRET|PICKUP_|TAX_|SHOP_)/.test(k)) childEnv[k] = env[k];
-  Object.assign(childEnv, { DB_FILE, PORT: String(PORT), BACKUP_DIR: 'off', STRIPE_DEMO: '0', OPEN_BROWSER: process.env.OPEN_BROWSER === '0' ? '0' : '1' });
+  Object.assign(childEnv, { DB_FILE, PORT: String(PORT), BACKUP_DIR: 'off', STRIPE_DEMO: '0', ECWID_DEMO: '0',
+    DEMO_LABEL: `A demo copy built from ${path.basename(file)}: his real orders, with recent ordinary days moved onto this week. Nothing here is live.`, OPEN_BROWSER: process.env.OPEN_BROWSER === '0' ? '0' : '1' });
   console.log(`  Opening http://localhost:${PORT}/admin  (close this window to stop the demo)\n`);
   const child = spawn(process.execPath, ['--no-warnings', path.join(ROOT, 'src', 'server.js')], { env: childEnv, stdio: 'inherit', cwd: ROOT });
   child.on('exit', (code) => process.exit(code ?? 0));

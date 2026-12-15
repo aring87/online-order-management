@@ -25,7 +25,7 @@ function slotsFor(db, date, hours) {
   const today = hoursOn(date, hours);
   const { open, close } = today || { open: '00:00', close: '00:00' };   // closed: only slots that have orders
   const orders = db.prepare(`
-    SELECT o.id, o.slot_number, o.pickup_date, o.customer_id, o.pickup_time, o.status, o.source, o.payment_status, c.name AS customer_name,
+    SELECT o.id, o.slot_number, o.pickup_date, o.customer_id, o.pickup_time, o.status, o.source, o.payment_status, o.fulfillment, c.name AS customer_name,
            (SELECT COUNT(*) FROM order_items i WHERE i.order_id = o.id) AS item_count
     FROM orders o JOIN customers c ON c.id = o.customer_id
     WHERE o.pickup_date = ? AND o.status != 'cancelled'

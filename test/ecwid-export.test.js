@@ -87,7 +87,7 @@ test('local deliveries take their day from "Delivery date and time" (no pickup s
   assert.equal(o.slot_number, null);
   assert.equal(o.fulfillment, 'delivery');
   assert.equal(o.status, 'picked_up');                    // its day has passed, though the store left it "Processing"
-  assert.match(o.notes, /Delivery window: 10:00 AM – 02:00 PM/);
+  assert.match(o.notes, /Delivery window: 10:00 AM – 2:00 PM/);
 
   // Imported earlier without its day (and left open): importing the export again fixes it.
   db.prepare("UPDATE orders SET pickup_date = NULL, status = 'preparing', notes = 'Delivery: Local delivery – ZONE 2'").run();

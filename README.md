@@ -9,7 +9,7 @@ Every order has an **order number** (#47). It's shown big on screen, on the prin
 
 **Keyboard shortcuts** (on a computer, when you're not typing in a box): **1–6** switch tabs, **/** jumps to the search box, **N** starts a new order, **Esc** closes a pop-up. After you move an order along (Start, Picked up), a note at the bottom of the screen has an **Undo**.
 
-- **Prep board** (home screen): every open order as a numbered ticket in **New → Preparing → Ready** columns, soonest pickup first. Overdue and due-today orders are highlighted. Each pickup day is a section you can fold: today, tomorrow and overdue start open, later days start folded with their order count (and how many are new). What you fold or open is remembered on that computer; searching opens every day.
+- **Prep board** (home screen): every open order as a numbered ticket in **New → Preparing → Ready** columns, soonest pickup first. Overdue and due-today orders are highlighted. Each pickup day is a section you can fold: today, tomorrow and overdue start open, later days start folded with their order count (and how many are new). What you fold or open is remembered on that computer; searching opens every day. Deliveries (no pickup time) have their own **Deliveries** heading. On a tablet or phone the board shows one column at a time: tap **New**, **Preparing** or **Ready** at the top (with their counts).
   - Helpers tick each item as it's cut and packed. Ticking the first item moves the order to Preparing.
   - **🖨 Print** gives a ticket with a big number and a checklist to go with the meat or onto the bag.
   - **⛶ Full screen** suits a screen or tablet in the back.
@@ -221,7 +221,7 @@ The program runs on the shop computer; a tablet (or phone, or another computer) 
 1. **Set a password:** open the `.env` file in the program folder, type a password after `ADMIN_PASSWORD=`, save, and restart the program. (Without a password it only opens on the shop computer, for safety.) The first time, Windows may ask whether Node.js may use the network: choose **Allow** for private networks.
 2. **Find the address:** on the shop computer, ⋯ More → **Connections & backups** shows it, e.g. `http://192.168.1.23:3000/admin.html`.
 3. **On the tablet:** connect to the shop's Wi-Fi, open Chrome (Android) or Safari (iPad), type that address and log in. Then choose **Add to Home screen** in the browser menu so it opens like an app, full screen.
-4. The tablet shows the same screens: the phone-style tab bar at the bottom on a small tablet, the full layout on a large one. The shop computer has to be on for the tablet to work.
+4. The tablet shows the same screens, sized for fingers (bigger tick boxes and buttons). Standing up, the tabs use their short names and the Prep board shows one column at a time (New / Preparing / Ready) with two tickets side by side; on its side it shows all three columns. The shop computer has to be on for the tablet to work.
 
 ## Importing the Excel spreadsheet
 
@@ -324,6 +324,7 @@ Totals shown are the item totals from Stripe; tax and shipping are not included.
 - **An everyday week:** a run of his recent ordinary days is moved onto this week, so the Prep board, Counter, Pickup slots and Order cards look like a working day: yesterday picked up, today part way through (picked up, ready, being cut, new), the next days to come, the last few website orders marked NEW. The busiest of those days becomes today.
 - **A separate copy:** it lives in the `data-demo` folder and runs on its own address (port 3001). The real program and its `data` folder are never touched, and both can run at once. It's rebuilt fresh each time, so "today" is always today; whatever you click in the demo is thrown away next time.
 - **Safe:** no Stripe, no live store connection and no backups in the demo, whatever `.env` says, so nothing can charge, refund or change a real order. If `.env` has a password, the demo uses it, so it opens on a tablet too (the address is under ⋯ More → Connections & backups).
+- **Marked:** the header says **DEMO**, so it's never mistaken for the real program.
 - **Stopping:** close its window.
 
 **`samples/sample-orders.xlsx`** is a **fake** order log for trying the program out. It has 98 orders from 25 made-up customers: past orders, this week's orders, and Thanksgiving and Christmas orders. Import it with **Import from Excel**.

@@ -67,6 +67,7 @@ backups?.start();
 const app = createApp(db, {
   backups,
   adminPassword: ADMIN_PASSWORD,
+  demoLabel: process.env.DEMO_LABEL || null,   // set by demo-real-orders: a DEMO tag in the header
   sessionSecret: sessionSecret(),
   stripe: {
     secretKey: process.env.STRIPE_SECRET_KEY || '',

@@ -52,7 +52,10 @@ function importEcwidExport(db, { headers, rows }, { today = new Date() } = {}) {
     const pickupAt = get(r, 'Pickup date and time');
     const at = pickupAt || (delivery ? get(r, 'Delivery date and time') : '');
     const m = at.match(/^(\d{4}-\d{2}-\d{2})(?:[ T](\d{2}:\d{2}))?/);
-    const win = delivery ? (get(r, 'delivery_time').match(/\d{1,2}:\d{2}\s*[AP]M\s*[—–-]\s*\d{1,2}:\d{2}\s*[AP]M/i) || [''])[0].replace(/\s*[—–-]\s*/, ' – ') : '';
+    // "04:00 PM — 08:00 PM" → "4:00 – 8:00 PM"; "10:00 AM — 02:00 PM" → "10:00 AM – 2:00 PM"
+    const w = delivery ? get(r, 'delivery_time').match(/(\d{1,2}:\d{2})\s*([AP]M)\s*[—–-]\s*(\d{1,2}:\d{2})\s*([AP]M)/i) : null;
+    const t = (hm) => hm.replace(/^0(\d)/, '$1');
+    const win = w ? (w[2].toUpperCase() === w[4].toUpperCase() ? `${t(w[1])} – ${t(w[3])} ${w[4].toUpperCase()}` : `${t(w[1])} ${w[2].toUpperCase()} – ${t(w[3])} ${w[4].toUpperCase()}`) : '';
     return {
       date: m ? m[1] : null,
       time: pickupAt && m && m[2] && m[2] !== '00:00' ? m[2] : null,   // only a pickup has a pickup time
