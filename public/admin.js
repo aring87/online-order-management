@@ -2658,6 +2658,15 @@ const bagLine = (it) => {
     .map((x) => (x.kind === 'yes' ? x.label.toLowerCase() : /^ribs$/i.test(x.label) ? `${x.value} ribs` : x.value));
   return `${it.unit === 'lb' ? `${it.quantity} lb` : it.quantity > 1 ? `${it.quantity} ×` : ''} ${it.product_name}${o.length ? ` (${o.join(', ')})` : ''}`.trim();
 };
+// The bag's contents at the counter: a short order reads as one line; a big one as a tidy list in columns
+// (the first 8, then "+ 11 more" to open the rest), so it can be checked against the bag.
+function counterItems(o) {
+  if (o.items.length <= 3) return `<div class="cc-items">${o.items.map((it) => esc(bagLine(it))).join(' · ')}</div>`;
+  const li = (it) => { const t = bagLine(it); const m = t.match(/^([\d.]+ (?:lb|×))\s+(.*)$/); return `<li>${m ? `<b>${esc(m[1])}</b> ${esc(m[2])}` : esc(t)}</li>`; };
+  const first = o.items.slice(0, 8), rest = o.items.slice(8);
+  return `<div class="cc-items"><span class="cc-n">${o.items.length} items</span><ul class="cc-list">${first.map(li).join('')}</ul>${rest.length
+    ? `<details class="cc-more"><summary>+ ${rest.length} more</summary><ul class="cc-list">${rest.map(li).join('')}</ul></details>` : ''}</div>`;
+}
 function counterCard(o) {
   const w = o.weigh;
   const d = due(o);
@@ -2681,7 +2690,7 @@ function counterCard(o) {
     <div class="cc-main">
       <div class="cc-name"><a href="#customer/${o.customer_id}">${esc(fmtName(o.customer_name))}</a>${o.customer_phone ? ` <span class="muted">${esc(fmtPhone(o.customer_phone))}</span>` : ''}</div>
       <div class="cc-meta"><span class="due-txt ${d.cls}">${esc(d.text)}</span>${o.shelf ? ` · <b class="cc-shelf">${ICON.pin}${esc(o.shelf)}</b>` : ''}${o.taken_by ? ` · ${ICON.pencil}${esc(o.taken_by)}` : ''}</div>
-      <div class="cc-items">${o.items.map((it) => esc(bagLine(it))).join(' · ')}</div>
+      ${counterItems(o)}
       ${noPrice ? `<div class="cc-warn">${ICON.warn}No scale price yet for ${noPrice} item${noPrice === 1 ? '' : 's'}, so the amount isn't final</div>` : ''}
     </div>
     <div class="cc-pay">${pay}</div>
@@ -2942,7 +2951,7 @@ async function printTicket(id) {
   try { o = await api(`/api/admin/orders/${id}`); } catch (err) { if (!(err instanceof AuthError)) uiAlert(err.message); return; }
   const d = due(o);
   $('#print-area').innerHTML = `
-    <div class="pt">
+    <div class="pt${o.items.length > 12 ? ' pt-many' : ''}">
       <div class="pt-top">
         <div class="pt-num"><small>${o.slot_number != null ? 'PICKUP #' : 'ORDER'}</small>${pickupNo(o)}</div>
         <div class="pt-who">
@@ -2952,7 +2961,7 @@ async function printTicket(id) {
           ${o.payment_status === 'paid' ? '<div class="pt-paid">PAID ONLINE</div>' : ''}
         </div>
       </div>
-      <table class="pt-items">
+      <table class="pt-items${o.items.length > 12 ? ' many' : ''}">
         <thead><tr><th></th><th>Qty</th><th>Item</th><th>Cut / instructions</th><th>Scale price</th></tr></thead>
         <tbody>${o.items.map((it) => `<tr><td class="pt-box">☐</td><td class="pt-q">${esc(qty(it))}</td><td>${esc(it.product_name)}${it.sku ? ` <span class="pt-sku">SKU ${esc(it.sku)}</span>` : ''}</td><td>${it.options?.length ? optionChips(it, { print: true }) : esc(it.cut_instructions || '')}</td>
           <td class="pt-actual">${byScale(it) ? (it.actual_line_total_cents != null ? `<b>${money(it.actual_line_total_cents)}</b>` : '$ ______') : ''}</td></tr>`).join('')}</tbody>

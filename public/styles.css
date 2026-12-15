@@ -1867,3 +1867,34 @@ button.secondary.busy::after { border-color: rgba(39, 29, 24, .2); border-top-co
 }
 header.top h1 { white-space: nowrap; }
 @media (max-width: 700px) { .demo-tag { margin-left: 4px; padding: 0 6px; font-size: .56rem; } }
+/* Counter: a big order as a list in columns, to check against the bag. */
+.cc-items .cc-n { display: block; font-size: .78rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); margin: 4px 0 2px; }
+.cc-list { list-style: none; margin: 0; padding: 0; column-width: 230px; column-gap: 20px; color: var(--ink-2); }
+.cc-list li { break-inside: avoid; padding: 2px 0; font-size: .92rem; line-height: 1.35; }
+.cc-list li b { color: var(--text); font-variant-numeric: tabular-nums; }
+.cc-more > summary { cursor: pointer; font-weight: 650; font-size: .88rem; color: var(--accent); margin-top: 4px; width: fit-content; }
+.cc-more[open] > summary { margin-bottom: 2px; }
+/* Printed ticket for a big order: tighter rows so it fits on one page. */
+@media print {
+  .pt-items.many td { padding: 3px 4px; font-size: 11.5pt; }
+  .pt-items.many .pt-box { font-size: 13pt !important; }
+}
+@media print {
+  .pt-many .pt-items td { padding: 2px 4px; font-size: 11pt; }
+  .pt-many .pt-top { margin-bottom: 6px; }
+  .pt-many .pt-totals { margin-top: 6px !important; font-size: 10.5pt; }
+  .pt-many .pt-totals td { padding: 1px 4px; }
+  .pt-many .pt-thanks { margin: 6px 0 2px; }
+  .pt-many .pt-disclaimer { margin: 0 0 4px; }
+}
+@media print {
+  .pt-many { padding: 10px 14px; }
+  .pt-many .pt-num { font-size: 46pt; }
+  .pt-many .pt-name { font-size: 18pt; }
+  .pt-many .pt-due { font-size: 13pt; }
+  .pt-many .opt, .pt-many .opt-note { font-size: 8.5pt; padding: 0 5px; }
+}
+@media print {
+  .pt-many .pt-items td { padding: 1px 4px; font-size: 10.5pt; }
+  .pt-many .pt-foot { margin-top: 4px; padding-top: 4px; }
+}
