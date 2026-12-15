@@ -57,6 +57,9 @@ test('maps Ecwid items: package size × quantity → pounds at price per lb; req
     shippingPerson: { name: 'Pat', street: '12 Maple Ave', city: 'Springfield', stateOrProvinceCode: 'VA', postalCode: '22150' },
     paymentStatus: 'AWAITING_PAYMENT', externalTransactionId: '' })).order;
   assert.equal(del.fulfillment, 'delivery');
+  assert.equal(del.pickupDate, d, 'a delivery is counted on its day');
+  assert.equal(del.pickupTime, null, "a delivery doesn't take a pickup slot or number");
+  assert.match(del.notes, /Delivery time: \d{1,2}:\d{2} [AP]M/);
   assert.equal(del.deliveryAddress, '12 Maple Ave, Springfield, VA 22150');
   assert.equal(del.paymentStatus, null);
   assert.equal(del.orderRef, 'Ecwid 20417');

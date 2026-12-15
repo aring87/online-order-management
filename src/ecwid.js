@@ -79,7 +79,11 @@ function mapOrder(e) {
   const address = delivery ? [ship.street, ship.city, [ship.stateOrProvinceCode, ship.postalCode].filter(Boolean).join(' ')]
     .filter(Boolean).join(', ') : '';
   const number = e.orderNumber ?? e.id;
-  const notes = [e.orderComments, delivery && opt.shippingMethodName ? `Delivery: ${opt.shippingMethodName}` : ''].filter(Boolean).join('\n');
+  // A delivery keeps its day but takes no pickup time (no pickup slot or number); its time goes on the note.
+  const deliveryAt = delivery && pickup ? localTime(pickup) : null;
+  const twelve = (hm) => { const [h, m] = hm.split(':').map(Number); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
+  const notes = [e.orderComments, delivery && opt.shippingMethodName ? `Delivery: ${opt.shippingMethodName}` : '',
+    deliveryAt && deliveryAt !== '00:00' ? `Delivery time: ${twelve(deliveryAt)}` : ''].filter(Boolean).join('\n');
   const tx = String(e.externalTransactionId || '');
   const cents = (n) => Math.round(Number(n || 0) * 100);
   const itemsCents = (e.items || []).reduce((s, it) => s + cents(it.price) * (Number(it.quantity) || 1), 0);
@@ -99,7 +103,7 @@ function mapOrder(e) {
       status: 'new',
       fulfillment: delivery ? 'delivery' : 'pickup',
       pickupDate: pickup ? localDate(pickup) : null,
-      pickupTime: pickup ? localTime(pickup) : null,
+      pickupTime: pickup && !delivery ? localTime(pickup) : null,
       deliveryAddress: address,
       notes: notes.slice(0, 1000),
       createdAt: created ? utcStamp(created) : null,

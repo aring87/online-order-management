@@ -213,3 +213,13 @@ test('a holiday roast with an estimate still waits for its scale price', () => w
   assert.equal(w.data.weigh.all_weighed, true);
   assert.equal(w.data.weigh.items_actual_cents, 40512);
 }));
+
+test('the tablet address: shown once a password is set (login required to see it)', () => withServer(async (req) => {
+  const anon = await fetch(`${req.base}/api/admin/network`);
+  assert.equal(anon.status, 401);
+  const r = await req('/api/admin/network', { headers: AUTH });
+  assert.equal(r.status, 200);
+  assert.equal(r.data.password, true);
+  assert.ok(Array.isArray(r.data.urls));
+  for (const u of r.data.urls) assert.match(u, /^http:\/\/\d+\.\d+\.\d+\.\d+:\d+\/admin\.html$/);
+}));

@@ -69,3 +69,34 @@ test('the website order export is imported like the live store connection, once'
   assert.equal(rows2['Whole Turkey — 14-16 lb, seasoned'], 2);
   assert.equal(rows2['Whole Turkey · Spatchcock'], 2);
 });
+
+test('local deliveries take their day from "Delivery date and time" (no pickup slot); a re-import fills in a missing day', () => {
+  const db = openDb(':memory:');
+  const H = [...HEAD, 'Delivery date and time', 'delivery_time'];
+  const line = (o) => H.map((h, i) => (i === 9 ? '' : o[h] ?? ''));
+  const base = { email: 'dee@example.com', bill_person_name: 'Dee Livery', payment_status: 'Paid', payment_status_code: 'ACCEPTED',
+    shipping_method: 'Local delivery – ZONE 2', order_total: '120.00', sku: '6', name: 'Bone in Prime Rib Roast', price: '120.00',
+    quantity: '1', options: 'Size:4lbs', timestamp: 'Dec 10, 2025 10:00 AM', fulfillment_status_code: 'PROCESSING' };
+  const grid = parseCsv([H, line({ ...base, order_number: 'DEL01', 'Delivery date and time': '2025-12-23 10:00:00',
+    delivery_time: 'Dec 23, 2025 10:00 AM — 02:00 PM' })].map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(';')).join('\n'));
+  const [headers, ...rows] = grid;
+  importRows(db, { headers, rows, mapping: {} });
+  const o = db.prepare('SELECT * FROM orders').get();
+  assert.equal(o.pickup_date, '2025-12-23');              // counted on its day (prep list, holiday totals, stock)
+  assert.equal(o.pickup_time, null);                      // a delivery doesn't take a pickup slot or number
+  assert.equal(o.slot_number, null);
+  assert.equal(o.fulfillment, 'delivery');
+  assert.equal(o.status, 'picked_up');                    // its day has passed, though the store left it "Processing"
+  assert.match(o.notes, /Delivery window: 10:00 AM – 02:00 PM/);
+
+  // Imported earlier without its day (and left open): importing the export again fixes it.
+  db.prepare("UPDATE orders SET pickup_date = NULL, status = 'preparing', notes = 'Delivery: Local delivery – ZONE 2'").run();
+  const again = importRows(db, { headers, rows, mapping: {} });
+  assert.equal(again.orders_created, 0);
+  assert.equal(again.dates_added, 1);
+  const fixed = db.prepare('SELECT * FROM orders').get();
+  assert.equal(fixed.pickup_date, '2025-12-23');
+  assert.equal(fixed.status, 'picked_up');
+  assert.match(fixed.notes, /Delivery window/);
+  assert.equal(importRows(db, { headers, rows, mapping: {} }).dates_added, 0);   // and only once
+});

@@ -787,6 +787,14 @@ function createApp(db, {
 
   // ---------- Backups ----------
   app.get('/api/admin/backup', (req, res) => res.json(backups ? backups.status : { off: true }));
+  // Using it on a tablet or another computer in the shop: the addresses to type in (only with a password set —
+  // without one the program only answers on this computer).
+  app.get('/api/admin/network', (req, res) => {
+    const port = req.socket.localPort;
+    const ips = Object.values(require('node:os').networkInterfaces()).flat()
+      .filter((a) => a && a.family === 'IPv4' && !a.internal).map((a) => a.address);
+    res.json({ password: loginRequired, urls: loginRequired ? ips.map((ip) => `http://${ip}:${port}/admin.html`) : [] });
+  });
   app.post('/api/admin/backup', (req, res) => {
     if (!backups) return res.status(400).json({ error: 'Automatic backups are off.' });
     const st = backups.backupNow();

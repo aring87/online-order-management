@@ -42,13 +42,42 @@ function importEcwidExport(db, { headers, rows }, { today = new Date() } = {}) {
     groups.get(n).push(r);
   }
   const todayIso = localDate(today);
-  const result = { orders_created: 0, items_created: 0, customers_created: 0, duplicates: 0, skipped: [], source: 'website export' };
-  const exists = db.prepare('SELECT 1 FROM orders WHERE import_key = ?');
+  const result = { orders_created: 0, items_created: 0, customers_created: 0, duplicates: 0, dates_added: 0, skipped: [], source: 'website export' };
+  const exists = db.prepare('SELECT id, pickup_date, status, notes FROM orders WHERE import_key = ?');
+  // Local deliveries keep their day in "Delivery date and time" (pickups in "Pickup date and time"), and the
+  // window in "delivery_time" ("Dec 23, 2025 10:00 AM — 02:00 PM"). A delivery gets its day but no pickup time,
+  // so it doesn't take a pickup slot or a pickup number; the window goes on the order's note.
+  const whenOf = (r) => {
+    const delivery = /deliver|ship/i.test(get(r, 'shipping_method'));
+    const pickupAt = get(r, 'Pickup date and time');
+    const at = pickupAt || (delivery ? get(r, 'Delivery date and time') : '');
+    const m = at.match(/^(\d{4}-\d{2}-\d{2})(?:[ T](\d{2}:\d{2}))?/);
+    const win = delivery ? (get(r, 'delivery_time').match(/\d{1,2}:\d{2}\s*[AP]M\s*[—–-]\s*\d{1,2}:\d{2}\s*[AP]M/i) || [''])[0].replace(/\s*[—–-]\s*/, ' – ') : '';
+    return {
+      date: m ? m[1] : null,
+      time: pickupAt && m && m[2] && m[2] !== '00:00' ? m[2] : null,   // only a pickup has a pickup time
+      window: win ? `Delivery window: ${win}` : '',
+    };
+  };
 
   transaction(db, () => {
     for (const [number, lines] of groups) {
-      if (exists.get(`ecwid:${number}`)) { result.duplicates++; continue; }
       const r = lines[0];
+      const had = exists.get(`ecwid:${number}`);
+      if (had) {
+        // Imported before without its day (a delivery, before deliveries' dates were read): add the day now,
+        // and close it if that day has passed and it was left open.
+        const w = whenOf(r);
+        if (!had.pickup_date && w.date) {
+          const stale = ['new', 'preparing'].includes(had.status) && w.date < todayIso;
+          db.prepare(`UPDATE orders SET pickup_date = ?, status = ?, notes = ? WHERE id = ?`).run(
+            w.date, stale ? 'picked_up' : had.status,
+            w.window && !String(had.notes || '').includes(w.window) ? [had.notes, w.window].filter(Boolean).join('\n') : had.notes, had.id);
+          result.dates_added++;
+        }
+        result.duplicates++;
+        continue;
+      }
       const pay = get(r, 'payment_status_code').toUpperCase();
       const ful = get(r, 'fulfillment_status_code').toUpperCase();
       if (pay === 'INCOMPLETE') { result.skipped.push({ row: number, reason: 'unfinished checkout' }); continue; }
@@ -79,9 +108,10 @@ function importEcwidExport(db, { headers, rows }, { today = new Date() } = {}) {
       if (!e.items.length) { result.skipped.push({ row: number, reason: 'no items' }); continue; }
       const { customer, order } = mapOrder(e);
       // The export's dates are the shop's local time ("2025-12-23 10:30:00", "Dec 2, 2026 6:51 PM").
-      const pickup = get(r, 'Pickup date and time').match(/^(\d{4}-\d{2}-\d{2})(?:[ T](\d{2}:\d{2}))?/);
-      order.pickupDate = pickup ? pickup[1] : null;
-      order.pickupTime = pickup && pickup[2] && pickup[2] !== '00:00' ? pickup[2] : null;
+      const w = whenOf(r);
+      order.pickupDate = w.date;
+      order.pickupTime = w.time;
+      if (w.window) order.notes = [order.notes, w.window].filter(Boolean).join('\n');
       const placed = new Date(get(r, 'timestamp'));
       order.createdAt = Number.isNaN(placed.getTime()) ? null : placed.toISOString().slice(0, 19).replace('T', ' ');
       // Status: cancelled / refunded; done if it was handed over or its day has passed; otherwise as the store has it.
