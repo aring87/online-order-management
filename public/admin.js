@@ -48,6 +48,7 @@ const ICON = {
   help: svgI('<circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 0 1 4.85.85c0 1.7-2.45 2.05-2.45 3.6M12 17.2v.01"/>'),
   info: svgI('<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.8v.01"/>'),
   trash: svgI('<path d="M4 7h16M9.5 7V4.5h5V7M6 7l1 13h10l1-13M10 11v5.5M14 11v5.5"/>'),
+  chart: svgI('<path d="M4 20h16M7 20V11M12 20V5M17 20v-6"/>'),
   cards: svgI('<rect x="3" y="8" width="13" height="12" rx="2"/><path d="M7 5h11a3 3 0 0 1 3 3v9"/>'),
 };
 // Static buttons and menu items in the page: <button data-ic="print">Print</button> gets its icon here.
@@ -109,11 +110,21 @@ function snack(html, { undo = null, ms = 6000 } = {}) {
   clearTimeout(snackTimer);
   snackTimer = setTimeout(hide, ms);
 }
+// Phone numbers as people write them: "+15713886456", "5713886456" and "571 388 6456" all show as (571) 388-6456.
+// Anything that isn't a US number is shown as it was typed.
+function fmtPhone(p) {
+  const raw = String(p ?? '').trim();
+  const d = raw.replace(/\D/g, '');
+  const ten = d.length === 11 && d[0] === '1' ? d.slice(1) : d.length === 10 ? d : null;
+  return ten && !/[a-z]/i.test(raw) ? `(${ten.slice(0, 3)}) ${ten.slice(3, 6)}-${ten.slice(6)}` : raw;
+}
 const STATUSES = { new: 'New', preparing: 'Preparing', ready: 'Ready', picked_up: 'Picked up / Delivered', cancelled: 'Cancelled' };
 const when = (s) => s ? new Date(s.replace(' ', 'T') + 'Z').toLocaleDateString([], { dateStyle: 'medium' }) : '—';
 const day = (s) => s ? new Date(s + 'T00:00').toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) : '';
 const badge = (st) => `<span class="badge ${st}">${STATUSES[st] || st}</span>`;
 // Website options for an item: [2 × 3 lb packs] [✓ Crack & tie] [Dry-aged: no] [Thickness 1.5"], then special requests.
+// Website questions that say nothing on their own ("Options", "Select Variety"): the chip shows just the answer.
+const GENERIC_Q = /^(options?|select( an?)?( option| variety| type)?|variety|type|choose( one| an option)?|choice)$/i;
 function optionChips(it, { print = false } = {}) {
   const opts = Array.isArray(it.options) ? it.options : [];
   if (!opts.length) return '';
@@ -131,6 +142,10 @@ function optionChips(it, { print = false } = {}) {
       chips.push(`<span class="opt opt-no" title="${q}: ${esc(o.value)}">${esc(o.label)}: no</span>`);
     } else if (o.kind === 'note') {
       notes.push(`<span class="opt-note" title="${q}">✂ ${esc(o.value)}</span>`);
+    } else if (/^as[- ]?is\b/i.test(o.value)) {
+      chips.push(`<span class="opt opt-no" title="${q}: ${esc(o.value)}">${esc(o.value)}</span>`);   // "As-is": nothing to do, so it stays quiet
+    } else if (GENERIC_Q.test(o.label)) {
+      chips.push(`<span class="opt opt-choice" title="${q}"><b>${esc(o.value)}</b></span>`);         // "Options: Spatchcock" → "Spatchcock"
     } else {
       chips.push(`<span class="opt opt-choice" title="${q}">${esc(o.label)}: <b>${esc(o.value)}</b></span>`);
     }
@@ -359,7 +374,7 @@ async function loadCustomers() {
   $('#customer-list').innerHTML = customers.map((c) => `
     <li><a href="#customer/${c.id}" class="${String(c.id) === String(selectedId) ? 'selected' : ''}">
       <span class="c-name">${esc(c.name)}${c.open_orders ? ` <span class="badge new">${c.open_orders} open</span>` : ''}</span>
-      <span class="c-meta">${esc(c.phone || c.email || '')}</span>
+      <span class="c-meta">${esc(c.phone ? fmtPhone(c.phone) : c.email || '')}</span>
       <span class="c-meta">${c.order_count} order${c.order_count === 1 ? '' : 's'} · last ${when(c.last_order_at)}</span>
     </a></li>`).join('') || (q ? `<li class="cl-none"><b>No customer matches "${esc(q)}"</b><span class="muted">Try part of the name, the phone number or an item they ordered.</span></li>` : '');
 }
@@ -422,7 +437,7 @@ function renderOrder(o) {
 let dialogOrderId = null;
 function renderOrderDialog(o) {
   $('#od-name').textContent = o.customer_name || '';
-  $('#od-phone').innerHTML = o.customer_phone ? `<a href="tel:${esc(o.customer_phone)}">${esc(o.customer_phone)}</a>` : '';
+  $('#od-phone').innerHTML = o.customer_phone ? `<a href="tel:${esc(o.customer_phone)}">${esc(fmtPhone(o.customer_phone))}</a>` : '';
   $('#od-customer').href = `#customer/${o.customer_id}`;
   $('#od-body').innerHTML = renderOrder(o);
 }
@@ -503,7 +518,7 @@ async function loadCustomer(id, { quiet = false } = {}) {
   $('#customer-head').innerHTML = `
     <h2>${esc(c.name)}</h2>
     <div class="contact">
-      ${c.phone ? `<a href="tel:${esc(c.phone)}">${ICON.phone}${esc(c.phone)}</a>` : ''}
+      ${c.phone ? `<a href="tel:${esc(c.phone)}">${ICON.phone}${esc(fmtPhone(c.phone))}</a>` : ''}
       ${c.email ? `<a href="mailto:${esc(c.email)}">${ICON.mail}${esc(c.email)}</a>` : ''}
       ${!c.phone && !c.email ? '<span class="muted">No phone or email on file</span>' : ''}
     </div>
@@ -636,7 +651,7 @@ function renderByCustomer(orders, print) {
       const c = list[0];
       const total = list.reduce((s, o) => s + orderTotal(o), 0);
       return groupHtml(
-        `${custLink(c, print)}${c.customer_phone ? ` <span class="muted">${esc(c.customer_phone)}</span>` : ''}`,
+        `${custLink(c, print)}${c.customer_phone ? ` <span class="muted">${esc(fmtPhone(c.customer_phone))}</span>` : ''}`,
         `${list.length} order${list.length === 1 ? '' : 's'} · ${money(total)}`,
         `<table class="stack gtable"><tbody>${list.map((o) => `<tr>
           <td class="primary w-num">${num(o)}</td>
@@ -718,7 +733,7 @@ function renderByDay(orders, print) {
     `<table class="stack gtable"><tbody>${withSlotRows(g.list, g.key === '0000').map((o) => o.slotRow ? `<tr class="slot-row"><td colspan="6">${ICON.clock}${esc(o.label)} <span class="muted">· ${o.count} order${o.count === 1 ? '' : 's'}</span></td></tr>` : `<tr>
       <td class="primary w-num">${num(o)}</td>
       <td data-label="Time" class="w-time">${o.pickup_time ? clock(o.pickup_time) : '<span class="muted">—</span>'}${g.key === '0000' ? `<div class="muted">${new Date(o.pickup_date + 'T00:00').toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })}</div>` : ''}</td>
-      <td data-label="Customer" class="w-cust">${custLink(o, print)}${o.customer_phone ? `<div class="muted">${esc(o.customer_phone)}</div>` : ''}</td>
+      <td data-label="Customer" class="w-cust">${custLink(o, print)}${o.customer_phone ? `<div class="muted">${esc(fmtPhone(o.customer_phone))}</div>` : ''}</td>
       <td data-label="Items" class="items-col">${itemsInline(o)}</td>
       <td data-label="Total" class="num w-money">${money(orderTotal(o))} ${paid(o)}</td>
       <td data-label="Status" class="w-status">${statusCell(o, print)}</td></tr>`).join('')}</tbody></table>`, g.cls)).join('');
@@ -730,7 +745,7 @@ function renderByOrder(orders, print) {
     <thead><tr><th>#</th><th>Customer</th><th>Items</th><th>Pickup</th><th class="num">Total</th><th>Status</th></tr></thead>
     <tbody>${sorted.map((o) => `<tr>
       <td class="primary w-num">${num(o)}<span class="mobile-only"> · ${custLink(o, print)}</span></td>
-      <td data-label="Customer" class="w-cust hide-mobile">${custLink(o, print)}<div class="muted">${esc(o.customer_phone || o.customer_email || '')}</div></td>
+      <td data-label="Customer" class="w-cust hide-mobile">${custLink(o, print)}<div class="muted">${esc(o.customer_phone ? fmtPhone(o.customer_phone) : o.customer_email || '')}</div></td>
       <td data-label="Items" class="items-col">${itemsInline(o)}</td>
       <td data-label="Pickup" class="w-due">${dueCell(o)}</td>
       <td data-label="Total" class="num w-money">${money(orderTotal(o))} ${paid(o)}</td>
@@ -798,11 +813,11 @@ async function loadSlots() {
     const pct = s.max ? Math.min(100, Math.round((s.count / s.max) * 100)) : 0;
     const level = s.full ? 'full' : pct >= 70 ? 'busy' : s.count ? 'some' : 'empty';
     return `<div class="slot-card ${level}">
-      <div class="slot-head"><b>${clock(s.start)} – ${clock(s.end)}${s.numbers ? ` <span class="slot-range">#${s.numbers.first}–${s.numbers.last}</span>` : ''}</b>
-        <span class="slot-count">${s.count}${s.max ? ` / ${s.max}` : ''}${s.full ? ' · FULL' : ''}</span></div>
+      <div class="slot-head"><b>${clock(s.start)} – ${clock(s.end)}${s.numbers ? ` <span class="slot-range">#${s.numbers.first}–${s.numbers.last}${s.full ? ' <span class="slot-fullpill">Full</span>' : ''}</span>` : s.full ? ' <span class="slot-fullpill">Full</span>' : ''}</b>
+        <span class="slot-count">${s.count}${s.max ? ` / ${s.max}` : ''}</span></div>
       ${s.max ? `<div class="slot-bar"><span style="width:${pct}%"></span></div>` : ''}
-      ${s.orders.length ? `<ul class="slot-orders">${s.orders.map((o) => `<li class="${o.status === 'picked_up' ? 'sl-done' : ''}"><a href="#customer/${o.customer_id}" data-open-order="${o.id}">${num(o)} ${esc(o.customer_name)}</a>
-        <span class="muted">${o.item_count} item${o.item_count === 1 ? '' : 's'}</span>${paid(slotOrders.find((x) => x.id === o.id) || o)}${pickupBtn(o)}</li>`).join('')}</ul>`
+      ${s.orders.length ? `<ul class="slot-orders">${s.orders.map((o) => `<li class="${o.status === 'picked_up' ? 'sl-done' : ''}"><span class="sl-who"><a href="#customer/${o.customer_id}" data-open-order="${o.id}">${num(o)} ${esc(o.customer_name)}</a>
+        <span class="sl-meta"><span class="muted">${o.item_count} item${o.item_count === 1 ? '' : 's'}</span>${paid(slotOrders.find((x) => x.id === o.id) || o)}</span></span>${pickupBtn(o)}</li>`).join('')}</ul>`
         : '<p class="muted slot-free">No orders</p>'}
     </div>`;
   }).join('');
@@ -973,6 +988,7 @@ function setTab(tab) {
   $('#t-range').classList.toggle('hidden', tab !== 'sales');
   $('#t-picklists').classList.toggle('hidden', tab !== 'holiday');
   document.querySelector('#t-group [data-group="summary"]').classList.toggle('hidden', tab !== 'holiday');
+  document.querySelector('#t-group [data-group="review"]').classList.toggle('hidden', tab !== 'holiday');
   document.querySelector('.t-fslot').classList.toggle('hidden', tab === 'sales');
   setGroupBy(tPrefs[`group_${tab}`] || (tab === 'holiday' ? 'summary' : 'item'));
   updateCustom();
@@ -994,13 +1010,17 @@ function updateCustom() {
 }
 tPrefs.group ||= 'item';
 function setGroupBy(g) {
-  if (g === 'summary' && tPrefs.tab !== 'holiday') g = 'item';
+  if ((g === 'summary' || g === 'review') && tPrefs.tab !== 'holiday') g = 'item';
   tPrefs.group = g; tPrefs[`group_${tPrefs.tab}`] = g; saveT();
   document.querySelectorAll('#t-group [data-group]').forEach((b) => {
     b.classList.toggle('active', b.dataset.group === g); b.setAttribute('aria-checked', b.dataset.group === g);
   });
   $('#t-cut').classList.toggle('hidden', g !== 'cut');
   document.querySelector('.t-fsource').classList.toggle('hidden', g === 'summary');   // the Summary always counts every order
+  // The review always looks at every order of the holiday: no filters; and pick lists belong to the prep side.
+  $('#t-filters').classList.toggle('hidden', g === 'review');
+  $('#t-picklists').classList.toggle('hidden', tPrefs.tab !== 'holiday' || g === 'review');
+  $('#view-totals').classList.toggle('review-mode', g === 'review');
   updateFilterCount();
 }
 // ⚙ Filters: how many are on, so nothing is hidden by surprise.
@@ -1014,7 +1034,7 @@ $('#t-group').addEventListener('click', (e) => {
   const b = e.target.closest('[data-group]');
   if (!b) return;
   setGroupBy(b.dataset.group);
-  if (b.dataset.group === 'summary') loadTotals().catch(() => {});
+  if (b.dataset.group === 'summary' || b.dataset.group === 'review') loadTotals().catch(() => {});
   else if (totalsData) renderTotals();
 });
 $('#t-cut').addEventListener('change', () => { if (totalsData) renderTotals(); });
@@ -1192,6 +1212,9 @@ function currentRange() {
 }
 function totalsTitle() {
   const [from, to] = currentRange();
+  if (tPrefs.group === 'review' && tPrefs.tab === 'holiday') {
+    return `${prepHoliday ? prepHoliday.name : 'Holiday'} · season review · ${from === to ? dLong(from) : `${day(from)} – ${day(to)}`} · every order, phone + website`;
+  }
   const what = tPrefs.tab === 'holiday' ? (prepHoliday ? prepHoliday.name : 'Holidays') : tPrefs.mode === 'prep' ? 'Prep list' : 'Sales';
   const when = !from && !to ? 'all time' : from === to ? (tPrefs.mode === 'prep' ? `pickup ${dLong(from)}` : dLong(from))
     : `${tPrefs.mode === 'prep' ? 'pickup ' : ''}${day(from)} – ${day(to)}`;
@@ -1223,14 +1246,17 @@ async function loadTotals() {
   else if (slot) { p.set('time_from', slot); p.set('time_to', hhmm(toMin(slot) + pickupHours.slot_minutes)); }
   const wantSummary = tPrefs.group === 'summary' && tPrefs.mode === 'prep' && from && to;
   const seq = ++totalsSeq;   // tapping quickly (a holiday, then Summary) starts two loads: only the newest counts
-  const [items, summary] = await Promise.all([api(`/api/admin/reports/items?${p}`),
+  const wantReview = tPrefs.group === 'review' && tPrefs.tab === 'holiday' && from && to;
+  const [items, summary, review] = await Promise.all([api(`/api/admin/reports/items?${p}`),
     // Like the holiday sheets' Summary: always phone and website orders together (the source filter doesn't apply).
     wantSummary ? api(`/api/admin/reports/holiday-summary?${summaryParams(p)}`).catch(() => null) : null,
+    wantReview ? loadReview(from, to).catch(() => null) : null,
     loadPrepDays(from, to).catch(() => {}), loadHolidays().catch(() => {})]);
   await Promise.all([loadHolidayDays().catch(() => {}), loadStock().catch(() => {})]);
   if (seq !== totalsSeq) return;
   totalsData = items;
   summaryData = summary;
+  reviewData = review;
   renderTotals();
 }
 
@@ -1356,7 +1382,211 @@ function renderTotals() {
     <div class="stat"><div class="v">${d.totals.orders}</div><div class="l">Orders</div></div>
     ${tPrefs.mode === 'sales' ? `<div class="stat"><div class="v">${money(d.totals.revenue_cents)}</div><div class="l">Sales (est.)</div></div>` : ''}` : '';
   $('#t-out').innerHTML = summary ? summaryHtml(summaryData, false) : tPrefs.group === 'cut' ? byCutHtml(d, false) : totalsHtml(d, false);
+  if (tPrefs.group === 'review' && tPrefs.tab === 'holiday') {
+    // The season review has its own numbers and layout.
+    $('#t-stats').innerHTML = '';
+    $('#t-daygrid').classList.add('hidden');
+    $('#t-empty').classList.add('hidden');
+    $('#t-out').innerHTML = reviewHtml(reviewData, false);
+  }
   fitDayGrids();
+}
+
+// ================= Season review (Holidays → Review) =================
+// After a holiday rush (or during it): how it went against last year, whether every dollar is settled,
+// and the orders that still need a look — each one opens with a click. Prints, and exports to Excel.
+let reviewData = null;
+function lastYearOf(h) {
+  if (!h) return null;
+  const key = h.key.replace(/(\d{4})$/, (y) => String(Number(y) - 1));
+  return key !== h.key ? holidays.find((x) => x.key === key) || null : null;
+}
+async function loadReview(from, to) {
+  const last = !holDay ? lastYearOf(prepHoliday) : null;
+  const get = (f, t) => api(`/api/admin/orders/browse?show=all&from=${f}&to=${t}`);
+  const [orders, lastOrders] = await Promise.all([get(from, to), last ? get(last.from, last.to).catch(() => null) : null]);
+  return { from, to, orders, last, lastOrders };
+}
+const doneAdj = (o, kind) => o.weigh.adjustments.filter((a) => a.status === 'done' && a.kind === kind).reduce((s, a) => s + a.amount_cents, 0);
+const lineFinal = (i) => i.actual_line_total_cents ?? i.line_total_cents;
+function seasonNumbers(orders) {
+  const live = orders.filter((o) => o.status !== 'cancelled');
+  const sum = (f) => live.reduce((s, o) => s + (f(o) || 0), 0);
+  return {
+    live, cancelled: orders.filter((o) => o.status === 'cancelled'),
+    orders: live.length,
+    customers: new Set(live.map((o) => o.customer_id)).size,
+    sales: sum((o) => o.weigh.actual_cents),
+    estimated: sum((o) => o.weigh.estimated_cents),
+    website: live.filter((o) => o.source === 'online').length,
+    phone: live.filter((o) => o.source === 'manual').length,
+    imported: live.filter((o) => o.source === 'import').length,
+    paidOnline: sum((o) => o.weigh.paid_online_cents),
+    collected: sum((o) => doneAdj(o, 'collected')),
+    charged: sum((o) => doneAdj(o, 'charge')),
+    refunded: sum((o) => o.weigh.refunded_cents),
+    waived: sum((o) => doneAdj(o, 'waive')),
+    received: sum((o) => o.weigh.received_cents),
+  };
+}
+// What still needs a look before the season is closed out. Orders brought in from the holiday sheets
+// had their money handled on paper, so they're counted in sales but not money-checked.
+function seasonChecks(live) {
+  const today = todayISO();
+  const tracked = (o) => o.source !== 'import';
+  const passed = (o) => o.pickup_date && o.pickup_date < today;
+  const owed = (o) => Math.max(0, o.weigh.outstanding_cents);
+  return [
+    { title: 'Never marked picked up', tone: 'warn', amt: (o) => o.weigh.actual_cents,
+      hint: 'The pickup day has passed. Picked up? Mark it picked up. A no-show? Call them, or cancel it.',
+      list: live.filter((o) => passed(o) && ['new', 'preparing', 'ready'].includes(o.status)) },
+    { title: 'Card charge failed', tone: 'danger', amt: owed, hint: 'Open the order to charge it again, or record how it was paid.',
+      list: live.filter((o) => o.charge_error) },
+    { title: 'Card on hold, not charged yet', tone: 'danger', amt: (o) => o.weigh.hold_cents,
+      hint: 'Mark it Ready (or Charge now) before the hold runs out, or the money is lost.',
+      list: live.filter((o) => o.weigh.on_hold && (passed(o) || (o.weigh.hold_charge_by && o.weigh.hold_charge_by <= shiftDay(today, 1)))) },
+    { title: 'Picked up, no payment recorded', tone: 'warn', amt: owed, hint: 'Paid at the counter? Open the order and mark it paid, or waive it.',
+      list: live.filter((o) => tracked(o) && o.status === 'picked_up' && o.weigh.pay_state === 'pay_at_pickup') },
+    { title: 'Still owes a balance', tone: 'warn', amt: owed, hint: 'The weighed price came to more than they paid.',
+      list: live.filter((o) => tracked(o) && o.weigh.pay_state === 'owes' && !o.weigh.pending_link && !o.charge_error) },
+    { title: 'Payment link not paid yet', tone: 'warn', amt: (o) => o.weigh.pending_link.amount_cents, hint: 'Send the link again, or record it as paid another way.',
+      list: live.filter((o) => o.weigh.pending_link) },
+    { title: 'Refund owed to the customer', tone: 'warn', amt: (o) => -o.weigh.outstanding_cents, hint: 'The weighed price came to less than they paid.',
+      list: live.filter((o) => tracked(o) && o.weigh.pay_state === 'refund_due') },
+  ].filter((c) => c.list.length);
+}
+function rvDelta(now, then, isMoney = false) {
+  if (!then) return '';
+  const pct = Math.round(((now - then) / then) * 100);
+  return `<span class="rv-delta ${pct > 0 ? 'up' : pct < 0 ? 'down' : ''}">${pct > 0 ? '▲' : pct < 0 ? '▼' : '='} ${Math.abs(pct)}%</span>
+    <span class="muted">vs ${isMoney ? money(then) : then.toLocaleString()} last year</span>`;
+}
+// Best sellers: by final sales, with how much and how many orders (and last year's sales for the same item).
+function bestSellers(live, limit = 12) {
+  const m = new Map();
+  for (const o of live) for (const i of o.items) {
+    const k = i.product_name.trim();
+    const e = m.get(k) || { name: k, lb: 0, each: 0, orders: new Set(), sales: 0 };
+    if (i.unit === 'lb') e.lb += Number(i.actual_quantity ?? i.quantity) || 0; else e.each += Number(i.quantity) || 0;
+    e.orders.add(o.id); e.sales += lineFinal(i) || 0;
+    m.set(k, e);
+  }
+  return [...m.values()].sort((a, b) => b.sales - a.sales || b.orders.size - a.orders.size).slice(0, limit)
+    .map((e) => ({ ...e, lb: Math.round(e.lb * 100) / 100, orders: e.orders.size }));
+}
+function reviewHtml(r, print = false) {
+  if (!r) return '';
+  const n = seasonNumbers(r.orders);
+  const l = r.lastOrders ? seasonNumbers(r.lastOrders) : null;
+  if (!n.orders && !n.cancelled.length) {
+    return `<div class="empty-state"><span class="es-ic">${ICON.chart}</span><b>No orders for ${esc(prepHoliday?.name || 'this holiday')} yet</b>
+      <p class="muted">The review fills in as orders come in: sales, money still to settle, and how it compares with last year.</p></div>`;
+  }
+  const link = (o) => (print ? `${num(o)} ${esc(o.customer_name)}` : `<a href="#customer/${o.customer_id}" data-open-order="${o.id}">${num(o)} ${esc(o.customer_name)}</a>`);
+  const lastIds = new Set((l?.live || []).map((o) => o.customer_id));
+  const back = l ? new Set(n.live.filter((o) => lastIds.has(o.customer_id)).map((o) => o.customer_id)).size : null;
+  const avg = n.orders ? Math.round(n.sales / n.orders) : 0;
+  const lavg = l?.orders ? Math.round(l.sales / l.orders) : 0;
+  const kpi = (v, label, sub) => `<div class="rv-kpi"><div class="rv-l">${label}</div><div class="rv-v">${v}</div><div class="rv-sub">${sub || '&nbsp;'}</div></div>`;
+  const kpis = `<div class="rv-kpis">
+    ${kpi(n.orders.toLocaleString(), 'Orders', l ? rvDelta(n.orders, l.orders) : '')}
+    ${kpi(money(n.sales), 'Sales', l ? rvDelta(n.sales, l.sales, true) : '<span class="muted">after weighing</span>')}
+    ${kpi(money(avg), 'Average order', l ? rvDelta(avg, lavg, true) : '')}
+    ${kpi(n.customers.toLocaleString(), 'Customers', back != null ? `<span class="muted"><b>${back}</b> also ordered last year</span>` : '')}
+  </div>`;
+
+  const checks = seasonChecks(n.live);
+  const toCheck = checks.reduce((s, c) => s + c.list.length, 0);
+  const row = (label, v, cls = '') => `<tr class="${cls}"><td>${label}</td><td class="num">${v}</td></tr>`;
+  const diff = n.sales - n.estimated;
+  const moneyCard = `<section class="rv-card">
+    <h3 class="rv-h">${ICON.cash}Money check</h3>
+    <table class="rv-money">
+      ${row('Ordered (estimated)', money(n.estimated))}
+      ${row('After weighing (final)', `${money(n.sales)}${diff ? ` <span class="muted">(${diff > 0 ? '+' : '−'}${money(Math.abs(diff))})</span>` : ''}`)}
+      ${row('Paid online by card', money(n.paidOnline))}
+      ${n.collected ? row('Paid at the counter', money(n.collected)) : ''}
+      ${n.charged ? row('Extra charged after weighing', money(n.charged)) : ''}
+      ${n.refunded ? row('Refunded', `−${money(n.refunded)}`) : ''}
+      ${n.waived ? row('Waived (let go)', money(n.waived)) : ''}
+      ${row('Received', money(n.received), 'rv-total')}
+    </table>
+    <div class="rv-status ${toCheck ? 'warn' : 'ok'}">${toCheck ? `${ICON.warn}<span><b>${toCheck} order${toCheck === 1 ? '' : 's'} to check</b> — listed below.</span>`
+      : `${ICON.check}<span><b>Everything is settled.</b> Every order is picked up and paid.</span>`}</div>
+    ${n.imported ? `<p class="rv-note muted">${n.imported} order${n.imported === 1 ? '' : 's'} came from the holiday sheets. Their money was handled on paper, so they count in sales but aren't checked here.</p>` : ''}
+  </section>`;
+
+  const parts = [['Website', n.website, 'web'], ['Phone & in-store', n.phone, 'phone'], ['Holiday sheets', n.imported, 'sheet']].filter(([, v]) => v);
+  const days = [...new Set(n.live.concat(n.cancelled).map((o) => o.pickup_date).filter(Boolean))].sort();
+  const lastDays = l ? [...new Set(l.live.map((o) => o.pickup_date).filter(Boolean))].sort() : [];
+  const busiest = days.map((d) => [d, n.live.filter((o) => o.pickup_date === d).length]).sort((a, b) => b[1] - a[1])[0];
+  const mixCard = `<section class="rv-card">
+    <h3 class="rv-h">${ICON.store}Where the orders came from</h3>
+    <div class="rv-bar">${parts.map(([t, v, c]) => `<span class="rv-seg ${c}" style="flex:${v}" title="${t}: ${v}"></span>`).join('')}</div>
+    <div class="rv-legend">${parts.map(([t, v, c]) => `<div><i class="rv-dot ${c}"></i>${t}<b>${v.toLocaleString()}</b><span class="muted">${Math.round((v / n.orders) * 100)}%</span></div>`).join('')}</div>
+    <div class="rv-facts">
+      ${busiest ? `<div><span class="muted">Busiest day</span><b>${esc(shortDay(busiest[0]))} · ${busiest[1]} orders</b></div>` : ''}
+      <div><span class="muted">Cancelled</span><b>${n.cancelled.length}${n.cancelled.length ? ` · ${money(n.cancelled.reduce((s, o) => s + o.weigh.estimated_cents, 0))}` : ''}</b></div>
+      ${l ? `<div><span class="muted">Last year</span><b>${esc(r.last.name)} · ${l.orders} orders</b></div>` : '<div><span class="muted">Last year</span><b>No orders on record</b></div>'}
+    </div>
+  </section>`;
+
+  const checksHtml = checks.length ? `<section class="rv-section">
+    <h3 class="rv-h">${ICON.warn}Needs a look <span class="rv-count">${toCheck}</span></h3>
+    <div class="rv-checks">${checks.map((c) => `<div class="rv-check tone-${c.tone}">
+      <header><b>${esc(c.title)}</b><span class="rv-count">${c.list.length}</span><span class="rv-sum">${money(c.list.reduce((s, o) => s + (c.amt(o) || 0), 0))}</span></header>
+      <p class="muted">${esc(c.hint)}</p>
+      <ul>${c.list.map((o) => `<li><span class="rv-who">${link(o)}</span><span class="muted">${o.pickup_date ? esc(shortDay(o.pickup_date)) : 'No date'}${o.customer_phone ? ` · ${esc(fmtPhone(o.customer_phone))}` : ''}</span><b class="num">${money(c.amt(o) || 0)}</b></li>`).join('')}</ul>
+    </div>`).join('')}</div></section>` : '';
+
+  const dayRows = days.map((d, i) => {
+    const list = n.live.filter((o) => o.pickup_date === d);
+    const ld = lastDays[i] ? l.live.filter((o) => o.pickup_date === lastDays[i]).length : null;
+    return `<tr><th scope="row">${esc(shortDay(d))}</th><td>${list.length}</td>
+      <td>${list.filter((o) => o.status === 'picked_up').length}</td>
+      <td>${n.cancelled.filter((o) => o.pickup_date === d).length || '–'}</td><td class="num">${money(list.reduce((s, o) => s + o.weigh.actual_cents, 0))}</td>
+      ${l ? `<td class="muted" ${ld != null ? `title="${esc(dLong(lastDays[i]))}"` : ''}>${ld != null ? ld : '–'}</td>` : ''}</tr>`;
+  }).join('');
+  const daysCard = `<section class="rv-card rv-wide">
+    <h3 class="rv-h">${ICON.calendar}Day by day</h3>
+    <div class="rv-scroll"><table class="rv-table"><thead><tr><th>Day</th><th>Orders</th><th>Picked up</th><th>Cancelled</th><th class="num">Sales</th>${l ? '<th title="Orders on the same day of last year\'s holiday">Last year</th>' : ''}</tr></thead>
+      <tbody>${dayRows}</tbody>
+      <tfoot><tr><th scope="row">All days</th><td>${n.orders}</td><td>${n.live.filter((o) => o.status === 'picked_up').length}</td>
+        <td>${n.cancelled.length || '–'}</td><td class="num">${money(n.sales)}</td>${l ? `<td class="muted">${l.orders}</td>` : ''}</tr></tfoot></table></div>
+  </section>`;
+
+  const best = bestSellers(n.live);
+  const lastBest = l ? new Map(bestSellers(l.live, 1000).map((e) => [e.name.toLowerCase(), e])) : null;
+  const bestCard = `<section class="rv-card rv-wide">
+    <h3 class="rv-h">${ICON.list}Best sellers</h3>
+    <div class="rv-scroll"><table class="rv-table"><thead><tr><th>Item</th><th>Sold</th><th>Orders</th><th class="num">Sales</th>${l ? '<th class="num">Last year</th>' : ''}</tr></thead>
+      <tbody>${best.map((e) => {
+        const ly = lastBest?.get(e.name.toLowerCase());
+        return `<tr><th scope="row">${esc(e.name)}</th><td>${esc(fmtQty(e.lb, e.each))}</td><td>${e.orders}</td><td class="num">${money(e.sales)}</td>
+          ${l ? `<td class="num muted">${ly ? money(ly.sales) : '–'}</td>` : ''}</tr>`;
+      }).join('')}</tbody></table></div>
+  </section>`;
+
+  const cancelled = n.cancelled.length ? `<details class="rv-cancel" ${print ? 'open' : ''}><summary>${n.cancelled.length} cancelled order${n.cancelled.length === 1 ? '' : 's'}</summary>
+    <ul>${n.cancelled.map((o) => `<li><span class="rv-who">${link(o)}</span><span class="muted">${o.pickup_date ? esc(shortDay(o.pickup_date)) : 'No date'}</span><b class="num">${money(o.weigh.estimated_cents)}</b></li>`).join('')}</ul></details>` : '';
+
+  return `<div class="review">${kpis}<div class="rv-grid">${moneyCard}${mixCard}</div>${checksHtml}<div class="rv-grid">${daysCard}${bestCard}</div>${cancelled}</div>`;
+}
+// Excel: one row per order with every money column, for the books.
+function reviewCsv(r) {
+  const cell = (v) => { const s = String(v ?? ''); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+  const d = (c) => (c / 100).toFixed(2);
+  const src = { online: 'Website', manual: 'Phone / in store', import: 'Holiday sheets' };
+  const pay = { paid: 'Paid online', paid_in_store: 'Paid in store', pay_at_pickup: 'Not paid', owes: 'Owes', refund_due: 'Refund owed', on_hold: 'Card on hold', settled: 'Settled', cancelled: 'Cancelled' };
+  const lines = [['Order', 'Pickup #', 'Pickup day', 'Time', 'Customer', 'Phone', 'Email', 'From', 'Status', 'Items',
+    'Estimated ($)', 'Final ($)', 'Paid online ($)', 'Paid at counter ($)', 'Extra charged ($)', 'Refunded ($)', 'Received ($)', 'Balance ($)', 'Payment']];
+  for (const o of r.orders) {
+    lines.push([o.id, o.slot_number ?? '', o.pickup_date || '', o.pickup_time ? clock(o.pickup_time) : '', o.customer_name, fmtPhone(o.customer_phone || ''), o.customer_email || '',
+      src[o.source] || o.source, STATUSES[o.status] || o.status, o.items.map((i) => `${qty(i)} ${i.product_name}`).join('; '),
+      d(o.weigh.estimated_cents), d(o.weigh.actual_cents), d(o.weigh.paid_online_cents), d(doneAdj(o, 'collected')), d(doneAdj(o, 'charge')),
+      d(o.weigh.refunded_cents), d(o.weigh.received_cents), d(o.status === 'cancelled' ? 0 : o.weigh.outstanding_cents), pay[o.weigh.pay_state] || o.weigh.pay_state]);
+  }
+  return lines.map((l) => l.map(cell).join(',')).join('\r\n');
 }
 
 // ---- 📦 Holiday stock: "we have 250 ribs, 12 turkeys…" and what's left after every order (website + phone). ----
@@ -1516,6 +1746,12 @@ function cutSheetHtml(s, d, print) {
 
 $('#t-print').addEventListener('click', () => {
   if (!totalsData) return;
+  if (tPrefs.group === 'review' && reviewData) {
+    $('#print-area').innerHTML = `<div class="pl pl-review"><h1>${esc(totalsTitle())}</h1>
+      <p class="pl-meta">Printed ${new Date().toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</p>${reviewHtml(reviewData, true)}</div>`;
+    window.print();
+    return;
+  }
   $('#print-area').innerHTML = `<div class="pl">
     <h1>${esc(totalsTitle())}</h1>
     <p class="pl-meta">${totalsData.totals.orders} orders · ${totalsData.totals.lb} lb + ${totalsData.totals.each} pieces · printed ${new Date().toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</p>
@@ -1547,7 +1783,7 @@ async function printPickLists() {
     <h2>${esc(l.name)}${l.hint ? ` <small>${esc(l.hint)}</small>` : ''}</h2>
     <table class="pk-t"><thead><tr><th></th><th>#</th><th>Name</th><th>Phone</th><th>Order</th><th>Pick up</th><th>Taken by</th><th>Notes</th></tr></thead>
     <tbody>${l.entries.map((e) => `<tr class="${e.picked_up ? 'done' : ''}"><td class="pk-box">${e.picked_up ? '☑' : '☐'}</td><td>${e.number}</td>
-      <td><b>${esc(e.name)}</b>${e.online ? ' <small>(website)</small>' : ''}</td><td>${esc(e.phone)}</td>
+      <td><b>${esc(e.name)}</b>${e.online ? ' <small>(website)</small>' : ''}</td><td>${esc(fmtPhone(e.phone))}</td>
       <td><b>${e.qty > 1 ? `${e.qty} × ` : ''}${esc(e.choices || '—')}</b></td><td>${esc(shortDay(e.date))}${e.time ? ` ${esc(clock(e.time))}` : ''}</td>
       <td>${esc(e.taken_by)}</td><td>${esc(e.note)}</td></tr>`).join('')}</tbody></table>
     <table class="pk-tot"><thead><tr><th>Totals</th>${d.days.map((x) => `<th>${esc(shortDay(x))}</th>`).join('')}<th>Total</th></tr></thead>
@@ -1562,6 +1798,12 @@ document.addEventListener('click', (e) => {
 });
 
 $('#t-csv').addEventListener('click', () => {
+  if (tPrefs.group === 'review' && reviewData) {
+    const blob = new Blob(['\ufeff' + reviewCsv(reviewData)], { type: 'text/csv;charset=utf-8' });
+    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: `${(prepHoliday?.name || 'holiday').replace(/[^\w ]+/g, '').trim().replace(/\s+/g, '-')}-review.csv` });
+    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    return;
+  }
   if (!totalsData) return;
   const cell = (v) => { const s = String(v ?? ''); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
   const lines = [['Meat', 'Item', 'Cut', 'Pounds', 'Pieces', 'Orders', 'Sales ($)']];
@@ -1626,7 +1868,7 @@ async function startNewOrder(customerId) {
     $('#product-names').innerHTML = products.map((p) => `<option value="${esc(p.name)}"></option>`).join('');
     const all = await api('/api/admin/customers');
     customers = all;
-    $('#customer-names').innerHTML = all.map((c) => `<option value="${esc(c.name)}">${esc(c.phone || c.email || '')}</option>`).join('');
+    $('#customer-names').innerHTML = all.map((c) => `<option value="${esc(c.name)}">${esc(c.phone ? fmtPhone(c.phone) : c.email || '')}</option>`).join('');
     if (customerId) {
       const c = all.find((x) => String(x.id) === String(customerId));
       if (c) { $('#n-name').value = c.name; $('#n-phone').value = c.phone || ''; $('#n-email').value = c.email || ''; showMatch(c); }
@@ -2046,7 +2288,7 @@ $('#import-go').addEventListener('click', async () => {
       `<b>${r.orders_created}</b> order${r.orders_created === 1 ? '' : 's'} imported (${r.items_created} items)`,
       `<b>${r.customers_created}</b> new customer${r.customers_created === 1 ? '' : 's'}`,
     ];
-    if (r.duplicates) parts.push(`${r.duplicates} already imported before — skipped`);
+    if (r.duplicates) parts.push(`${r.duplicates} already imported before — skipped${r.dates_added ? ` (${r.dates_added} of them now have their delivery day)` : ''}`);
     if (r.online_skipped) parts.push(`${r.online_skipped} website rows ("O … ONLINE") skipped: they come from the store's export`);
     if (r.no_date) parts.push(`${r.no_date} without a pickup day on the sheet`);
     $('#import-result').innerHTML = `<h3 style="margin-top:0;color:inherit">Import finished</h3><p style="margin:0">${parts.join(' · ')}</p>`;
@@ -2194,7 +2436,7 @@ function ticketCard(o, { online = false } = {}) {
       ${num(o, 'big')}
       <div class="who">
         <a href="#customer/${o.customer_id}" class="name">${esc(o.customer_name)}</a>
-        ${o.customer_phone ? `<a class="muted" href="tel:${esc(o.customer_phone)}">${esc(o.customer_phone)}</a>` : ''}
+        ${o.customer_phone ? `<a class="muted" href="tel:${esc(o.customer_phone)}">${esc(fmtPhone(o.customer_phone))}</a>` : ''}
       </div>
       <div class="due ${d.cls}">${esc(d.text)} ${paid(o)}${orderRefTxt(o) ? ` <span class="order-ref">${orderRefTxt(o)}</span>` : ''}${o.taken_by ? ` <span class="order-ref" title="Taken by">${ICON.pencil}${esc(o.taken_by)}</span>` : ''}</div>
     </header>
@@ -2411,7 +2653,7 @@ function counterCard(o) {
   return `<article class="cc">
     <div class="cc-num">${num(o, 'big')}</div>
     <div class="cc-main">
-      <div class="cc-name"><a href="#customer/${o.customer_id}">${esc(o.customer_name)}</a>${o.customer_phone ? ` <span class="muted">${esc(o.customer_phone)}</span>` : ''}</div>
+      <div class="cc-name"><a href="#customer/${o.customer_id}">${esc(o.customer_name)}</a>${o.customer_phone ? ` <span class="muted">${esc(fmtPhone(o.customer_phone))}</span>` : ''}</div>
       <div class="cc-meta"><span class="due-txt ${d.cls}">${esc(d.text)}</span>${o.shelf ? ` · <b class="cc-shelf">${ICON.pin}${esc(o.shelf)}</b>` : ''}${o.taken_by ? ` · ${ICON.pencil}${esc(o.taken_by)}` : ''}</div>
       <div class="cc-items">${o.items.map((it) => esc(bagLine(it))).join(' · ')}</div>
       ${noPrice ? `<div class="cc-warn">${ICON.warn}No scale price yet for ${noPrice} item${noPrice === 1 ? '' : 's'}, so the amount isn't final</div>` : ''}
@@ -2539,7 +2781,25 @@ document.addEventListener('click', async (e) => {
 });
 
 async function loadConnections() {
-  await Promise.all([loadEcwidStatus(), loadStripeStatus(), loadBackupStatus()]);
+  await Promise.all([loadEcwidStatus(), loadStripeStatus(), loadBackupStatus(), loadNetworkStatus()]);
+}
+// Using it on a tablet or another computer in the shop: the address to type in, or what to do first.
+async function loadNetworkStatus() {
+  const st = await api('/api/admin/network');
+  const box = $('#network-status');
+  if (!st.password) {
+    box.className = 'stripe-status off';
+    box.innerHTML = `<b>${ICON.phone}Use it on a tablet or another computer</b> — first set a password: open the <code>.env</code> file in the program folder,
+      put one after <code>ADMIN_PASSWORD=</code>, save, and restart the program. (Without a password it only opens on this computer, for safety.)`;
+    return;
+  }
+  box.className = 'stripe-status on';
+  box.innerHTML = st.urls.length
+    ? `<b>${ICON.phone}Use it on a tablet or another computer</b> on the shop's Wi-Fi: open the web browser there and type
+      ${st.urls.map((u) => `<code class="net-url">${esc(u)}</code>`).join(' or ')}, then log in with the shop password.
+      <span class="muted">Tip: in the browser's menu choose "Add to Home screen" so it opens like an app. If the tablet can't connect,
+      Windows Firewall may be blocking it: allow Node.js on private networks.</span>`
+    : `<b>${ICON.phone}Use it on a tablet</b>: this computer isn't on a network right now. Connect it to the shop's Wi-Fi first.`;
 }
 
 // 💾 Backups: when the last copy was made and where they go.
@@ -2661,7 +2921,7 @@ async function printTicket(id) {
         <div class="pt-num"><small>${o.slot_number != null ? 'PICKUP #' : 'ORDER'}</small>${pickupNo(o)}</div>
         <div class="pt-who">
           <div class="pt-name">${esc(o.customer_name)}</div>
-          ${o.customer_phone ? `<div>${esc(o.customer_phone)}</div>` : ''}
+          ${o.customer_phone ? `<div>${esc(fmtPhone(o.customer_phone))}</div>` : ''}
           <div class="pt-due">${esc(d.text)}</div>
           ${o.payment_status === 'paid' ? '<div class="pt-paid">PAID ONLINE</div>' : ''}
         </div>

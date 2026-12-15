@@ -201,6 +201,28 @@ For a holiday rush, when there's only so much of something (40 filet roasts, 250
 
 The amounts are kept for each holiday separately, so Thanksgiving and Christmas each have their own.
 
+## Season review: checking a holiday afterwards
+
+When a holiday rush is over (or while it's on), Prep list → **Holidays** → pick the holiday → **Review** shows in one place:
+
+- **How it went:** orders, sales after weighing, average order and customers, each against last year's same holiday (▲/▼ and last year's figure). How many customers also ordered last year.
+- **Money check:** ordered (estimated) → after weighing (final) → paid online, paid at the counter, extra charged, refunded, waived → received. A green **Everything is settled** or how many orders still need a look.
+- **Needs a look:** the orders to finish before closing the season, grouped, each opening with a click: never marked picked up (the day has passed), card charge failed, card still on hold, picked up with no payment recorded, still owes a balance, payment link not paid, refund owed. Orders brought in from the paper holiday sheets count in sales but aren't money-checked (their money was handled on paper).
+- **Day by day:** orders, picked up, cancelled and sales per pickup day, and last year's orders on the same day of the holiday.
+- **Best sellers:** the top items by sales, how much (lb or pieces), in how many orders, and last year's sales of the same item.
+- **Cancelled orders,** listed.
+
+**Print** gives the review on paper; **Excel** saves every order of the holiday with all its money columns (estimated, final, paid online, at the counter, extra charged, refunded, received, balance) for the books.
+
+## Using a tablet in the shop
+
+The program runs on the shop computer; a tablet (or phone, or another computer) uses it through its web browser over the shop's Wi-Fi.
+
+1. **Set a password:** open the `.env` file in the program folder, type a password after `ADMIN_PASSWORD=`, save, and restart the program. (Without a password it only opens on the shop computer, for safety.) The first time, Windows may ask whether Node.js may use the network: choose **Allow** for private networks.
+2. **Find the address:** on the shop computer, ⋯ More → **Connections & backups** shows it, e.g. `http://192.168.1.23:3000/admin.html`.
+3. **On the tablet:** connect to the shop's Wi-Fi, open Chrome (Android) or Safari (iPad), type that address and log in. Then choose **Add to Home screen** in the browser menu so it opens like an app, full screen.
+4. The tablet shows the same screens: the phone-style tab bar at the bottom on a small tablet, the full layout on a large one. The shop computer has to be on for the tablet to work.
+
 ## Importing the Excel spreadsheet
 
 1. Click **Import from Excel** and choose the file. Old `.xls` files must be re-saved as `.xlsx` first (File → Save As → Excel Workbook).
@@ -222,10 +244,10 @@ The website store's own export can be imported to bring in every past online ord
 2. **Import it:** in the program, ⋯ More → **Import from Excel**, and choose that file. It's recognized as the store's export, so there are no columns to match up.
 3. **What comes in:**
    - **Items with their choices:** sizes such as "14-16 lb" or "Half 10-12 lb", crack & tie, special requests.
-   - **Pickup or delivery,** with the pickup day and time.
+   - **Pickup or delivery:** a pickup gets its day and time. A local delivery gets its day from the export's "Delivery date and time" column and the delivery window on its note (it doesn't take a pickup slot or pickup number).
    - **Payment:** paid or not, tax and the payment fee.
    - **Status:** past orders are marked picked up, and refunded or cancelled ones are cancelled. None show as NEW.
-4. **Safe to repeat:** an order already in the program is skipped. It uses the same order key as the live store connection, so connecting the store later never adds an order twice.
+4. **Safe to repeat:** an order already in the program is skipped. It uses the same order key as the live store connection, so connecting the store later never adds an order twice. If an earlier import left delivery orders without their day, importing the export again fills the days in (and closes ones whose day has passed).
 
 ## Importing last year's holiday sheets
 
