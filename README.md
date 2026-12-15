@@ -319,6 +319,13 @@ Totals shown are the item totals from Stripe; tax and shipping are not included.
 
 ## Test data
 
+**Demo with the store's real orders (best for showing the program).** Double-click **`demo-real-orders.bat`** (Mac: `demo-real-orders.command`). It finds the website store's order export (`orders_….csv` in the program folder, Downloads or the Desktop, or drag the file onto the .bat), and opens a demo at **http://localhost:3001/admin**:
+- **His real orders and customers,** all of them, with history and holidays (the holiday Summary and **Review** show real numbers against last year).
+- **An everyday week:** a run of his recent ordinary days is moved onto this week, so the Prep board, Counter, Pickup slots and Order cards look like a working day: yesterday picked up, today part way through (picked up, ready, being cut, new), the next days to come, the last few website orders marked NEW. The busiest of those days becomes today.
+- **A separate copy:** it lives in the `data-demo` folder and runs on its own address (port 3001). The real program and its `data` folder are never touched, and both can run at once. It's rebuilt fresh each time, so "today" is always today; whatever you click in the demo is thrown away next time.
+- **Safe:** no Stripe, no live store connection and no backups in the demo, whatever `.env` says, so nothing can charge, refund or change a real order. If `.env` has a password, the demo uses it, so it opens on a tablet too (the address is under ⋯ More → Connections & backups).
+- **Stopping:** close its window.
+
 **`samples/sample-orders.xlsx`** is a **fake** order log for trying the program out. It has 98 orders from 25 made-up customers: past orders, this week's orders, and Thanksgiving and Christmas orders. Import it with **Import from Excel**.
 
 It is laid out like a hand-kept sheet, to give the importer a realistic test:

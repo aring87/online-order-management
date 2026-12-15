@@ -1809,3 +1809,6 @@ button.secondary.busy::after { border-color: rgba(39, 29, 24, .2); border-top-co
 .rv-table tbody tr > th:first-child { white-space: nowrap; }
 @media print { .pl-review .rv-check { break-inside: auto; } .pl-review .rv-check li { break-inside: avoid; } }
 .net-url { font-size: 1rem; font-weight: 700; padding: 2px 8px; user-select: all; }
+/* A picked-up order: its tag with a small Undo underneath, so the name keeps the room. */
+.slot-orders li.sl-done .sl-end { flex-direction: column; align-items: flex-end; gap: 0; }
+.slot-orders li.sl-done .sl-undo { font-size: .76rem; padding: 0; }
