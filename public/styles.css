@@ -1465,3 +1465,146 @@ input[list]::-webkit-calendar-picker-indicator { opacity: 0; cursor: pointer; }
 .slot-grid { align-items: start; }
 /* "✓ Picked up": white on green so it reads. */
 .slot-orders .sl-picked { color: #fff; box-shadow: none; }
+
+/* ================= Polish pass 3 ================= */
+/* ---- Line icons in buttons, menus and labels (drawn like the tab icons; no emoji) ---- */
+svg.i { width: 1.1em; height: 1.1em; flex: 0 0 auto; display: inline-block; vertical-align: -.2em; margin-right: .4em; }
+:is(button, .btn, summary, .more-menu .menu a):has(> svg.i) { display: inline-flex; align-items: center; justify-content: center; gap: .45em; }
+:is(button, .btn, summary, .more-menu .menu a) > svg.i { margin: 0; }
+button > svg.i:only-child { width: 1.2em; height: 1.2em; }
+.more-menu .menu :is(a, button):has(> svg.i) { display: flex; justify-content: flex-start; width: 100%; gap: 10px; }
+.more-menu .menu svg.i { color: var(--muted); }
+.seg button:not(.active) > svg.i, .filters .secondary > svg.i, .t-actions .secondary > svg.i { color: var(--muted); }
+.seg button.active > svg.i { color: var(--accent); }
+.badge > svg.i { width: 1.05em; height: 1.05em; margin-right: .3em; vertical-align: -.18em; }
+.t-notes > svg.i, .g-note > svg.i, .dg-title > svg.i, .cs-sub > svg.i, .slot-row svg.i, .order-ref > svg.i, .cc-meta svg.i, .slot-closed > svg.i { color: var(--muted); }
+.t-shelf > svg.i, .weigh-row > svg.i { margin: 0; color: var(--muted); }
+.dc-label > svg.i { margin-right: .3em; }
+.w-actual > svg.i { width: .95em; height: .95em; margin-right: .25em; }
+.board-new:not(.hidden) { display: flex; align-items: center; gap: 12px; }
+.board-new > svg.i { width: 22px; height: 22px; margin: 0; color: #a06a00; }
+.toast svg.i { margin-right: .45em; }
+/* Counter search: a drawn magnifier inside the box instead of an emoji in the text. */
+#c-search {
+  padding-left: 50px;
+  background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237b6f67' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='m20 20-4.2-4.2'/%3E%3C/svg%3E") no-repeat 17px center / 22px;
+}
+@media (max-width: 700px) { #c-search { padding-left: 42px; background-position: 13px center; background-size: 19px; } }
+
+/* ---- Focus: a calm brown outline. Red is kept for real mistakes. ---- */
+:root { --focus: #6b5143; --focus-ring: 0 0 0 3px rgba(107, 81, 67, .17); }
+:focus-visible { outline-color: var(--focus); }
+header.top :focus-visible, .od-head :focus-visible { outline-color: rgba(255, 255, 255, .85); }
+input:focus, select:focus, textarea:focus { border-color: var(--focus); box-shadow: var(--focus-ring); }
+input:user-invalid, select:user-invalid, textarea:user-invalid { border-color: var(--accent); }
+input:user-invalid:focus, select:user-invalid:focus, textarea:user-invalid:focus { box-shadow: 0 0 0 3px rgba(158, 42, 43, .16); }
+
+/* ---- Order numbers: a dark #51 is the pickup number; a light box says ORDER when there's no pickup number. ---- */
+.onum.plain { background: var(--surface-3); color: var(--ink-2); border: 1px solid var(--border-strong); box-shadow: none; }
+.onum.plain::before { content: "Order"; font-size: .56em; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; opacity: .75; margin-right: .45em; }
+.onum.plain.big { flex-direction: column; height: auto; min-height: 1.75em; padding: .22em .45em .26em; gap: .1em; }
+.onum.plain.big::before { font-size: .3em; margin: 0; letter-spacing: .12em; }
+
+/* ---- A day with nothing booked ---- */
+.empty-state { grid-column: 1 / -1; text-align: center; padding: 34px 20px 28px; margin: 4px 0 16px;
+  border: 1px dashed var(--border-strong); border-radius: var(--radius); background: var(--surface-2); }
+.empty-state .es-ic { display: inline-grid; place-items: center; width: 50px; height: 50px; border-radius: 15px; background: #fff; box-shadow: var(--shadow-xs); color: var(--muted); margin-bottom: 10px; }
+.empty-state .es-ic svg { width: 24px; height: 24px; margin: 0; }
+.empty-state b { display: block; font-size: 1.06rem; }
+.empty-state p { margin: 4px 0 0; }
+.empty-state .es-more { margin-top: 14px; text-align: left; }
+.empty-state .es-more > summary { width: fit-content; margin: 0 auto; cursor: pointer; color: var(--muted); font-weight: 600; font-size: .88rem; }
+.empty-state .es-more .slot-grid { margin: 14px 0 0; }
+#view-slots.empty-day #sl-stats { display: none; }
+
+/* ---- Order pop-up / order card: Delete is at the bottom, away from Ticket; the payment code is tucked away. ---- */
+.order-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--surface-3); }
+.o-ref > summary { cursor: pointer; font-size: .82rem; color: var(--muted); font-weight: 600; width: fit-content; }
+.o-ref code { display: inline-block; margin-top: 6px; font-size: .78rem; background: var(--surface-2); border: 1px solid var(--surface-3); padding: 2px 7px; border-radius: 6px; word-break: break-all; }
+.order-foot button.link.danger { font-size: .85rem; color: var(--muted); font-weight: 600; }
+.order-foot button.link.danger:hover { color: var(--accent); }
+
+/* ---- Prep board: each pickup day folds away; NEW is marked without lighting up the whole column ---- */
+.ticket.unseen { box-shadow: var(--shadow-sm); border-left-color: #f2b33d; }
+.bday { margin: 0 0 6px; }
+.bday + .bday { margin-top: 2px; }
+.bday > summary {
+  list-style: none; display: flex; align-items: center; gap: 8px; cursor: pointer; user-select: none;
+  padding: 7px 8px; margin: 0 -4px 6px; border-radius: 10px;
+  font-size: .86rem; font-weight: 700; color: var(--ink-2);
+  transition: background-color .15s;
+}
+.bday > summary::-webkit-details-marker { display: none; }
+.bday > summary::before {
+  content: ""; width: 7px; height: 7px; flex: 0 0 auto; margin: 0 3px 0 2px;
+  border-right: 2px solid currentColor; border-bottom: 2px solid currentColor;
+  transform: rotate(-45deg); transition: transform .15s; opacity: .55;
+}
+.bday[open] > summary::before { transform: rotate(45deg) translate(-1px, -1px); }
+.bday > summary:hover { background: rgba(255, 255, 255, .8); }
+.bday.today > summary .bd-day { color: #a35500; }
+.bday.late > summary .bd-day { color: var(--accent); }
+.bd-count { background: #fff; border: 1px solid var(--border); border-radius: 999px; font-size: .74rem; padding: 0 8px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.bd-new { background: #f2b33d; color: #2b1d00; border-radius: 999px; font-size: .7rem; font-weight: 750; padding: 1px 8px; letter-spacing: .02em; }
+.bday:not([open]) > summary { background: #fff; border: 1px solid var(--border); box-shadow: var(--shadow-xs); margin: 0 0 6px; }
+.bday:not([open]) > summary:hover { border-color: var(--border-strong); }
+.bday > .slot-divider { margin: 4px 4px 8px; }
+.bday > .slot-divider ~ .slot-divider { margin-top: 14px; }
+
+/* ---- Long day-by-day tables: the day names stay pinned under the tab bar while you scroll ---- */
+@media screen and (min-width: 701px) {
+  .dg-wrap:not(.dg-scroll) { overflow: visible; }
+  .dg-wrap:not(.dg-scroll) .daygrid thead th { position: sticky; top: 64px; z-index: 3; box-shadow: inset 0 -1px 0 var(--border); }
+  .dg-wrap:not(.dg-scroll) .daygrid thead th:first-child { z-index: 4; border-top-left-radius: 13px; }
+  .dg-wrap:not(.dg-scroll) .daygrid thead th:last-child { border-top-right-radius: 13px; }
+}
+/* "ORDER" sits above the number, so a 5-digit order number takes no more room than a pickup number. */
+.onum.plain { flex-direction: column; height: auto; min-height: 2.2em; padding: .26em .5em .3em; gap: .12em; line-height: 1; }
+.onum.plain::before { font-size: .5em; margin: 0; letter-spacing: .1em; }
+.onum.plain.big { min-height: 1.75em; }
+.onum.plain.big::before { font-size: .32em; }
+.slot-orders .onum.plain { flex-direction: row; min-height: 0; padding: .2em .45em; }
+.slot-orders .onum.plain::before { font-size: .62em; margin-right: .35em; }
+
+/* ---- Printing ---- */
+@media print {
+  body, body.admin { background: #fff !important; }
+  .pl .onum.plain { background: none; }
+  /* Printed "All orders" list: the screen's column widths left the items column a few words wide
+     (two customers a page). Paper gets its own widths so the items have the room. */
+  .pl .browse .gtable td:nth-child(n) { width: auto; }
+  .pl .browse.by-customer .gtable td:nth-child(1), .pl .browse.by-day .gtable td:nth-child(1), .pl .browse.by-order .gtable td:nth-child(1) { width: 80px; }
+  .pl .browse.by-customer .gtable td:nth-child(3) { width: 150px; }
+  .pl .browse.by-customer .gtable td:nth-child(4) { width: 80px; }
+  .pl .browse.by-customer .gtable td:nth-child(5) { width: 80px; }
+  .pl .browse.by-item .gtable td:nth-child(1) { width: 90px; }
+  .pl .browse.by-item .gtable td:nth-child(2) { width: 60px; }
+  .pl .browse.by-item .gtable td:nth-child(3) { width: 150px; }
+  .pl .browse.by-item .gtable td:nth-child(5) { width: 130px; }
+  .pl .browse.by-item .gtable td:nth-child(6) { width: 80px; }
+  .pl .browse.by-day .gtable td:nth-child(2) { width: 70px; }
+  .pl .browse.by-day .gtable td:nth-child(3) { width: 150px; }
+  .pl .browse.by-day .gtable td:nth-child(5) { width: 90px; }
+  .pl .browse.by-day .gtable td:nth-child(6) { width: 80px; }
+  .pl .browse.by-order .gtable td:nth-child(2) { width: 140px; }
+  .pl .browse.by-order .gtable td:nth-child(4) { width: 120px; }
+  .pl .browse.by-order .gtable td:nth-child(5) { width: 90px; }
+  .pl .browse.by-order .gtable td:nth-child(6) { width: 80px; }
+}
+@media print {
+  .pl .mobile-only { display: none !important; }
+  /* A pickup day or an item can be longer than a page: let it run on (no blank first page), rows kept whole. */
+  .pl .browse.by-day .group, .pl .browse.by-item .group { break-inside: auto; }
+  .pl .group-head { break-after: avoid; }
+  .pl .gtable tr { break-inside: avoid; }
+  .pl .browse.by-order .gtable td:nth-child(2) { width: 120px; }
+  .pl .browse.by-order .gtable td:nth-child(4) { width: 110px; }
+  .pl .browse.by-order .gtable td:nth-child(5) { width: 120px; }
+  .pl .browse.by-order .gtable td:nth-child(6) { width: 70px; }
+  .pl .browse .w-money .badge { display: block; margin-top: 2px; }
+}
+@media print {
+  /* These lists start with a heading row, so fixed widths came out equal: let the items take the room. */
+  .pl .browse.by-day table.gtable, .pl .browse.by-order table.gtable { table-layout: auto; }
+  .pl .browse.by-day .gtable td.w-cust, .pl .browse.by-order .gtable td.w-cust { width: 130px; }
+}

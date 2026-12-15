@@ -4,6 +4,51 @@ const $ = (s) => document.querySelector(s);
 const MONEY = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const money = (c) => `${c < 0 ? '−' : ''}$${MONEY.format(Math.abs(c || 0) / 100)}`;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// ---- Line icons (same drawing style as the tab icons). ICON.print etc. are ready-made <svg> strings. ----
+const svgI = (body) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
+const ICON = {
+  print: svgI('<path d="M7 8V3.5h10V8"/><rect x="3" y="8" width="18" height="9" rx="2"/><path d="M7 13.5h10v7H7z"/>'),
+  search: svgI('<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/>'),
+  cash: svgI('<rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6 9.5v.01M18 14.5v.01"/>'),
+  card: svgI('<rect x="2.5" y="5" width="19" height="14" rx="2.2"/><path d="M2.5 10h19M6.5 15h4"/>'),
+  download: svgI('<path d="M12 4v11"/><path d="m7.5 11 4.5 4.5 4.5-4.5"/><path d="M5 20h14"/>'),
+  upload: svgI('<path d="M12 20V9"/><path d="m7.5 13 4.5-4.5 4.5 4.5"/><path d="M5 4h14"/>'),
+  store: svgI('<path d="M4.5 8.5h15l-1.2 11.5H5.7z"/><path d="M9 8.5V7a3 3 0 0 1 6 0v1.5"/>'),
+  refresh: svgI('<path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v5h-5"/>'),
+  logout: svgI('<path d="M9.5 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h3.5"/><path d="m15.5 16.5 4.5-4.5-4.5-4.5M20 12H9"/>'),
+  expand: svgI('<path d="M8.5 3.5h-3a2 2 0 0 0-2 2v3M20.5 8.5v-3a2 2 0 0 0-2-2h-3M3.5 15.5v3a2 2 0 0 0 2 2h3M15.5 20.5h3a2 2 0 0 0 2-2v-3"/>'),
+  user: svgI('<circle cx="12" cy="8" r="4"/><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0"/>'),
+  list: svgI('<path d="M9 6.5h11M9 12h11M9 17.5h11M4.5 6.5h.01M4.5 12h.01M4.5 17.5h.01"/>'),
+  calendar: svgI('<rect x="3.5" y="5" width="17" height="15.5" rx="2.2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>'),
+  holiday: svgI('<rect x="3.5" y="5" width="17" height="15.5" rx="2.2"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path fill="currentColor" stroke="none" d="m12 11.6 1.2 2.4 2.6.38-1.9 1.85.45 2.6L12 17.6l-2.35 1.23.45-2.6-1.9-1.85 2.6-.38z"/>'),
+  prep: svgI('<rect x="5" y="4.5" width="14" height="16.5" rx="2"/><path d="M9 3h6v3H9z"/><path d="m8.5 12 1.5 1.5L13 10.5M8.5 17h7"/>'),
+  table: svgI('<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M3.5 9.5h17M3.5 14.5h17M9 4.5v15"/>'),
+  scissors: svgI('<circle cx="6" cy="6.5" r="2.5"/><circle cx="6" cy="17.5" r="2.5"/><path d="M8.2 8 20 18M8.2 16 20 6"/>'),
+  sliders: svgI('<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>'),
+  chevL: svgI('<path d="m14.5 6-6 6 6 6"/>'),
+  chevR: svgI('<path d="m9.5 6 6 6-6 6"/>'),
+  x: svgI('<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>'),
+  box: svgI('<path d="M3.5 7.5 12 3.5l8.5 4v9L12 20.5l-8.5-4z"/><path d="M3.5 7.5 12 11.5l8.5-4M12 11.5v9"/>'),
+  pencil: svgI('<path d="M4 20h4L19 9a2.83 2.83 0 0 0-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>'),
+  note: svgI('<path d="M6 3.5h8.5L19 8v12.5H6z"/><path d="M14 3.5v5h5M9 13h7M9 16.5h5"/>'),
+  pin: svgI('<path d="M12 21s-6.5-5.5-6.5-11a6.5 6.5 0 0 1 13 0c0 5.5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/>'),
+  scale: svgI('<path d="M12 4v16M8 20h8M5 7.5h14"/><path d="M5 7.5 2.5 13.5a2.7 2.7 0 0 0 5 0zM19 7.5l-2.5 6a2.7 2.7 0 0 0 5 0z"/>'),
+  truck: svgI('<path d="M2.5 6h11v10.5h-11zM13.5 9.5h4.2l2.8 3.2v3.8h-7"/><circle cx="6.5" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/>'),
+  cart: svgI('<path d="M3 4h2.2l2.3 10.5h10.3l2.2-7.5H6.3"/><circle cx="9.5" cy="19" r="1.4"/><circle cx="17" cy="19" r="1.4"/>'),
+  warn: svgI('<path d="M10.3 4.3 2.6 18a2 2 0 0 0 1.7 3h15.4a2 2 0 0 0 1.7-3L13.7 4.3a2 2 0 0 0-3.4 0z"/><path d="M12 9.5v4.5M12 17.2v.01"/>'),
+  phone: svgI('<path d="M5 4h3.5l1.8 4.5-2.3 1.4a11 11 0 0 0 6.1 6.1l1.4-2.3 4.5 1.8V19a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>'),
+  mail: svgI('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6.5 8.5 6.5 8.5-6.5"/>'),
+  clock: svgI('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>'),
+  lock: svgI('<rect x="4.5" y="10.5" width="15" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/>'),
+  undo: svgI('<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>'),
+  copy: svgI('<rect x="8.5" y="8.5" width="12" height="12" rx="2"/><path d="M15.5 8.5v-3a2 2 0 0 0-2-2h-8a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h3"/>'),
+  save: svgI('<path d="M5 3.5h11l3.5 3.5v13.5h-15z"/><path d="M8 3.5v5h7v-5M8 20.5v-6h8v6"/>'),
+  play: svgI('<path fill="currentColor" d="M8 5.8v12.4l9.8-6.2z"/>'),
+  check: svgI('<path d="m5 12.5 4.5 4.5L19 7.5"/>'),
+  cards: svgI('<rect x="3" y="8" width="13" height="12" rx="2"/><path d="M7 5h11a3 3 0 0 1 3 3v9"/>'),
+};
+// Static buttons and menu items in the page: <button data-ic="print">Print</button> gets its icon here.
+document.querySelectorAll('[data-ic]').forEach((el) => el.insertAdjacentHTML('afterbegin', ICON[el.dataset.ic] || ''));
 const STATUSES = { new: 'New', preparing: 'Preparing', ready: 'Ready', picked_up: 'Picked up / Delivered', cancelled: 'Cancelled' };
 const when = (s) => s ? new Date(s.replace(' ', 'T') + 'Z').toLocaleDateString([], { dateStyle: 'medium' }) : '—';
 const day = (s) => s ? new Date(s + 'T00:00').toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) : '';
@@ -46,12 +91,12 @@ function paid(o) {
   const state = w ? w.pay_state : (o.payment_status === 'paid' ? 'paid' : 'pay_at_pickup');
   const amt = w ? money(Math.abs(w.outstanding_cents)) : '';
   const label = {
-    on_hold: ['💳 Card on hold', 'hold', 'Card held at checkout — charge the final amount after weighing'],
-    paid: ['💳 Paid', 'paid', 'Paid online'],
-    paid_in_store: ['💵 Paid in store', 'paid', 'Paid at the counter'],
-    pay_at_pickup: ['💵 Pay at pickup', 'due', 'Not paid yet — collect at pickup'],
+    on_hold: [`${ICON.card}Card on hold`, 'hold', 'Card held at checkout — charge the final amount after weighing'],
+    paid: [`${ICON.card}Paid`, 'paid', 'Paid online'],
+    paid_in_store: [`${ICON.cash}Paid in store`, 'paid', 'Paid at the counter'],
+    pay_at_pickup: [`${ICON.cash}Pay at pickup`, 'due', 'Not paid yet — collect at pickup'],
     owes: [`Owes ${amt}`, 'owe', 'Customer still owes this after weighing'],
-    refund_due: [`↩ Refund ${amt}`, 'refund', 'Customer is owed this back after weighing'],
+    refund_due: [`${ICON.undo}Refund ${amt}`, 'refund', 'Customer is owed this back after weighing'],
   }[state];
   return label ? `<span class="badge pay-${label[1]}" title="${label[2]}">${label[0]}</span>` : '';
 }
@@ -271,13 +316,12 @@ function renderOrder(o) {
     `Ordered ${when(o.created_at)}`,
     o.pickup_date ? `${o.fulfillment === 'delivery' ? 'Delivery' : 'Pickup'} ${day(o.pickup_date)}${o.pickup_time ? ` ${clock(o.pickup_time)}` : ''}` : (o.fulfillment === 'delivery' ? 'Delivery' : ''),
     SOURCES[o.source] || '',
-    o.order_ref ? `Ref ${esc(o.order_ref)}` : '',
   ].filter(Boolean).join(' · ');
   return `
   <div class="order" id="order-${o.id}">
     <div class="order-head">
       <div class="order-title">${num(o)}<div>${badge(o.status)} ${paid(o)}<div class="muted">${meta}</div></div></div>
-      <div class="order-actions">${statusSelect(o)}<button type="button" class="secondary small" data-print="${o.id}">🖨 Ticket</button><button type="button" class="link danger" data-delete="${o.id}">Delete</button></div>
+      <div class="order-actions">${statusSelect(o)}<button type="button" class="secondary small" data-print="${o.id}">${ICON.print}Ticket</button></div>
     </div>
     ${o.delivery_address ? `<p class="notes"><b class="muted">Deliver to:</b> ${esc(o.delivery_address)}</p>` : ''}
     ${o.notes ? `<p class="notes"><b class="muted">Notes:</b> ${esc(o.notes)}</p>` : ''}
@@ -286,15 +330,19 @@ function renderOrder(o) {
       <tbody>
         ${o.items.map((it) => `<tr>
           <td class="primary">${esc(it.product_name)}</td>
-          <td data-label="Qty" class="num">${qty(it)}${it.actual_quantity != null ? `<div class="w-actual">⚖ ${it.actual_quantity}${it.unit === 'lb' ? ' lb' : ''}</div>` : ''}</td>
+          <td data-label="Qty" class="num">${qty(it)}${it.actual_quantity != null ? `<div class="w-actual">${ICON.scale}${it.actual_quantity}${it.unit === 'lb' ? ' lb' : ''}</div>` : ''}</td>
           <td data-label="Price" class="num">${money(it.unit_price_cents)}${it.unit === 'lb' ? '/lb' : ''}</td>
           <td data-label="Cut" class="${it.cut_instructions || it.options?.length ? 'cut-cell' : 'hide-mobile'}">${cutOrOptions(it) || '<span class="muted">—</span>'}</td>
-          <td data-label="Total" class="num">${money(it.line_total_cents)}${it.actual_line_total_cents != null && it.actual_line_total_cents !== it.line_total_cents ? `<div class="w-actual">⚖ ${money(it.actual_line_total_cents)}</div>` : ''}</td>
+          <td data-label="Total" class="num">${money(it.line_total_cents)}${it.actual_line_total_cents != null && it.actual_line_total_cents !== it.line_total_cents ? `<div class="w-actual">${ICON.scale}${money(it.actual_line_total_cents)}</div>` : ''}</td>
         </tr>`).join('')}
       </tbody>
     </table>
     <div class="order-total"><span>Order total</span><b>${money(orderTotal(o))}</b></div>
     ${weighBar(o, { detail: true })}
+    <div class="order-foot">
+      ${o.order_ref ? `<details class="o-ref"><summary>Payment reference</summary><code>${esc(o.order_ref)}</code></details>` : '<span></span>'}
+      <button type="button" class="link danger small" data-delete="${o.id}">Delete order</button>
+    </div>
   </div>`;
 }
 
@@ -383,8 +431,8 @@ async function loadCustomer(id, { quiet = false } = {}) {
   $('#customer-head').innerHTML = `
     <h2>${esc(c.name)}</h2>
     <div class="contact">
-      ${c.phone ? `<a href="tel:${esc(c.phone)}">📞 ${esc(c.phone)}</a>` : ''}
-      ${c.email ? `<a href="mailto:${esc(c.email)}">✉️ ${esc(c.email)}</a>` : ''}
+      ${c.phone ? `<a href="tel:${esc(c.phone)}">${ICON.phone}${esc(c.phone)}</a>` : ''}
+      ${c.email ? `<a href="mailto:${esc(c.email)}">${ICON.mail}${esc(c.email)}</a>` : ''}
       ${!c.phone && !c.email ? '<span class="muted">No phone or email on file</span>' : ''}
     </div>
     <div class="stats">
@@ -520,7 +568,7 @@ function renderByCustomer(orders, print) {
         `${list.length} order${list.length === 1 ? '' : 's'} · ${money(total)}`,
         `<table class="stack gtable"><tbody>${list.map((o) => `<tr>
           <td class="primary w-num">${num(o)}</td>
-          <td data-label="Items" class="items-col">${itemsInline(o)}${o.notes ? `<div class="g-note">📝 ${esc(o.notes)}</div>` : ''}</td>
+          <td data-label="Items" class="items-col">${itemsInline(o)}${o.notes ? `<div class="g-note">${ICON.note}${esc(o.notes)}</div>` : ''}</td>
           <td data-label="Pickup" class="w-due">${dueCell(o)} ${paid(o)}</td>
           <td data-label="Total" class="num w-money">${money(orderTotal(o))}</td>
           <td data-label="Status" class="w-status">${statusCell(o, print)}</td></tr>`).join('')}</tbody></table>`);
@@ -595,7 +643,7 @@ function renderByDay(orders, print) {
   return [...groups.values()].sort((a, b) => a.key.localeCompare(b.key)).map((g) => groupHtml(
     `<span class="${g.cls || ''}">${esc(g.label)}</span>`,
     `${g.list.length} order${g.list.length === 1 ? '' : 's'}`,
-    `<table class="stack gtable"><tbody>${withSlotRows(g.list, g.key === '0000').map((o) => o.slotRow ? `<tr class="slot-row"><td colspan="6">🕐 ${esc(o.label)} <span class="muted">· ${o.count} order${o.count === 1 ? '' : 's'}</span></td></tr>` : `<tr>
+    `<table class="stack gtable"><tbody>${withSlotRows(g.list, g.key === '0000').map((o) => o.slotRow ? `<tr class="slot-row"><td colspan="6">${ICON.clock}${esc(o.label)} <span class="muted">· ${o.count} order${o.count === 1 ? '' : 's'}</span></td></tr>` : `<tr>
       <td class="primary w-num">${num(o)}</td>
       <td data-label="Time" class="w-time">${o.pickup_time ? clock(o.pickup_time) : '<span class="muted">—</span>'}${g.key === '0000' ? `<div class="muted">${new Date(o.pickup_date + 'T00:00').toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })}</div>` : ''}</td>
       <td data-label="Customer" class="w-cust">${custLink(o, print)}${o.customer_phone ? `<div class="muted">${esc(o.customer_phone)}</div>` : ''}</td>
@@ -672,7 +720,9 @@ async function loadSlots() {
     <div class="stat"><div class="v">${d.slots.filter((s) => s.full).length}</div><div class="l">Full slots</div></div>
     <div class="stat"><div class="v">${d.max || '∞'}</div><div class="l">Max per slot (online)</div></div>
     ${busiest ? `<div class="stat"><div class="v">${clock(busiest.start)}</div><div class="l">Busiest slot (${busiest.count})</div></div>` : ''}`;
-  $('#sl-grid').innerHTML = (d.closed ? `<div class="slot-closed">🔒 Closed on ${esc(d.day)}s. Customers can't book pickups this day.${d.total ? ' Orders staff booked anyway are shown below.' : ''}</div>` : '') + d.slots.map((s) => {
+  const emptyDay = !d.total && !d.closed && !d.no_time.length;
+  $('#view-slots').classList.toggle('empty-day', emptyDay);
+  const slotsHtml = (d.closed ? `<div class="slot-closed">${ICON.lock}Closed on ${esc(d.day)}s. Customers can't book pickups this day.${d.total ? ' Orders staff booked anyway are shown below.' : ''}</div>` : '') + d.slots.map((s) => {
     const pct = s.max ? Math.min(100, Math.round((s.count / s.max) * 100)) : 0;
     const level = s.full ? 'full' : pct >= 70 ? 'busy' : s.count ? 'some' : 'empty';
     return `<div class="slot-card ${level}">
@@ -684,6 +734,13 @@ async function loadSlots() {
         : '<p class="muted slot-free">No orders</p>'}
     </div>`;
   }).join('');
+  // A day with no orders: one friendly line instead of a wall of empty slots (they're still there to look at).
+  const first = d.slots[0], last = d.slots[d.slots.length - 1];
+  $('#sl-grid').innerHTML = emptyDay
+    ? `<div class="empty-state"><span class="es-ic">${ICON.calendar}</span><b>No pickups booked ${rel ? rel.replace(' · ', '').toLowerCase() : `on ${new Date(date + 'T00:00').toLocaleDateString([], { weekday: 'long' })}`} yet</b>
+        <p class="muted">${first ? `All ${d.slots.length} half-hour slots from ${clock(first.start)} to ${clock(last.end)} are open${d.max ? `, up to ${d.max} online orders each` : ''}.` : ''}</p>
+        ${d.slots.length ? '<details class="es-more"><summary>Show the slots</summary><div class="slot-grid">' + slotsHtml + '</div></details>' : ''}</div>`
+    : slotsHtml;
   $('#sl-notime').innerHTML = d.no_time.length ? `<section class="group"><header class="group-head"><div class="g-title">No pickup time set</div>
     <div class="g-sub">${d.no_time.length} order${d.no_time.length === 1 ? '' : 's'}</div></header>
     <ul class="slot-orders" style="padding:10px 14px">${d.no_time.map((o) => `<li class="${o.status === 'picked_up' ? 'sl-done' : ''}"><a href="#customer/${o.customer_id}" data-open-order="${o.id}">${num(o)} ${esc(o.customer_name)}</a>${pickupBtn(o)}</li>`).join('')}</ul></section>` : '';
@@ -741,7 +798,11 @@ $('#sl-date').addEventListener('change', () => loadSlots().catch(() => {}));
 
 // The same cards as the prep board (tick items, scale price, Start / Ready / Picked up), grouped by time slot.
 function renderSlotCards() {
-  if (!slotOrders.length) { $('#sl-cards').innerHTML = '<p class="muted">No orders for this day.</p>'; return; }
+  if (!slotOrders.length) {
+    $('#sl-cards').innerHTML = `<div class="empty-state"><span class="es-ic">${ICON.cards}</span><b>No orders for this day yet</b>
+      <p class="muted">This day's orders show here as cards, by pickup time.</p></div>`;
+    return;
+  }
   const groups = new Map();
   for (const o of slotOrders) {
     const k = slotStart(o.pickup_time) || '';
@@ -920,7 +981,7 @@ const ordersTxt = (n) => `${n} order${n === 1 ? '' : 's'}`;
 function renderHolidays() {
   if (!prepHoliday) prepHoliday = nextHoliday();
   if (!prepHoliday) {
-    $('#t-holidays').innerHTML = '<span class="muted">No holidays yet.</span> <button type="button" class="link small" id="hol-edit">✎ Add one</button>';
+    $('#t-holidays').innerHTML = `<span class="muted">No holidays yet.</span> <button type="button" class="link small" id="hol-edit">${ICON.pencil}Add one</button>`;
     return;
   }
   const kinds = new Map();
@@ -938,7 +999,7 @@ function renderHolidays() {
     <div class="seg seg-sm" role="radiogroup" aria-label="Year">${years.map((x) => `<button type="button" role="radio" data-hol="${esc(x.key)}"
       class="${x.key === h.key ? 'active' : ''}" aria-checked="${x.key === h.key}">${x.from.slice(0, 4)}</button>`).join('')}</div>
     <span class="hol-when"><b>${esc(shortDay(h.from))} – ${esc(shortDay(h.to))}</b> · ${ordersTxt(h.orders)}${tag}</span>
-    <button type="button" class="link small" id="hol-edit">✎ Edit holidays</button>`;
+    <button type="button" class="link small" id="hol-edit">${ICON.pencil}Edit holidays</button>`;
 }
 async function loadHolidays() {
   if (tPrefs.tab !== 'holiday') return;
@@ -984,7 +1045,7 @@ const holRow = (h = {}) => `<div class="hol-row" data-key="${esc(h.key || '')}">
   <input class="hol-name" placeholder="Name, e.g. 🐣 Easter" maxlength="40" value="${esc(h.name || '')}" aria-label="Holiday name">
   <input type="date" class="hol-from" value="${esc(h.from || '')}" aria-label="First pickup day"><span class="hol-to-label muted">to</span>
   <input type="date" class="hol-to" value="${esc(h.to || '')}" aria-label="Last pickup day">
-  <button type="button" class="link small hol-del" title="Remove">✕</button></div>`;
+  <button type="button" class="link small hol-del" title="Remove" aria-label="Remove">${ICON.x}</button></div>`;
 function openHolidayEditor() {
   $('#hol-rows').innerHTML = holidays.map(holRow).join('');
   $('#hol-error').classList.add('hidden');
@@ -1037,7 +1098,7 @@ async function loadPrepDays(from, to) {
   }).join('') + `<button type="button" class="day-chip range ${$('#t-range').value === 'week' ? 'active' : ''}" data-range="week">
       <span class="dc-label">Next 7 days</span><span class="dc-count">${days.reduce((n, d) => n + d.count, 0)} orders</span></button>
     <button type="button" class="day-chip range ${$('#t-range').value === 'custom' && !one ? 'active' : ''}" data-range="custom">
-      <span class="dc-label">📅 Pick dates</span><span class="dc-count">any days</span></button>`;
+      <span class="dc-label">${ICON.calendar}Pick dates</span><span class="dc-count">any days</span></button>`;
 }
 for (const id of ['#t-from', '#t-to']) $(id).addEventListener('change', () => loadTotals().catch(() => {}));
 
@@ -1191,7 +1252,7 @@ function dayGridHtml(d, print) {
   }).join('');
   const foot = g.foot ? `<tfoot><tr><th scope="row">All items</th>${g.days.map((x) => `<td>${esc(fmtQty(x.lb, x.each))}</td>`).join('')}
     <td class="dg-total">${esc(fmtQty(d.totals.lb, d.totals.each))}</td></tr></tfoot>` : '';
-  return `<section class="dg"><h3 class="dg-title">📅 Day by day</h3><div class="dg-wrap"><table class="daygrid">
+  return `<section class="dg"><h3 class="dg-title">${ICON.calendar}Day by day</h3><div class="dg-wrap"><table class="daygrid">
     <thead><tr><th>${g.kind === 'cut' ? 'Cut' : 'Item'}</th>${head}<th class="dg-total">Total</th></tr></thead>
     <tbody>${body}</tbody>${foot}</table></div></section>`;
 }
@@ -1223,6 +1284,7 @@ function renderTotals() {
     <div class="stat"><div class="v">${d.totals.orders}</div><div class="l">Orders</div></div>
     ${tPrefs.mode === 'sales' ? `<div class="stat"><div class="v">${money(d.totals.revenue_cents)}</div><div class="l">Sales (est.)</div></div>` : ''}` : '';
   $('#t-out').innerHTML = summary ? summaryHtml(summaryData, false) : tPrefs.group === 'cut' ? byCutHtml(d, false) : totalsHtml(d, false);
+  fitDayGrids();
 }
 
 // ---- 📦 Holiday stock: "we have 250 ribs, 12 turkeys…" and what's left after every order (website + phone). ----
@@ -1252,7 +1314,7 @@ function renderStock() {
   const lines = stockLines();
   const past = stockData.holiday.to < todayISO();
   if (!lines.length) {
-    el.innerHTML = `<div class="stock-empty"><span>📦 <b>Only have so many of something?</b> Type how many you have (ribs, turkeys by size, pies…)
+    el.innerHTML = `<div class="stock-empty"><span>${ICON.box}<b>Only have so many of something?</b> Type how many you have (ribs, turkeys by size, pies…)
       and see what's left as website and phone orders come in.</span><button type="button" class="secondary small" data-stock-edit>Set amounts</button></div>`;
     return;
   }
@@ -1261,9 +1323,9 @@ function renderStock() {
   const outN = lines.filter((l) => stockState(l) === 'out').length;
   const lowN = lines.filter((l) => stockState(l) === 'low').length;
   el.innerHTML = `<section class="stock">
-    <header class="stock-head"><div><b>📦 Stock — what's left</b> <span class="muted">${esc(stockData.holiday.name)} · every order, website + phone${past ? '' : ' · updates as orders come in'}</span></div>
+    <header class="stock-head"><div><b>${ICON.box}Stock — what's left</b> <span class="muted">${esc(stockData.holiday.name)} · every order, website + phone${past ? '' : ' · updates as orders come in'}</span></div>
       <div class="stock-sum">${outN ? `<span class="st-pill out">${outN} sold out</span>` : ''}${lowN ? `<span class="st-pill low">${lowN} almost gone</span>` : ''}
-      <button type="button" class="secondary small" data-stock-edit>✎ Set amounts</button></div></header>
+      <button type="button" class="secondary small" data-stock-edit>${ICON.pencil}Set amounts</button></div></header>
     <div class="stock-grid">${lines.map((l) => {
       const st = stockState(l);
       const pct = l.have > 0 ? Math.min(100, (l.ordered / l.have) * 100) : 100;
@@ -1282,7 +1344,7 @@ $('#t-stock').addEventListener('click', (e) => { if (e.target.closest('[data-sto
 function openStockEditor() {
   if (!stockData) return;
   const d = stockData;
-  $('#st-title').textContent = `📦 How many do you have? — ${d.holiday.name}`;
+  $('#st-title').innerHTML = `${ICON.box}How many do you have? — ${esc(d.holiday.name)}`;
   const input = (key, have, label) => `<input type="number" min="0" step="any" inputmode="decimal" class="st-in" data-stock-key="${esc(key)}" value="${have ?? ''}" placeholder="no limit" aria-label="${esc(label)}: how many you have">`;
   const cats = [...new Set(d.items.map((i) => i.category))];
   $('#st-rows').innerHTML = cats.map((cat) => `<div class="st-cat">${esc(cat)}</div>${d.items.filter((i) => i.category === cat).map((it) => {
@@ -1320,7 +1382,7 @@ function summaryHtml(s, print) {
   const xs = s.extras || [];   // Crack & tie, Seasoned, Spatchcock…
   const num = (v, unit) => (v ? `${v}${unit === 'lb' ? ' lb' : ''}` : print ? '' : '<span class="muted">–</span>');
   const last = s.compare ? s.compare.from.slice(0, 4) : null;   // last year's same holiday, beside this year's
-  const head = `<h3 class="dg-title">📋 Summary <small class="muted">${s.orders} order${s.orders === 1 ? '' : 's'}${s.to >= todayISO() ? ' so far' : ''}${last ? ` · last year ${s.compare.orders} orders` : ''} · phone and website together</small></h3>`;
+  const head = `<h3 class="dg-title">${ICON.table}Summary <small class="muted">${s.orders} order${s.orders === 1 ? '' : 's'}${s.to >= todayISO() ? ' so far' : ''}${last ? ` · last year ${s.compare.orders} orders` : ''} · phone and website together</small></h3>`;
 
   // 1) The whole holiday at a glance: how much of everything, per day — for ordering meat.
   let grid = '';
@@ -1336,7 +1398,7 @@ function summaryHtml(s, print) {
 
   // 2) A cut sheet per pickup day — what to cut that day, the way the back works.
   const sheets = s.days.filter((d) => s.groups.some((g) => g.rows.some((r) => r.days[d]))).map((d) => cutSheetHtml(s, d, print)).join('');
-  return `${head}${grid}${sheets ? `${s.days.length > 1 ? '<h4 class="cs-sub">🔪 Cut sheets — one per day</h4>' : ''}<div class="cs-list">${sheets}</div>` : ''}`;
+  return `${head}${grid}${sheets ? `${s.days.length > 1 ? `<h4 class="cs-sub">${ICON.scissors}Cut sheets — one per day</h4>` : ''}<div class="cs-list">${sheets}</div>` : ''}`;
 }
 
 // One day's cut sheet: rib roasts by size with Crack & tie and Regular side by side (no subtracting),
@@ -1550,7 +1612,7 @@ function addItemRow() {
     <td data-label="Price ($)"><input class="i-price" type="number" min="0" step="0.01" placeholder="0.00" aria-label="Price per unit"></td>
     <td data-label="Cut"><input class="i-cut" placeholder="optional" aria-label="Cut instructions"></td>
     <td data-label="Total" class="num i-total">$0.00</td>
-    <td><button type="button" class="link danger i-remove" aria-label="Remove item">✕</button></td>`;
+    <td><button type="button" class="link danger i-remove" aria-label="Remove item">${ICON.x}</button></td>`;
   $('#n-items').appendChild(tr);
   tr.querySelector('.i-name').focus();
 }
@@ -1701,7 +1763,7 @@ function heLineHtml(l) {
   return `<div class="he-line" data-line="${l.id}">
     <div class="he-lhead"><b>${esc(l.m.name)}</b><span class="muted he-price">${priceTxt}${l.m.hint ? ` · ${esc(l.m.hint)}` : ''}</span>
       <span class="he-qty"><button type="button" data-he-q="-1" aria-label="One less">−</button><b>${l.qty}</b><button type="button" data-he-q="1" aria-label="One more">＋</button></span>
-      <button type="button" class="link danger" data-he-remove aria-label="Remove ${esc(l.m.name)}">✕</button></div>
+      <button type="button" class="link danger" data-he-remove aria-label="Remove ${esc(l.m.name)}">${ICON.x}</button></div>
     ${(l.m.fields || []).map((f) => {
       const other = f.kind === 'count' && l.picks[f.key] && !f.choices.some((c) => c.v === l.picks[f.key]) ? l.picks[f.key] : '';
       return `<div class="he-field ${l.tried && f.required && !l.picks[f.key] ? 'missing' : ''}"><span class="he-flabel">${esc(f.label)}</span>${
@@ -1842,10 +1904,10 @@ function renderMapping() {
   document.querySelectorAll('#import-step2 .imp-map').forEach((el) => el.classList.toggle('hidden', ecwid || book));
   $('#import-ecwid').classList.toggle('hidden', !ecwid && !book);
   $('#import-holiday-field').classList.toggle('hidden', !book);
-  $('#import-ecwid').innerHTML = ecwid ? `🛍 <b>The website store's order export:</b> ${sheet.orders.toLocaleString()} orders.
+  $('#import-ecwid').innerHTML = ecwid ? `${ICON.store}<b>The website store's order export:</b> ${sheet.orders.toLocaleString()} orders.
     They come in like website orders do: items with their choices (sizes, crack &amp; tie…), pickup days and times, paid or not.
     Past orders are marked picked up. An order already in the program is skipped, so it's never counted twice, even once the store is connected.`
-    : book ? `🎄 <b>A holiday order workbook:</b> ${sheet.count} rows on ${sheet.tabs.length} tabs (${esc(sheet.tabs.slice(0, 6).join(', '))}${sheet.tabs.length > 6 ? '…' : ''}),
+    : book ? `${ICON.holiday}<b>A holiday order workbook:</b> ${sheet.count} rows on ${sheet.tabs.length} tabs (${esc(sheet.tabs.slice(0, 6).join(', '))}${sheet.tabs.length > 6 ? '…' : ''}),
     pickup days ${esc(sheet.days.join(', ') || '—')}. Each customer's rows on all the tabs become one order per pickup day, with the same items
     and choices as the holiday menu.${sheet.online ? ` The ${sheet.online} "O … ONLINE" rows are skipped: website orders come from the store's own export.` : ''}` : '';
   $('#import-go').innerHTML = ecwid ? `Import ${sheet.orders.toLocaleString()} orders` : book ? `Import ${sheet.count} rows`
@@ -1934,11 +1996,13 @@ $('#import-go').addEventListener('click', async () => {
 
 // ================= Prep board =================
 const NEXT = {
-  new: { status: 'preparing', label: 'Start ▶' },
-  preparing: { status: 'ready', label: 'Ready ✓' },
-  ready: { status: 'picked_up', label: 'Picked up ✓' },
+  new: { status: 'preparing', label: `Start${ICON.play}` },
+  preparing: { status: 'ready', label: `Ready${ICON.check}` },
+  ready: { status: 'picked_up', label: `Picked up${ICON.check}` },
 };
 let boardOrders = [];
+// Which pickup days are folded on the Prep board ({ 'new|2026-12-18': false }); only what differs from the default.
+const boardFold = (() => { try { return JSON.parse(localStorage.getItem('boardFold') || '{}') || {}; } catch { return {}; } })();
 
 function itemLine(it, { checkable = false, weigh = checkable } = {}) {
   const box = checkable
@@ -1959,7 +2023,7 @@ function diffChip(diff) {
 // difference from the estimate is worked out from it.
 function weighInput(it) {
   const act = it.actual_line_total_cents;
-  return `<div class="weigh-row">⚖ $<input type="number" class="w-in" data-weigh="${it.id}" data-est="${it.line_total_cents}" min="0" step="0.01" inputmode="decimal"
+  return `<div class="weigh-row">${ICON.scale}$<input type="number" class="w-in" data-weigh="${it.id}" data-est="${it.line_total_cents}" min="0" step="0.01" inputmode="decimal"
       value="${act != null ? (act / 100).toFixed(2) : ''}" placeholder="scale price" aria-label="Price from the scale for ${esc(it.product_name)}">
     <span class="w-price">${it.line_total_cents ? `<span class="muted">est. ${money(it.line_total_cents)}</span>
       <span class="w-diff">${act != null ? diffChip(act - it.line_total_cents) : ''}</span>` : '<span class="muted">priced at the scale</span>'}</span>
@@ -1990,13 +2054,13 @@ function weighBar(o, { detail = false } = {}) {
     if (w.delivery_cents) line('Delivery', w.delivery_cents, w.delivery_cents);
     line(`<b>Total</b>${weighed && w.items_to_weigh && !w.all_weighed ? ` (${w.items_weighed}/${w.items_to_weigh} weighed)` : ''}`, w.estimated_cents, w.actual_cents);
     const sum = (k) => w.adjustments.filter((a) => a.status === 'done' && a.kind === k).reduce((t, a) => t + a.amount_cents, 0);
-    if (w.on_hold) rows.push(['💳 Card on hold (not charged yet)', money(w.hold_cents)]);
+    if (w.on_hold) rows.push([`${ICON.card}Card on hold (not charged yet)`, money(w.hold_cents)]);
     else if (w.paid_online && w.captured_cents != null) {
-      rows.push(['💳 Charged to card', money(w.captured_cents)]);
+      rows.push([`${ICON.card}Charged to card`, money(w.captured_cents)]);
       if (w.released_cents) rows.push(['Hold released to customer', money(w.released_cents)]);
-    } else rows.push(w.paid_online ? ['💳 Paid online (card)', money(w.paid_online_cents)] : ['Paid online', '— (pay at pickup)']);
-    if (sum('charge')) rows.push(['💳 Extra charged to card', `+${money(sum('charge'))}`]);
-    if (sum('collected')) rows.push(['💵 Paid at the counter', `+${money(sum('collected'))}`]);
+    } else rows.push(w.paid_online ? [`${ICON.card}Paid online (card)`, money(w.paid_online_cents)] : ['Paid online', '— (pay at pickup)']);
+    if (sum('charge')) rows.push([`${ICON.card}Extra charged to card`, `+${money(sum('charge'))}`]);
+    if (sum('collected')) rows.push([`${ICON.cash}Paid at the counter`, `+${money(sum('collected'))}`]);
     if (w.refunded_cents) rows.push(['Refunded', `−${money(w.refunded_cents)}`]);
     rows.push(['Received so far', `<b>${money(w.received_cents)}</b>`]);
   }
@@ -2008,11 +2072,11 @@ function weighBar(o, { detail = false } = {}) {
   const btn = (action, label, cls = 'small') => `<button type="button" class="${cls}" data-settle="${action}" data-order="${o.id}" data-amt="${amt}">${label}</button>`;
   const body = {
     link: `<div class="wb-line wb-owe">Waiting for the customer to pay <b>${w.pending_link && money(w.pending_link.amount_cents)}</b>${w.pending_link?.demo ? ' (DEMO)' : ''}</div>
-      <div class="wb-btns"><button type="button" class="small secondary" data-copy="${esc(w.pending_link?.url || '')}">📋 Copy payment link</button>
+      <div class="wb-btns"><button type="button" class="small secondary" data-copy="${esc(w.pending_link?.url || '')}">${ICON.copy}Copy payment link</button>
       <button type="button" class="small secondary" data-settle="mark_paid" data-adj="${w.pending_link?.id}" data-order="${o.id}">✓ Paid</button></div>`,
     owes: w.paid_online
       ? `<div class="wb-line wb-owe">Customer owes <b>${amt}</b> more</div>
-         <div class="wb-note">💳 Charged to their card automatically when you mark the order <b>Ready</b>.</div>`
+         <div class="wb-note">${ICON.card}Charged to their card automatically when you mark the order <b>Ready</b>.</div>`
       : `<div class="wb-line wb-owe">Customer owes <b>${amt}</b> more</div>
          <div class="wb-btns">${btn('collected', 'Collected at pickup', 'small secondary')}${btn('waive', 'Waive', 'small link')}</div>`,
     on_hold: (() => {
@@ -2022,26 +2086,26 @@ function weighBar(o, { detail = false } = {}) {
         : w.actual_cents <= w.hold_cents
           ? `Final ${money(w.actual_cents)} — the other ${money(w.hold_cents - w.actual_cents)} is released to the customer automatically.`
           : `Final ${money(w.actual_cents)} is ${money(w.actual_cents - w.hold_cents)} more than the hold — the hold is charged, then the extra to the same card.`;
-      return `<div class="wb-line wb-hold">💳 Card on hold: <b>${money(w.hold_cents)}</b>${by}</div>
-        <div class="wb-note">${note}<br>💳 The final ${money(weighed ? Math.max(charge, w.actual_cents) : w.hold_cents)} is charged automatically when you mark the order <b>Ready</b>.</div>`;
+      return `<div class="wb-line wb-hold">${ICON.card}Card on hold: <b>${money(w.hold_cents)}</b>${by}</div>
+        <div class="wb-note">${note}<br>The final ${money(weighed ? Math.max(charge, w.actual_cents) : w.hold_cents)} is charged automatically when you mark the order <b>Ready</b>.</div>`;
     })(),
-    pay_at_pickup: `<div class="wb-line wb-due">💵 Due at pickup: <b>${amt}</b>${weighed ? '' : ' <span class="muted">(estimate — enter the scale prices for the final price)</span>'}</div>
-      <div class="wb-btns">${btn('collected', `💵 Paid at pickup ${amt}`)}</div>`,
+    pay_at_pickup: `<div class="wb-line wb-due">${ICON.cash}Due at pickup: <b>${amt}</b>${weighed ? '' : ' <span class="muted">(estimate — enter the scale prices for the final price)</span>'}</div>
+      <div class="wb-btns">${btn('collected', `${ICON.cash}Paid at pickup ${amt}`)}</div>`,
     refund_due: `<div class="wb-line wb-refund">Refund <b>${amt}</b> to the customer</div>
-      <div class="wb-btns">${btn('refund', `↩ Refund ${amt}`)}${btn('waive', 'No refund', 'small link')}</div>`,
+      <div class="wb-btns">${btn('refund', `${ICON.undo}Refund ${amt}`)}${btn('waive', 'No refund', 'small link')}</div>`,
     paid: `<div class="wb-line wb-ok">✓ Paid in full${w.adjustments.length ? ' — settled' : ''}</div>`,
     paid_in_store: '<div class="wb-line wb-ok">✓ Paid in store</div>',
     settled: '<div class="wb-line wb-ok">✓ Settled</div>',
   }[state] || '';
   // An automatic charge at "Ready" didn't go through: say why, and offer the fallbacks.
-  const err = o.charge_error ? `<div class="charge-error">⚠ ${esc(o.charge_error)}</div>
-    <div class="wb-btns"><button type="button" class="small" data-charge-now="${o.id}">💳 Charge now</button>
+  const err = o.charge_error ? `<div class="charge-error">${ICON.warn}${esc(o.charge_error)}</div>
+    <div class="wb-btns"><button type="button" class="small" data-charge-now="${o.id}">${ICON.card}Charge now</button>
     ${btn(w.on_hold ? 'captured_manually' : 'charged_manually', 'Charged in Stripe', 'small secondary')}
     ${w.on_hold ? '' : `${btn('collected', 'Collected at pickup', 'small secondary')}${btn('waive', 'Waive', 'small link')}`}</div>` : '';
   const hist = w.adjustments.filter((a) => a.status === 'done').map((a) => `<li>${{
-    refund: `↩ Refunded ${money(a.amount_cents)}`,
-    charge: a.url ? `💳 Paid ${money(a.amount_cents)} by link` : `💳 Charged ${money(a.amount_cents)} extra to the card`,
-    collected: `💵 Collected ${money(a.amount_cents)} at the counter`, waive: `Waived ${money(a.amount_cents)}` }[a.kind]}${a.demo ? ' (DEMO)' : ''}
+    refund: `${ICON.undo}Refunded ${money(a.amount_cents)}`,
+    charge: a.url ? `${ICON.card}Paid ${money(a.amount_cents)} by link` : `${ICON.card}Charged ${money(a.amount_cents)} extra to the card`,
+    collected: `${ICON.cash}Collected ${money(a.amount_cents)} at the counter`, waive: `Waived ${money(a.amount_cents)}` }[a.kind]}${a.demo ? ' (DEMO)' : ''}
     <span class="muted">${when(a.created_at)}</span></li>`).join('');
   return `<div class="weigh-bar ${detail ? 'pay-detail' : ''}">${detail ? '<div class="pay-title">Payment</div>' : ''}${head}${err || body}${hist ? `<ul class="wb-hist">${hist}</ul>` : ''}</div>`;
 }
@@ -2060,21 +2124,21 @@ function ticketCard(o, { online = false } = {}) {
         <a href="#customer/${o.customer_id}" class="name">${esc(o.customer_name)}</a>
         ${o.customer_phone ? `<a class="muted" href="tel:${esc(o.customer_phone)}">${esc(o.customer_phone)}</a>` : ''}
       </div>
-      <div class="due ${d.cls}">${esc(d.text)} ${paid(o)}${orderRefTxt(o) ? ` <span class="order-ref">${orderRefTxt(o)}</span>` : ''}${o.taken_by ? ` <span class="order-ref" title="Taken by">✎ ${esc(o.taken_by)}</span>` : ''}</div>
+      <div class="due ${d.cls}">${esc(d.text)} ${paid(o)}${orderRefTxt(o) ? ` <span class="order-ref">${orderRefTxt(o)}</span>` : ''}${o.taken_by ? ` <span class="order-ref" title="Taken by">${ICON.pencil}${esc(o.taken_by)}</span>` : ''}</div>
     </header>
     ${online ? `<div class="muted small-meta">Ordered ${new Date(o.created_at.replace(' ', 'T') + 'Z').toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })} · ${badge(o.status)}</div>` : ''}
     <ul class="checklist">${o.items.map((it) => itemLine(it, { checkable: !online, weigh: !online && (o.status !== 'new' || it.actual_line_total_cents != null) })).join('')}</ul>
-    ${o.notes ? `<p class="t-notes">📝 ${esc(o.notes)}</p>` : ''}
-    ${o.delivery_address ? `<p class="t-notes">🚚 ${esc(o.delivery_address)}</p>` : ''}
+    ${o.notes ? `<p class="t-notes">${ICON.note}${esc(o.notes)}</p>` : ''}
+    ${o.delivery_address ? `<p class="t-notes">${ICON.truck}${esc(o.delivery_address)}</p>` : ''}
     ${online ? '' : weighBar(o)}
-    ${!online && (o.status === 'preparing' || o.status === 'ready') ? `<div class="t-shelf">📍 <input data-shelf="${o.id}" value="${esc(o.shelf || '')}" maxlength="30"
+    ${!online && (o.status === 'preparing' || o.status === 'ready') ? `<div class="t-shelf">${ICON.pin}<input data-shelf="${o.id}" value="${esc(o.shelf || '')}" maxlength="30"
       placeholder="Shelf, e.g. Cooler 2" aria-label="Shelf for order ${pickupNo(o)}"></div>` : ''}
     <footer>
       ${online
         ? `<span class="muted">${o.items.length} item${o.items.length === 1 ? '' : 's'} · ${money(orderTotal(o))}</span>`
         : `<span class="progress" title="Items packed"><span style="width:${o.items.length ? (packed / o.items.length) * 100 : 0}%"></span></span><span class="muted">${packed}/${o.items.length} packed</span>`}
       <span class="spacer"></span>
-      <button type="button" class="secondary small" data-print="${o.id}" title="Print ticket">🖨</button>
+      <button type="button" class="secondary small" data-print="${o.id}" title="Print ticket" aria-label="Print ticket">${ICON.print}</button>
       ${!online && next ? `<button type="button" class="small" data-advance="${o.id}" data-to="${next.status}">${next.label}</button>` : ''}
     </footer>
   </article>`;
@@ -2087,22 +2151,68 @@ async function loadBoard() {
 function renderBoard() {
   const fresh = boardOrders.filter((o) => o.source === 'online' && !o.seen_at).length;
   $('#board-new').classList.toggle('hidden', !fresh);
-  $('#board-new').innerHTML = fresh ? `🛒 <b>${fresh} new online order${fresh === 1 ? '' : 's'}</b> — marked <span class="mini-ribbon">NEW</span> below. Press <b>Start ▶</b> on each to begin.` : '';
+  $('#board-new').innerHTML = fresh ? `${ICON.cart}<span><b>${fresh} new online order${fresh === 1 ? '' : 's'}</b> — marked <span class="mini-ribbon">NEW</span> below. Press <b>Start</b> on each to begin.</span>` : '';
   const q = $('#board-search').value.trim().toLowerCase();
   const shown = boardOrders.filter((o) => !q || [String(o.id), String(o.slot_number)].includes(q.replace('#', ''))
     || o.customer_name.toLowerCase().includes(q));
   for (const col of document.querySelectorAll('.board-col')) {
     const list = shown.filter((o) => o.status === col.dataset.status);
     col.querySelector('.col-count').textContent = list.length || '';
-    // A small heading whenever the pickup day or half-hour slot changes.
-    let last = null;
-    col.querySelector('.col-body').innerHTML = list.length ? list.map((o) => {
-      const key = `${o.pickup_date || ''}|${slotStart(o.pickup_time) || ''}`;
-      const head = key !== last ? `<div class="slot-divider ${due(o).cls}">${esc(o.pickup_date ? due({ ...o, pickup_time: null }).text.replace(/^(Pickup|Deliver) /, '') : 'No pickup date')}${o.pickup_time ? ` · ${esc(slotLabel(slotStart(o.pickup_time)))}${slotRange(slotStart(o.pickup_time)) ? ` · ${slotRange(slotStart(o.pickup_time))}` : ''}` : ''}</div>` : '';
-      last = key;
-      return head + ticketCard(o);
+    // Each pickup day is a section that folds away: today, tomorrow and anything overdue start open,
+    // later days start folded (with how many orders, and how many are new). What you open or fold is remembered.
+    const days = new Map();
+    for (const o of list) {
+      const k = o.pickup_date || '';
+      if (!days.has(k)) days.set(k, []);
+      days.get(k).push(o);
+    }
+    col.querySelector('.col-body').innerHTML = list.length ? [...days].map(([date, orders]) => {
+      const key = `${col.dataset.status}|${date}`;
+      const open = q || (key in boardFold ? boardFold[key] : !date || date <= shiftDay(todayISO(), 1));
+      const fresh = orders.filter((o) => o.source === 'online' && !o.seen_at).length;
+      let last = null;
+      const tickets = orders.map((o) => {
+        const sk = slotStart(o.pickup_time) || '';
+        const head = sk !== last ? `<div class="slot-divider">${sk ? `${esc(slotLabel(sk))}${slotRange(sk) ? ` · ${slotRange(sk)}` : ''}` : 'No pickup time'}</div>` : '';
+        last = sk;
+        return head + ticketCard(o);
+      }).join('');
+      return `<details class="bday ${date ? due({ pickup_date: date }).cls : ''}" data-fold="${esc(key)}"${open ? ' open' : ''}>
+        <summary><span class="bd-day">${boardDayLabel(date)}</span><span class="bd-count">${orders.length}</span>${fresh ? `<span class="bd-new">${fresh} new</span>` : ''}</summary>
+        ${tickets}</details>`;
     }).join('') : '<p class="muted col-empty">Nothing here</p>';
   }
+}
+// Day-by-day tables keep their day names in view while you scroll down a long list (on a computer).
+// A table too wide for the screen scrolls sideways instead, which can't keep the names pinned.
+function fitDayGrids() {
+  for (const w of document.querySelectorAll('.dg-wrap')) {
+    w.classList.remove('dg-scroll');
+    const t = w.querySelector('table');
+    if (t && t.scrollWidth > w.clientWidth + 1) w.classList.add('dg-scroll');
+  }
+}
+window.addEventListener('resize', () => { if (location.hash === '#totals') fitDayGrids(); });
+// "Today · Tue, Dec 15", "Tomorrow · Wed, Dec 16", "Thursday, Dec 17", "Overdue · Mon, Dec 14"
+function boardDayLabel(date) {
+  if (!date) return 'No pickup date';
+  const t = todayISO();
+  const short = new Date(date + 'T00:00').toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+  if (date < t) return `Overdue · ${short}`;
+  if (date === t) return `Today · ${short}`;
+  if (date === shiftDay(t, 1)) return `Tomorrow · ${short}`;
+  return new Date(date + 'T00:00').toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' });
+}
+for (const body of document.querySelectorAll('.board-col .col-body')) {
+  body.addEventListener('toggle', (e) => {
+    const d = e.target;
+    if (!d.matches?.('details.bday') || $('#board-search').value.trim()) return;   // searching opens every day; don't remember that
+    const date = d.dataset.fold.split('|')[1];
+    const byDefault = !date || date <= shiftDay(todayISO(), 1);
+    if (d.open === byDefault) delete boardFold[d.dataset.fold]; else boardFold[d.dataset.fold] = d.open;
+    for (const k of Object.keys(boardFold)) if ((k.split('|')[1] || '9') < shiftDay(todayISO(), -7)) delete boardFold[k];
+    try { localStorage.setItem('boardFold', JSON.stringify(boardFold)); } catch { /* private window: just not remembered */ }
+  }, true);
 }
 $('#board-search').addEventListener('input', renderBoard);
 $('#new-order-btn').addEventListener('click', () => { location.hash = 'new'; });
@@ -2205,12 +2315,12 @@ function counterCard(o) {
   const amt = money(Math.max(0, w.outstanding_cents));
   let pay;
   if (o.charge_error || ['refund_due', 'link', 'on_hold'].includes(st) || (st === 'owes' && w.paid_online)) {
-    pay = `<div class="cc-warn">⚠ Settle this first</div>${weighBar(o)}`;   // the usual refund / charge buttons
+    pay = `<div class="cc-warn">${ICON.warn}Settle this first</div>${weighBar(o)}`;   // the usual refund / charge buttons
   } else if (w.outstanding_cents > 0) {
     pay = `<div class="cc-due">Due <b>${amt}</b></div>
       <div class="cc-ring">Ring up one line: <b>Pre-order #${pickupNo(o)} · ${amt}</b>${w.tax_actual_cents
         ? `<br><span class="muted">items ${money(w.items_actual_cents)} + ${esc(taxLabel)} ${money(w.tax_actual_cents)}</span>` : ''}</div>
-      <button type="button" class="cc-btn" data-cc="paid" data-id="${o.id}">💵 Paid ${amt} · picked up</button>`;
+      <button type="button" class="cc-btn" data-cc="paid" data-id="${o.id}">${ICON.cash}Paid ${amt} · picked up</button>`;
   } else {
     pay = `<div class="cc-paid">✓ Paid${w.paid_online ? ' online' : ''}</div>
       <button type="button" class="cc-btn" data-cc="done" data-id="${o.id}">✓ Picked up</button>`;
@@ -2219,9 +2329,9 @@ function counterCard(o) {
     <div class="cc-num">${num(o, 'big')}</div>
     <div class="cc-main">
       <div class="cc-name"><a href="#customer/${o.customer_id}">${esc(o.customer_name)}</a>${o.customer_phone ? ` <span class="muted">${esc(o.customer_phone)}</span>` : ''}</div>
-      <div class="cc-meta"><span class="due-txt ${d.cls}">${esc(d.text)}</span>${o.shelf ? ` · <b class="cc-shelf">📍 ${esc(o.shelf)}</b>` : ''}${o.taken_by ? ` · ✎ ${esc(o.taken_by)}` : ''}</div>
+      <div class="cc-meta"><span class="due-txt ${d.cls}">${esc(d.text)}</span>${o.shelf ? ` · <b class="cc-shelf">${ICON.pin}${esc(o.shelf)}</b>` : ''}${o.taken_by ? ` · ${ICON.pencil}${esc(o.taken_by)}` : ''}</div>
       <div class="cc-items">${o.items.map((it) => esc(bagLine(it))).join(' · ')}</div>
-      ${noPrice ? `<div class="cc-warn">⚠ No scale price yet for ${noPrice} item${noPrice === 1 ? '' : 's'}, so the amount isn't final</div>` : ''}
+      ${noPrice ? `<div class="cc-warn">${ICON.warn}No scale price yet for ${noPrice} item${noPrice === 1 ? '' : 's'}, so the amount isn't final</div>` : ''}
     </div>
     <div class="cc-pay">${pay}</div>
   </article>`;
@@ -2281,7 +2391,7 @@ async function loadStripeStatus() {
   const box = $('#stripe-status');
   if (!st.enabled && st.demo) {
     box.className = 'stripe-status demo';
-    box.innerHTML = `<b>💳 Stripe demo mode</b> — no real Stripe account is connected yet. To see fake <b>paid</b> orders arrive,
+    box.innerHTML = `<b>${ICON.card}Stripe demo mode</b> — no real Stripe account is connected yet. To see fake <b>paid</b> orders arrive,
       double-click <code>demo-stripe-orders.bat</code> in the program folder. Paid orders marked "DEMO" are fake.
       Add a real Stripe key to the <code>.env</code> file to go live.`;
     return;
@@ -2295,7 +2405,7 @@ async function loadStripeStatus() {
   box.className = `stripe-status ${st.lastError ? 'err' : 'on'}`;
   box.innerHTML = st.lastError
     ? `<b>Stripe problem:</b> ${esc(st.lastError)} <button type="button" class="link" id="stripe-sync">Try again</button>`
-    : `<b>💳 Stripe connected</b> — paid orders appear here ${st.webhook ? 'instantly' : 'within a minute'} · ${ago}
+    : `<b>${ICON.card}Stripe connected</b> — paid orders appear here ${st.webhook ? 'instantly' : 'within a minute'} · ${ago}
        <button type="button" class="link" id="stripe-sync">Check Stripe now</button>`;
 }
 document.addEventListener('click', async (e) => {
@@ -2317,11 +2427,11 @@ async function loadEcwidStatus() {
     box.className = `stripe-status ${st.lastError ? 'err' : 'on'}`;
     box.innerHTML = st.lastError
       ? `<b>Website store problem:</b> ${esc(st.lastError)} <button type="button" class="link" id="ecwid-sync">Try again</button>`
-      : `<b>🛍 Website store connected</b> (Ecwid ${esc(st.store_id)}) — new orders appear here within a minute · ${ago}
+      : `<b>${ICON.store}Website store connected</b> (Ecwid ${esc(st.store_id)}) — new orders appear here within a minute · ${ago}
          <button type="button" class="link" id="ecwid-sync">Check now</button>`;
   } else if (st.demo) {
     box.className = 'stripe-status demo';
-    box.innerHTML = `<b>🛍 Website store: demo mode</b> — not connected to the real Ecwid store yet. To see fake website orders arrive,
+    box.innerHTML = `<b>${ICON.store}Website store: demo mode</b> — not connected to the real Ecwid store yet. To see fake website orders arrive,
       double-click <code>demo-ecwid-orders.bat</code>. Add <code>ECWID_STORE_ID</code> and <code>ECWID_TOKEN</code> to <code>.env</code> to go live.`;
   } else {
     box.className = 'stripe-status off';
@@ -2348,13 +2458,13 @@ function showBackupStatus(st) {
   const box = $('#backup-status');
   if (st.off) {
     box.className = 'stripe-status off';
-    box.innerHTML = '<b>💾 Automatic backups are off.</b> Remove <code>BACKUP_DIR=off</code> from the <code>.env</code> file to turn them on.';
+    box.innerHTML = `<b>${ICON.save}Automatic backups are off.</b> Remove <code>BACKUP_DIR=off</code> from the <code>.env</code> file to turn them on.`;
     return;
   }
   const when = st.last_at ? new Date(st.last_at) : null;
   const at = when ? `${when.toDateString() === new Date().toDateString() ? 'today' : when.toLocaleDateString([], { month: 'short', day: 'numeric' })} at ${when.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : 'not yet';
   box.className = `stripe-status ${st.error ? 'err' : 'on'}`;
-  box.innerHTML = `${st.error ? `<b>💾 Backup problem:</b> ${esc(st.error)}<br>` : '<b>💾 Backed up automatically</b> every hour · '}last copy ${at}
+  box.innerHTML = `${st.error ? `<b>${ICON.save}Backup problem:</b> ${esc(st.error)}<br>` : `<b>${ICON.save}Backed up automatically</b> every hour · `}last copy ${at}
     · ${st.count} day${st.count === 1 ? '' : 's'} kept (up to ${st.keep_days})<br><span class="muted">Saved in <code>${esc(st.dir)}</code></span>
     <button type="button" class="link" id="backup-now">Back up now</button>${st.on_this_computer ? `
     <br><span class="muted">Tip: these copies are on this computer. So they survive if it dies, set <code>BACKUP_DIR</code> in <code>.env</code> to a cloud folder or USB stick (see the README, "Backing up").</span>` : ''}`;
@@ -2579,7 +2689,7 @@ function announce(evt) {
   const no = evt.slot_number != null ? `#${evt.slot_number}${evt.pickup_date ? ` (${day(evt.pickup_date)})` : ''}` : `#${evt.id}`;
   const text = `New online order ${no} from ${evt.name} · ${money(evt.total_cents)}`;
   const t = $('#toast');
-  t.innerHTML = `<b>🛒 ${esc(text)}</b><a href="#">View</a>`;
+  t.innerHTML = `<b>${ICON.cart}${esc(text)}</b><a href="#">View</a>`;
   t.classList.remove('hidden');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => t.classList.add('hidden'), 15000);

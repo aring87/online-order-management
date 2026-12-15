@@ -24,13 +24,13 @@
         <details class="more-menu hidden" id="more-menu">
           <summary class="install" aria-label="More"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor" stroke="none"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg><span class="lbl">More</span></summary>
           <div class="menu" role="menu">
-            <a href="#orders" role="menuitem">🔎 All orders &amp; search</a>
-            <a href="#totals-sales" role="menuitem" data-sales-link>💵 Sales report</a>
-            <a href="#import" role="menuitem">⬆ Import from Excel</a>
-            <a id="export" href="/api/admin/export.csv" download role="menuitem">⬇ Export to Excel</a>
-            <a href="#connections" role="menuitem">🛍 Connections &amp; backups</a>
-            <button id="refresh" type="button" role="menuitem">↻ Refresh</button>
-            <button id="logout" type="button" role="menuitem">Log out</button>
+            <a href="#orders" role="menuitem" data-ic="search">All orders &amp; search</a>
+            <a href="#totals-sales" role="menuitem" data-sales-link data-ic="cash">Sales report</a>
+            <a href="#import" role="menuitem" data-ic="upload">Import from Excel</a>
+            <a id="export" href="/api/admin/export.csv" download role="menuitem" data-ic="download">Export to Excel</a>
+            <a href="#connections" role="menuitem" data-ic="store">Connections &amp; backups</a>
+            <button id="refresh" type="button" role="menuitem" data-ic="refresh">Refresh</button>
+            <button id="logout" type="button" role="menuitem" data-ic="logout">Log out</button>
           </div>
         </details>
       </div>
@@ -64,7 +64,7 @@
       <!-- Front counter: find the order, see Paid or Due, hand it over. No re-typing at the register. -->
       <section id="view-counter" class="hidden">
         <div class="card c-top">
-          <input id="c-search" type="search" placeholder="🔎 Pickup number, name or phone" autocomplete="off" aria-label="Find an order by pickup number, name or phone">
+          <input id="c-search" type="search" placeholder="Pickup number, name or phone" autocomplete="off" aria-label="Find an order by pickup number, name or phone">
           <label class="c-home"><input type="checkbox" id="c-home"> Open this screen first on this computer</label>
         </div>
         <div id="c-out"></div>
@@ -77,7 +77,7 @@
           <p class="muted">Open orders, soonest pickup first. Tick items as they're cut &amp; packed, then move the order along.</p>
           <div class="filters">
             <input id="board-search" type="search" placeholder="Find order # or name" aria-label="Find order">
-            <button type="button" class="secondary" id="board-full">⛶ Full screen</button>
+            <button type="button" class="secondary" id="board-full" data-ic="expand">Full screen</button>
           </div>
         </div>
         <div class="board">
@@ -135,9 +135,9 @@
           <h2>Orders</h2>
           <div class="seg" id="group-by" role="radiogroup" aria-label="Organize orders by">
             <span class="seg-label">Organize by</span>
-            <button type="button" role="radio" data-group="customer">👤 Customer</button>
-            <button type="button" role="radio" data-group="item">🥩 Item</button>
-            <button type="button" role="radio" data-group="day">📅 Pickup day</button>
+            <button type="button" role="radio" data-group="customer" data-ic="user">Customer</button>
+            <button type="button" role="radio" data-group="item" data-ic="list">Item</button>
+            <button type="button" role="radio" data-group="day" data-ic="calendar">Pickup day</button>
             <button type="button" role="radio" data-group="order"># Order</button>
           </div>
         </div>
@@ -161,7 +161,7 @@
             <option value="manual">Entered by staff</option>
             <option value="import">Imported from Excel</option>
           </select>
-          <button type="button" class="secondary" id="print-list">🖨 Print this list</button>
+          <button type="button" class="secondary" id="print-list" data-ic="print">Print this list</button>
         </div>
         <p id="orders-summary" class="muted orders-summary"></p>
         <div id="orders-out"></div>
@@ -173,9 +173,9 @@
         <div class="section-head">
           <h2 id="sl-heading">Pickup slots</h2>
           <div class="filters day-nav">
-            <button type="button" class="secondary" id="sl-prev" aria-label="Previous day">◀</button>
+            <button type="button" class="secondary" id="sl-prev" aria-label="Previous day" data-ic="chevL"></button>
             <input type="date" id="sl-date" aria-label="Day">
-            <button type="button" class="secondary" id="sl-next" aria-label="Next day">▶</button>
+            <button type="button" class="secondary" id="sl-next" aria-label="Next day" data-ic="chevR"></button>
             <button type="button" class="secondary" id="sl-today">Today</button>
             <button type="button" class="secondary" id="sl-tomorrow">Tomorrow</button>
           </div>
@@ -193,9 +193,9 @@
         <div class="section-head">
           <h2 id="t-heading">Prep list</h2>
           <div class="seg" id="t-tabs" role="tablist" aria-label="Prep list, holidays or sales">
-            <button type="button" role="tab" data-tab="day">🔪 Prep list</button>
-            <button type="button" role="tab" data-tab="holiday">🎄 Holidays</button>
-            <button type="button" role="tab" data-tab="sales">💵 Sales</button>
+            <button type="button" role="tab" data-tab="day" data-ic="prep">Prep list</button>
+            <button type="button" role="tab" data-tab="holiday" data-ic="holiday">Holidays</button>
+            <button type="button" role="tab" data-tab="sales" data-ic="cash">Sales</button>
           </div>
         </div>
         <!-- Prep list: the next 7 pickup days, next 7 days together, or any dates -->
@@ -211,14 +211,14 @@
             <input type="date" id="t-from" aria-label="From"> to <input type="date" id="t-to" aria-label="To">
           </span>
           <div class="seg seg-sm" id="t-group" role="radiogroup" aria-label="Show">
-            <button type="button" role="radio" data-group="summary" title="Like the holiday sheets' Summary tab: every holiday item by pickup day">📋 Summary</button>
-            <button type="button" role="radio" data-group="item">🥩 By item</button>
-            <button type="button" role="radio" data-group="cut">✂ By cut</button>
+            <button type="button" role="radio" data-group="summary" title="Like the holiday sheets' Summary tab: every holiday item by pickup day" data-ic="table">Summary</button>
+            <button type="button" role="radio" data-group="item" data-ic="list">By item</button>
+            <button type="button" role="radio" data-group="cut" data-ic="scissors">By cut</button>
           </div>
           <select id="t-cut" class="hidden" aria-label="Show one cut"><option value="">All cuts</option></select>
           <span class="t-spacer"></span>
           <details class="t-filters" id="t-filters">
-            <summary class="secondary">⚙ Filters<span id="t-fcount"></span></summary>
+            <summary class="secondary" data-ic="sliders">Filters<span id="t-fcount"></span></summary>
             <div class="t-fpanel">
               <label class="t-fslot">Pickup time <select id="t-slot"><option value="">All day</option></select></label>
               <label class="t-fsource">Which orders <select id="t-source">
@@ -233,9 +233,9 @@
               </select></label>
             </div>
           </details>
-          <button type="button" class="secondary hidden" id="t-picklists" title="A page per item with every customer, like the holiday sheets' tabs">🖨 Pick lists</button>
-          <button type="button" class="secondary" id="t-print">🖨 Print</button>
-          <button type="button" class="secondary" id="t-csv">⬇ Excel</button>
+          <button type="button" class="secondary hidden" id="t-picklists" title="A page per item with every customer, like the holiday sheets' tabs" data-ic="print">Pick lists</button>
+          <button type="button" class="secondary" id="t-print" data-ic="print">Print</button>
+          <button type="button" class="secondary" id="t-csv" data-ic="download">Excel</button>
         </div>
         <p id="t-title" class="t-title"></p>
         <div id="t-stats" class="stats t-stats"></div>
@@ -316,7 +316,7 @@
             <label for="import-holiday">Which holiday is this workbook for?</label>
             <select id="import-holiday"></select>
             <p class="muted" style="margin:6px 0 0;font-size:.85rem">The sheet's pickup days (SUN, MON…) become that holiday's dates.
-              Not in the list? Add it first: Prep list → ✎ Edit holidays.</p>
+              Not in the list? Add it first: Prep list → Holidays → Edit holidays.</p>
           </div>
           <h3 class="imp-map">Which column is which?</h3>
           <p class="muted imp-map">We've guessed from your column headings — check and fix anything that's wrong. Leave a field as "not in sheet" if you don't have it.</p>
@@ -370,7 +370,7 @@
   </dialog>
 <dialog id="stock-dialog" class="hol-dialog stock-dialog" aria-labelledby="st-title">
     <form method="dialog" id="stock-form">
-      <h3 id="st-title">📦 How many do you have?</h3>
+      <h3 id="st-title">How many do you have?</h3>
       <p class="muted">Type how many you have of anything that's limited this holiday. Every order for the holiday's pickup days —
         website and phone — is taken off, so you see what's left. Leave a box empty for no limit.</p>
       <div id="st-rows"></div>
@@ -385,7 +385,7 @@
     <header class="od-head">
       <div class="od-who"><span id="od-name"></span> <span id="od-phone" class="muted"></span></div>
       <a id="od-customer" class="link small" href="#customers">All their orders →</a>
-      <button type="button" class="secondary small" id="od-close" aria-label="Close">✕</button>
+      <button type="button" class="secondary small" id="od-close" aria-label="Close" data-ic="x"></button>
     </header>
     <div id="od-body"></div>
   </dialog>

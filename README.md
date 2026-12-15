@@ -7,11 +7,11 @@ Every order has an **order number** (#47). It's shown big on screen, on the prin
 
 **The tabs along the top:** **Prep board**, **Counter**, **Pickup slots**, **Order cards**, **Prep list** and **Customers**. The tab bar stays in view as you scroll; on a phone it sits at the bottom of the screen like an app. The header shows today's date, and the **＋ New order** button. Everything used less often is under **⋯ More**: all orders and search, the sales report, import from and export to Excel, store and payment connections, and refresh.
 
-- **Prep board** (home screen): every open order as a numbered ticket in **New → Preparing → Ready** columns, soonest pickup first. Overdue and due-today orders are highlighted.
+- **Prep board** (home screen): every open order as a numbered ticket in **New → Preparing → Ready** columns, soonest pickup first. Overdue and due-today orders are highlighted. Each pickup day is a section you can fold: today, tomorrow and overdue start open, later days start folded with their order count (and how many are new). What you fold or open is remembered on that computer; searching opens every day.
   - Helpers tick each item as it's cut and packed. Ticking the first item moves the order to Preparing.
   - **🖨 Print** gives a ticket with a big number and a checklist to go with the meat or onto the bag.
   - **⛶ Full screen** suits a screen or tablet in the back.
-- **New online orders** (website store, Stripe, or the program's own order page) appear **on the Prep board straight away**, marked **NEW**. You also get a pop-up, a count on the Prep board tab, and (after **🔔 Turn on alerts**) a chime and desktop notification. Press **Start ▶** on an order to begin it; that also clears its NEW mark.
+- **New online orders** (website store, Stripe, or the program's own order page) appear **on the Prep board straight away**, marked **NEW**. You also get a pop-up, a count on the Prep board tab, and (after **🔔 Turn on alerts**) a chime and desktop notification. Press **Start** on an order to begin it; that also clears its NEW mark.
 - **🧾 Counter** (for the front, taking and handing over orders): no re-typing orders into the register.
   - **Find the order:** type the pickup number, name or phone ("21", "alvarez", "0108"). Every open order, any day, can be found, so an early customer is too.
   - **Ready for pickup:** each order shows its shelf (📍 Cooler 2), what's in the bag, and **✓ Paid** or **Due $48.20**.
@@ -147,7 +147,7 @@ Click any order — a name on Pickup slots, **1 order** on the Prep list, a #num
 ## Half-hour pickup slots
 
 Customers, and staff entering phone orders, pick a **half-hour pickup slot**, such as "10:30 AM – 11:00 AM", from a list within opening hours. Orders are then organized by slot:
-- **Prep board:** a heading for each day and slot between the tickets, e.g. *TOMORROW · 10:30 AM – 11:00 AM*.
+- **Prep board:** a foldable heading for each pickup day (*Tomorrow · Wed, Dec 16*), then one for each slot between the tickets, e.g. *10:30 AM – 11:00 AM · #11–20*.
 - **🕐 Pickup slots tab:** the slot overview for a day: how full each slot is and who's in it. Each order's status tag (**New**, **Preparing**, **Ready**) is a button: click it when the customer picks up. The order then turns green with a **✓ Picked up** tag. If money is still due it asks whether you collected it (and records it), and if a refund or card charge is still open it opens the order to settle that first. **Undo** puts it back to Ready.
 - **🗂 Order cards tab:** pick a day and see the same **order cards** as the prep board (tick items, scale prices, Start / Ready / Picked up), grouped by slot. Handy on slow days: one screen for the whole day.
 - **Orders → 📅 Pickup day:** each day split into slots, with the number of orders in each.
@@ -308,7 +308,7 @@ To make a fresh copy with dates around today, run `npm run sample-data`.
 
 **Fake holiday orders.** With the program open, double-click **`demo-holiday-orders.bat`** (or run `npm run demo-holiday-orders`) to see a holiday rush filled in.
 - **What it adds:** about 120 Christmas and 90 Thanksgiving phone orders for this year, entered with the holiday menu. Prime Rib by the rib with crack & tie, turkeys by size, hams, lamb, sides and pies, with initials and pickup days. Most pickups are on the busiest days.
-- **Where to look:** Prep list → **🎄 Holidays** tab → **Christmas** or **Thanksgiving** → **📋 Summary**. Then try **By item** and **By cut**, the Prep board and the Counter.
+- **Where to look:** Prep list → **Holidays** tab → **Christmas** or **Thanksgiving** → **Summary**. Then try **By item** and **By cut**, the Prep board and the Counter.
 - **Marked as fake:** made-up names, 555 phone numbers, and "DEMO holiday order (fake)" in the notes.
 - **Removing them:** `demo-holiday-orders.bat --remove` (or `node scripts/demo-holiday-orders.js --remove`) deletes every one of them again and leaves real orders alone.
 - **Options:** `--christmas 200 --thanksgiving 0` changes how many of each.
