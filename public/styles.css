@@ -331,7 +331,8 @@ button.small { padding: 6px 12px; font-size: .88rem; }
 }
 
 /* Full-screen prep board on a back-room screen: bigger everything */
-:fullscreen body.admin header.top, :fullscreen .tabs, :fullscreen .board-bar p { display: none; }
+/* Full screen hides the browser's and the tablet's own bars, not the program's header and tabs. */
+:fullscreen .board-bar p { display: none; }
 :fullscreen .ticket { font-size: 1.12rem; }
 
 /* ---------- Printed order ticket ---------- */
@@ -1297,7 +1298,6 @@ tr.clickable:hover, table.gtable tbody tr:hover td { background: var(--surface-2
   .list-pane { top: 0; max-height: none; }
   .board-col { padding: 10px; border-radius: 16px; }
 }
-:fullscreen .tabs { display: none; }
 
 @media print {
   .tabs, header.top { display: none !important; }

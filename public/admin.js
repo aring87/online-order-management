@@ -49,6 +49,7 @@ const ICON = {
   info: svgI('<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.8v.01"/>'),
   trash: svgI('<path d="M4 7h16M9.5 7V4.5h5V7M6 7l1 13h10l1-13M10 11v5.5M14 11v5.5"/>'),
   chart: svgI('<path d="M4 20h16M7 20V11M12 20V5M17 20v-6"/>'),
+  collapse: svgI('<path d="M8.5 3.5v3a2 2 0 0 1-2 2h-3M20.5 8.5h-3a2 2 0 0 1-2-2v-3M3.5 15.5h3a2 2 0 0 1 2 2v3M15.5 20.5v-3a2 2 0 0 1 2-2h3"/>'),
   cards: svgI('<rect x="3" y="8" width="13" height="12" rx="2"/><path d="M7 5h11a3 3 0 0 1 3 3v9"/>'),
 };
 // Static buttons and menu items in the page: <button data-ic="print">Print</button> gets its icon here.
@@ -2568,6 +2569,10 @@ $('#board-new').addEventListener('click', async (e) => {
 });
 $('#board-full').addEventListener('click', () => {
   if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.();
+});
+// The button says what it will do: "Full screen", or "Exit full screen" while in it (Esc or the tablet's back gesture also leave).
+document.addEventListener('fullscreenchange', () => {
+  $('#board-full').innerHTML = document.fullscreenElement ? `${ICON.collapse}Exit full screen` : `${ICON.expand}Full screen`;
 });
 
 document.addEventListener('change', async (e) => {
