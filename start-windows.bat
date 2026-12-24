@@ -21,5 +21,5 @@ if errorlevel 1 (
 if not exist .env copy .env.example .env >nul
 
 set OPEN_BROWSER=1
-node --no-warnings --env-file-if-exists=.env src/server.js
+node --no-warnings --env-file-if-exists=.env "%~dp0src\server.js"
 pause
